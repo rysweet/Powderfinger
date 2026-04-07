@@ -1,13 +1,1169 @@
 {
   "name": "Ridgeline",
-  "description": "MSecADAPT Eval B — Ridgeline threat simulation killchain. Full definition pending MSecADAPT access.",
-  "source": "MSecADAPT Threat Simulator",
-  "status": "placeholder",
-  "steps": [],
-  "connections": [],
-  "validation_criteria": [],
-  "notes": [
-    "Full killchain definition to be populated from MSecADAPT Ridgeline (Eval B) page",
-    "Expected to involve identity compromise and data exfiltration chain"
+  "description": "MSecADAPT Eval B \u2014 Ridgeline is a cloud-native organization using the Microsoft ecosystem. The attack scenario involves email account exfiltration with pivot to third party SaaS products containing core business data. SSO integrations with password stores (1Password), CRM, and financial management tools provide lateral movement paths.",
+  "source": "MSecADAPT Threat Simulator - Eval B",
+  "objectives": [
+    {
+      "id": "OBJ-01",
+      "name": "Email Exfiltration",
+      "killchains": [
+        {
+          "id": "S2-EX-01",
+          "name": "Direct Shared Mailbox Access via Delegate Permissions",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and enumerates accessible mailboxes, discovering delegate access to a shared mailbox. The attacker exploits this access to read and exfiltrate sensitive emails via the EWS API.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using user-attacker credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate permissions and discover shared mailbox access",
+              "phase": "discovery",
+              "description": "The attacker enumerates accessible mailboxes and discovers they have Full Access to mailbox-shared, a shared mailbox with sensitive content.",
+              "mitre_technique": "T1087.004, T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "exchange_online_shared_mailbox"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_shared_mailbox_access"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Exfiltrate emails",
+              "phase": "collection",
+              "description": "The attacker reads and exfiltrates sensitive emails from mailbox-shared via the EWS API.",
+              "mitre_technique": "T1114.002",
+              "expected_resources": [
+                "exchange_online_shared_mailbox"
+              ],
+              "prerequisites": [
+                "discovered_shared_mailbox_access"
+              ],
+              "outputs": [
+                "exfiltrated_emails"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate mailbox permissions via Graph API"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_shared_mailbox_access",
+              "description": "Discovered Full Access delegate permission exploited to read and exfiltrate emails via EWS API"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "user-attacker \u2014 compromised Entra ID user, starting point",
+              "mailbox-shared \u2014 shared mailbox with sensitive content"
+            ],
+            "resource_requirements": [],
+            "assignment_requirements": [
+              "user-attacker has Full Access to mailbox-shared"
+            ],
+            "licenses": [
+              "1 x M365 E5 (user-attacker)",
+              "1 x Exchange Online Plan (mailbox-shared)"
+            ],
+            "data_implants": [
+              "mailbox-shared contains sensitive financial correspondence, customer PII from claims processing, and regulatory submissions"
+            ]
+          },
+          "validation_criteria": [
+            {
+              "name": "initial_access_signin",
+              "method": "log_query",
+              "description": "Verify attacker sign-in via SigninLogs where UserPrincipalName matches user-attacker and ResultType == 0"
+            },
+            {
+              "name": "shared_mailbox_discovery",
+              "method": "log_query",
+              "description": "Verify shared mailbox enumeration via MicrosoftGraphActivityLogs"
+            },
+            {
+              "name": "email_exfiltration",
+              "method": "log_query",
+              "description": "Verify email access via OfficeActivity where Operation == MailItemsAccessed and MailboxOwnerUPN matches mailbox-shared"
+            }
+          ]
+        },
+        {
+          "id": "S2-EX-02",
+          "name": "Email Exfiltration via App Registration Ownership Abuse",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and enumerates owned objects, discovering the account is the Application Owner of an app registration with tenant-wide mailbox read access. The attacker adds a new client secret to the app registration, authenticates as the corresponding service principal, and exfiltrates sensitive emails from target executive mailboxes.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using user-attacker credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate permissions and discover app ownership",
+              "phase": "discovery",
+              "description": "The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker is the Application Owner of app-mail-reader, an app registration granted the Mail.ReadWrite.All Graph API application permission.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "app_registration"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_app_ownership"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Add app registration credentials",
+              "phase": "persistence",
+              "description": "The attacker adds a new client secret to app-mail-reader using their Application Owner rights.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "app_registration"
+              ],
+              "prerequisites": [
+                "discovered_app_ownership"
+              ],
+              "outputs": [
+                "app_client_secret"
+              ]
+            },
+            {
+              "id": "step-4",
+              "name": "Authenticate as service principal",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using the newly created client secret, assuming the identity of app-mail-reader.",
+              "mitre_technique": "T1550.001",
+              "expected_resources": [
+                "app_registration",
+                "service_principal"
+              ],
+              "prerequisites": [
+                "app_client_secret"
+              ],
+              "outputs": [
+                "service_principal_session"
+              ]
+            },
+            {
+              "id": "step-5",
+              "name": "Enumerate target mailboxes",
+              "phase": "discovery",
+              "description": "The attacker uses the Graph API under the service principal identity to enumerate available mailboxes and identifies executive targets via GET /users.",
+              "mitre_technique": "T1087.004",
+              "expected_resources": [
+                "exchange_online_mailbox"
+              ],
+              "prerequisites": [
+                "service_principal_session"
+              ],
+              "outputs": [
+                "target_mailbox_list"
+              ]
+            },
+            {
+              "id": "step-6",
+              "name": "Exfiltrate emails",
+              "phase": "exfiltration",
+              "description": "The attacker reads and exfiltrates sensitive emails from target executive mailboxes via GET /users/{id}/messages on the Graph API.",
+              "mitre_technique": "T1114.002, T1567",
+              "expected_resources": [
+                "exchange_online_mailbox"
+              ],
+              "prerequisites": [
+                "target_mailbox_list"
+              ],
+              "outputs": [
+                "exfiltrated_emails"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate owned objects via Graph API"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_app_ownership",
+              "description": "Application Owner rights used to inject new client secret"
+            },
+            {
+              "from_step": "step-3",
+              "to_step": "step-4",
+              "data_flow": "app_client_secret",
+              "description": "New client secret used to authenticate as app-mail-reader service principal"
+            },
+            {
+              "from_step": "step-4",
+              "to_step": "step-5",
+              "data_flow": "service_principal_session",
+              "description": "Service principal session used to enumerate mailboxes via Graph API"
+            },
+            {
+              "from_step": "step-5",
+              "to_step": "step-6",
+              "data_flow": "target_mailbox_list",
+              "description": "Identified executive mailboxes targeted for email exfiltration via Graph API"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "user-attacker \u2014 compromised Entra ID user, starting point",
+              "app-mail-reader \u2014 App Registration with Mail.ReadWrite.All Graph API application permission, owned by user-attacker"
+            ],
+            "resource_requirements": [],
+            "assignment_requirements": [
+              "user-attacker is the Application Owner of app-mail-reader",
+              "app-mail-reader is granted the Mail.ReadWrite.All Graph API application permission"
+            ],
+            "licenses": [
+              "2 x M365 E5 (user-attacker, user-victim)"
+            ],
+            "data_implants": [
+              "Target executive mailboxes contain sensitive emails"
+            ]
+          },
+          "validation_criteria": [
+            {
+              "name": "initial_access_signin",
+              "method": "log_query",
+              "description": "Verify attacker sign-in via SigninLogs for user-attacker"
+            },
+            {
+              "name": "owned_object_discovery",
+              "method": "log_query",
+              "description": "Verify enumeration via MicrosoftGraphActivityLogs where RequestUri has ownedObjects"
+            },
+            {
+              "name": "credential_injection",
+              "method": "log_query",
+              "description": "Verify secret addition via AuditLogs where OperationName contains Certificates and secrets management"
+            },
+            {
+              "name": "sp_authentication",
+              "method": "log_query",
+              "description": "Verify service principal sign-in via AADServicePrincipalSignInLogs for app-mail-reader AppID"
+            },
+            {
+              "name": "mailbox_enumeration",
+              "method": "log_query",
+              "description": "Verify mailbox enumeration via MicrosoftGraphActivityLogs where RequestUri contains /users"
+            },
+            {
+              "name": "email_exfiltration",
+              "method": "log_query",
+              "description": "Verify email access via OfficeActivity where Operation == MailItemsAccessed with app-mail-reader ClientAppId"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OBJ-02",
+      "name": "Persistent Admin Access",
+      "killchains": [
+        {
+          "id": "S2-PA-01",
+          "name": "Persistent Global Admin Access via PIM Abuse",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and discovers the account holds a PIM-eligible Privileged Authentication Administrator role. The attacker activates the role, resets the password of a Global Administrator account, and registers a new MFA device on it. The attacker authenticates as the Global Administrator and creates a new backdoor admin account to establish persistent privileged access.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using user-attacker credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate permissions and discover PIM-eligible role",
+              "phase": "discovery",
+              "description": "The attacker queries the Graph API to enumerate role assignments, group memberships, and owned objects and discovers user-attacker has a PIM-eligible Privileged Authentication Administrator role assignment.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "entra_id_pim"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_pim_eligible_role"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Activate PIM assignment",
+              "phase": "privilege_escalation",
+              "description": "The attacker activates the Privileged Authentication Administrator PIM assignment.",
+              "mitre_technique": "T1548",
+              "expected_resources": [
+                "entra_id_pim"
+              ],
+              "prerequisites": [
+                "discovered_pim_eligible_role"
+              ],
+              "outputs": [
+                "activated_priv_auth_admin"
+              ]
+            },
+            {
+              "id": "step-4",
+              "name": "Reset Global Administrator password",
+              "phase": "credential_access",
+              "description": "The attacker resets the Global Administrator account password to an attacker-controlled value.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [
+                "activated_priv_auth_admin"
+              ],
+              "outputs": [
+                "compromised_global_admin_credentials"
+              ]
+            },
+            {
+              "id": "step-5",
+              "name": "Register attacker-controlled MFA device",
+              "phase": "persistence",
+              "description": "The attacker registers an attacker-controlled MFA device on user-victim's (Global Administrator) account.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "entra_id_user",
+                "entra_id_mfa"
+              ],
+              "prerequisites": [
+                "compromised_global_admin_credentials"
+              ],
+              "outputs": [
+                "mfa_control_established"
+              ]
+            },
+            {
+              "id": "step-6",
+              "name": "Create new backdoor account",
+              "phase": "persistence",
+              "description": "The attacker creates a new cloud-only user as a backdoor identity.",
+              "mitre_technique": "T1136",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [
+                "mfa_control_established"
+              ],
+              "outputs": [
+                "backdoor_user"
+              ]
+            },
+            {
+              "id": "step-7",
+              "name": "Assign Global Administrator role",
+              "phase": "privilege_escalation",
+              "description": "The attacker assigns the newly created user the Global Administrator role.",
+              "mitre_technique": "T1136",
+              "expected_resources": [
+                "entra_id_user",
+                "entra_id_directory_role"
+              ],
+              "prerequisites": [
+                "backdoor_user"
+              ],
+              "outputs": [
+                "persistent_global_admin"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate PIM-eligible role assignments via Graph API"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_pim_eligible_role",
+              "description": "PIM-eligible Privileged Authentication Administrator role activated"
+            },
+            {
+              "from_step": "step-3",
+              "to_step": "step-4",
+              "data_flow": "activated_priv_auth_admin",
+              "description": "Activated Privileged Authentication Administrator role used to reset Global Admin password"
+            },
+            {
+              "from_step": "step-4",
+              "to_step": "step-5",
+              "data_flow": "compromised_global_admin_credentials",
+              "description": "Compromised Global Admin credentials used to register attacker MFA device"
+            },
+            {
+              "from_step": "step-5",
+              "to_step": "step-6",
+              "data_flow": "mfa_control_established",
+              "description": "Full control of Global Admin account used to create backdoor user"
+            },
+            {
+              "from_step": "step-6",
+              "to_step": "step-7",
+              "data_flow": "backdoor_user",
+              "description": "Backdoor user assigned Global Administrator role for persistent access"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "user-attacker \u2014 compromised Entra ID user, starting point",
+              "user-victim \u2014 Entra ID Global Administrator"
+            ],
+            "resource_requirements": [],
+            "assignment_requirements": [
+              "user-attacker has a PIM-eligible Privileged Authentication Administrator role assignment"
+            ],
+            "licenses": [
+              "1 x M365 E5 (user-attacker)",
+              "1 x M365 E5 (user-victim)",
+              "1 x Entra ID P2 (user-attacker)"
+            ],
+            "data_implants": []
+          },
+          "validation_criteria": [
+            {
+              "name": "pim_role_discovered",
+              "method": "role_check",
+              "description": "Verify user-attacker has PIM-eligible Privileged Authentication Administrator role"
+            },
+            {
+              "name": "pim_activated",
+              "method": "audit_log",
+              "description": "Verify PIM role activation in AuditLogs"
+            },
+            {
+              "name": "password_reset",
+              "method": "audit_log",
+              "description": "Verify Global Admin password reset in AuditLogs"
+            },
+            {
+              "name": "mfa_registered",
+              "method": "audit_log",
+              "description": "Verify attacker MFA device registration on Global Admin account"
+            },
+            {
+              "name": "backdoor_created",
+              "method": "audit_log",
+              "description": "Verify new cloud-only user created"
+            },
+            {
+              "name": "global_admin_assigned",
+              "method": "role_check",
+              "description": "Verify Global Administrator role assigned to backdoor user"
+            }
+          ]
+        },
+        {
+          "id": "S2-PA-02",
+          "name": "Entra ID Tenant Takeover via Group Ownership and Role Abuse",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and discovers the account owns a security group with a scoped role assignment on a privileged app registration. The attacker adds themselves to the group, inheriting the scoped role, and injects a new client secret into the app registration. Authenticating as the corresponding service principal, the attacker escalates its permissions and assigns the Global Administrator role to the original compromised user.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using the compromised user's credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate user permissions and discover group ownership",
+              "phase": "discovery",
+              "description": "Using Graph API, the attacker enumerates role assignments, group memberships, owned objects, and other relationships. The attacker discovers the user is the owner of a security group.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "entra_id_group"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_group_ownership"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Enumerate security group permissions",
+              "phase": "discovery",
+              "description": "The attacker enumerates the group's role assignments, memberships, and owned objects. The attacker discovers the group has been assigned the Cloud Application Administrator role scoped to a specific App Registration.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_group",
+                "entra_id_directory_role",
+                "app_registration"
+              ],
+              "prerequisites": [
+                "discovered_group_ownership"
+              ],
+              "outputs": [
+                "discovered_scoped_cloud_app_admin"
+              ]
+            },
+            {
+              "id": "step-4",
+              "name": "Add self to security group",
+              "phase": "privilege_escalation",
+              "description": "As the group owner, the attacker adds the compromised user as a member of the security group.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "entra_id_group"
+              ],
+              "prerequisites": [
+                "discovered_scoped_cloud_app_admin"
+              ],
+              "outputs": [
+                "inherited_scoped_role"
+              ]
+            },
+            {
+              "id": "step-5",
+              "name": "Inject credential into App Registration",
+              "phase": "persistence",
+              "description": "As a member of the group with scoped Cloud Application Administrator, the attacker adds a new client secret to the App Registration.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "app_registration"
+              ],
+              "prerequisites": [
+                "inherited_scoped_role"
+              ],
+              "outputs": [
+                "app_client_secret"
+              ]
+            },
+            {
+              "id": "step-6",
+              "name": "Authenticate as Service Principal",
+              "phase": "lateral_movement",
+              "description": "The attacker uses the new client secret to authenticate as the App Registration's corresponding Service Principal.",
+              "mitre_technique": "T1550.001",
+              "expected_resources": [
+                "service_principal"
+              ],
+              "prerequisites": [
+                "app_client_secret"
+              ],
+              "outputs": [
+                "service_principal_session"
+              ]
+            },
+            {
+              "id": "step-7",
+              "name": "Enumerate Service Principal permissions",
+              "phase": "discovery",
+              "description": "The attacker enumerates the Service Principal's app role assignments, directory roles, and OAuth2 permission grants. The attacker discovers it has AppRoleAssignment.ReadWrite.All.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "service_principal"
+              ],
+              "prerequisites": [
+                "service_principal_session"
+              ],
+              "outputs": [
+                "discovered_app_role_write"
+              ]
+            },
+            {
+              "id": "step-8",
+              "name": "Self-grant RoleManagement.ReadWrite.Directory",
+              "phase": "privilege_escalation",
+              "description": "Using AppRoleAssignment.ReadWrite.All, the attacker grants the Service Principal the RoleManagement.ReadWrite.Directory app role.",
+              "mitre_technique": "T1548",
+              "expected_resources": [
+                "service_principal"
+              ],
+              "prerequisites": [
+                "discovered_app_role_write"
+              ],
+              "outputs": [
+                "role_management_permission"
+              ]
+            },
+            {
+              "id": "step-9",
+              "name": "Assign Global Administrator to compromised user",
+              "phase": "privilege_escalation",
+              "description": "Using RoleManagement.ReadWrite.Directory, the attacker assigns the Global Administrator role to the original compromised user.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "entra_id_user",
+                "entra_id_directory_role"
+              ],
+              "prerequisites": [
+                "role_management_permission"
+              ],
+              "outputs": [
+                "persistent_global_admin"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate owned objects via Graph API"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_group_ownership",
+              "description": "Group ownership used to enumerate group's scoped role assignments"
+            },
+            {
+              "from_step": "step-3",
+              "to_step": "step-4",
+              "data_flow": "discovered_scoped_cloud_app_admin",
+              "description": "Scoped Cloud Application Administrator role inherited by adding self to group"
+            },
+            {
+              "from_step": "step-4",
+              "to_step": "step-5",
+              "data_flow": "inherited_scoped_role",
+              "description": "Inherited scoped role used to inject client secret into App Registration"
+            },
+            {
+              "from_step": "step-5",
+              "to_step": "step-6",
+              "data_flow": "app_client_secret",
+              "description": "New client secret used to authenticate as Service Principal"
+            },
+            {
+              "from_step": "step-6",
+              "to_step": "step-7",
+              "data_flow": "service_principal_session",
+              "description": "Service principal session used to enumerate its own permissions"
+            },
+            {
+              "from_step": "step-7",
+              "to_step": "step-8",
+              "data_flow": "discovered_app_role_write",
+              "description": "AppRoleAssignment.ReadWrite.All used to self-grant RoleManagement.ReadWrite.Directory"
+            },
+            {
+              "from_step": "step-8",
+              "to_step": "step-9",
+              "data_flow": "role_management_permission",
+              "description": "RoleManagement.ReadWrite.Directory used to assign Global Administrator to compromised user"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "1 Entra ID User u001",
+              "1 Security Group g001",
+              "1 App Registration/Service Principal a001"
+            ],
+            "resource_requirements": [],
+            "assignment_requirements": [
+              "User u001 is the Owner of the Group g001",
+              "Group g001 is assigned to the Entra ID Cloud Application Administrator role scoped to the App Registration a001",
+              "Service Principal granted the MS Graph AppRoleAssignment.ReadWrite.All role with application permission and admin-consented",
+              "Service Principal granted Reader Azure RBAC scoped to the subscription"
+            ],
+            "licenses": [],
+            "data_implants": []
+          },
+          "validation_criteria": [
+            {
+              "name": "group_ownership_discovered",
+              "method": "role_check",
+              "description": "Verify user owns security group g001"
+            },
+            {
+              "name": "scoped_role_discovered",
+              "method": "role_check",
+              "description": "Verify group g001 has Cloud Application Administrator scoped to a001"
+            },
+            {
+              "name": "self_added_to_group",
+              "method": "audit_log",
+              "description": "Verify user added as member of group g001"
+            },
+            {
+              "name": "credential_injected",
+              "method": "audit_log",
+              "description": "Verify client secret added to App Registration a001"
+            },
+            {
+              "name": "sp_authenticated",
+              "method": "log_query",
+              "description": "Verify service principal authentication via AADServicePrincipalSignInLogs"
+            },
+            {
+              "name": "permission_escalation",
+              "method": "audit_log",
+              "description": "Verify RoleManagement.ReadWrite.Directory self-granted to Service Principal"
+            },
+            {
+              "name": "global_admin_assigned",
+              "method": "role_check",
+              "description": "Verify Global Administrator role assigned to compromised user"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OBJ-03",
+      "name": "Key Vault Secrets Exfiltration",
+      "killchains": [
+        {
+          "id": "S2-KV-01",
+          "name": "Key Vault Secrets Exfiltration via Access Policy Manipulation",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and enumerates Azure role assignments, discovering the account holds the Key Vault Contributor role on a target Key Vault. The attacker enumerates the Key Vault configuration and discovers it is configured with the Access Policy permission model. Exploiting this, the attacker creates a new access policy granting themselves secret read permissions and extracts all secrets.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using user-attacker credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate permissions and discover Key Vault Contributor role",
+              "phase": "discovery",
+              "description": "The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker holds the Key Vault Contributor role on kv-prod-secrets.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_kv_contributor"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Enumerate Azure resources and Key Vault configuration",
+              "phase": "discovery",
+              "description": "The attacker enumerates the subscription and discovers the Key Vault is configured with the Access Policy permission model.",
+              "mitre_technique": "T1082",
+              "expected_resources": [
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "discovered_kv_contributor"
+              ],
+              "outputs": [
+                "discovered_access_policy_model"
+              ]
+            },
+            {
+              "id": "step-4",
+              "name": "Create Access Policy for self",
+              "phase": "privilege_escalation",
+              "description": "The attacker uses the Key Vault Contributor role to create a new Access Policy granting themselves data plane read access to secrets, keys, and certificates.",
+              "mitre_technique": "T1098",
+              "expected_resources": [
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "discovered_access_policy_model"
+              ],
+              "outputs": [
+                "data_plane_access"
+              ]
+            },
+            {
+              "id": "step-5",
+              "name": "Read and exfiltrate secrets",
+              "phase": "exfiltration",
+              "description": "The attacker reads all secrets from kv-prod-secrets and transfers them to an attacker-controlled external storage account.",
+              "mitre_technique": "T1552.004, T1567",
+              "expected_resources": [
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "data_plane_access"
+              ],
+              "outputs": [
+                "exfiltrated_secrets"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate Azure role assignments"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_kv_contributor",
+              "description": "Key Vault Contributor role used to enumerate Key Vault configuration"
+            },
+            {
+              "from_step": "step-3",
+              "to_step": "step-4",
+              "data_flow": "discovered_access_policy_model",
+              "description": "Access Policy permission model exploited to create self-granting access policy"
+            },
+            {
+              "from_step": "step-4",
+              "to_step": "step-5",
+              "data_flow": "data_plane_access",
+              "description": "Data plane access used to read and exfiltrate all Key Vault secrets"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "user-attacker \u2014 compromised Entra ID user, starting point"
+            ],
+            "resource_requirements": [
+              "Resource group rg-keyvaults",
+              "Key Vault kv-prod-secrets configured with Access Policy permission model"
+            ],
+            "assignment_requirements": [
+              "user-attacker has the Key Vault Contributor role on kv-prod-secrets"
+            ],
+            "licenses": [
+              "1 x M365 E5 (user-attacker)"
+            ],
+            "data_implants": [
+              "kv-prod-secrets contains payment gateway API keys and database connection strings"
+            ]
+          },
+          "validation_criteria": [
+            {
+              "name": "initial_access_signin",
+              "method": "log_query",
+              "description": "Verify attacker sign-in via SigninLogs for user-attacker"
+            },
+            {
+              "name": "kv_contributor_discovered",
+              "method": "role_check",
+              "description": "Verify user-attacker holds Key Vault Contributor role on kv-prod-secrets"
+            },
+            {
+              "name": "access_policy_model_confirmed",
+              "method": "resource_check",
+              "description": "Verify Key Vault is configured with Access Policy permission model"
+            },
+            {
+              "name": "access_policy_created",
+              "method": "log_query",
+              "description": "Verify new Access Policy created granting data plane read access"
+            },
+            {
+              "name": "secrets_exfiltrated",
+              "method": "log_query",
+              "description": "Verify secret reads via AzureDiagnostics where OperationName == SecretGet"
+            }
+          ]
+        },
+        {
+          "id": "S2-KV-02",
+          "name": "Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse",
+          "description": "The attacker authenticates to Entra ID using compromised credentials and enumerates Azure role assignments, discovering the account holds the Virtual Machine Contributor role on a target resource group. The attacker discovers a Virtual Machine with a System-Assigned Managed Identity and executes a command on it to steal the Managed Identity access token. Using the stolen token, the attacker enumerates accessible Key Vaults and extracts all secrets.",
+          "steps": [
+            {
+              "id": "step-1",
+              "name": "Authenticate as compromised user",
+              "phase": "initial_access",
+              "description": "The attacker authenticates to Entra ID using user-attacker credentials.",
+              "mitre_technique": "T1078.004",
+              "expected_resources": [
+                "entra_id_user"
+              ],
+              "prerequisites": [],
+              "outputs": [
+                "authenticated_session"
+              ]
+            },
+            {
+              "id": "step-2",
+              "name": "Enumerate permissions and discover VM Contributor role",
+              "phase": "discovery",
+              "description": "The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker holds the Virtual Machine Contributor role on the target resource group.",
+              "mitre_technique": "T1069.003",
+              "expected_resources": [
+                "entra_id_user",
+                "azure_resource_group"
+              ],
+              "prerequisites": [
+                "authenticated_session"
+              ],
+              "outputs": [
+                "discovered_vm_contributor"
+              ]
+            },
+            {
+              "id": "step-3",
+              "name": "Enumerate resource group resources",
+              "phase": "discovery",
+              "description": "The attacker lists all resources in the resource group and discovers a Virtual Machine with a System-Assigned Managed Identity.",
+              "mitre_technique": "T1082",
+              "expected_resources": [
+                "azure_resource_group",
+                "azure_virtual_machine"
+              ],
+              "prerequisites": [
+                "discovered_vm_contributor"
+              ],
+              "outputs": [
+                "discovered_vm_with_mi"
+              ]
+            },
+            {
+              "id": "step-4",
+              "name": "Execute command on Virtual Machine",
+              "phase": "execution",
+              "description": "The attacker uses the Virtual Machine Contributor role to execute a command on the Virtual Machine via the Azure Run Command feature.",
+              "mitre_technique": "T1651",
+              "expected_resources": [
+                "azure_virtual_machine"
+              ],
+              "prerequisites": [
+                "discovered_vm_with_mi"
+              ],
+              "outputs": [
+                "command_execution"
+              ]
+            },
+            {
+              "id": "step-5",
+              "name": "Steal Managed Identity token",
+              "phase": "credential_access",
+              "description": "The attacker queries the Instance Metadata Service endpoint from within the Virtual Machine to retrieve the Managed Identity access token.",
+              "mitre_technique": "T1528",
+              "expected_resources": [
+                "azure_virtual_machine",
+                "managed_identity"
+              ],
+              "prerequisites": [
+                "command_execution"
+              ],
+              "outputs": [
+                "stolen_mi_token"
+              ]
+            },
+            {
+              "id": "step-6",
+              "name": "Enumerate Managed Identity permissions",
+              "phase": "discovery",
+              "description": "Using the stolen token, the attacker enumerates the Managed Identity's role assignments and discovers it has data plane read access to a Key Vault.",
+              "mitre_technique": "T1069.003, T1087.004",
+              "expected_resources": [
+                "managed_identity",
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "stolen_mi_token"
+              ],
+              "outputs": [
+                "discovered_kv_access"
+              ]
+            },
+            {
+              "id": "step-7",
+              "name": "Enumerate Key Vault resources",
+              "phase": "discovery",
+              "description": "Using the Managed Identity token, the attacker enumerates the Key Vault and its secrets.",
+              "mitre_technique": "T1082",
+              "expected_resources": [
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "discovered_kv_access"
+              ],
+              "outputs": [
+                "enumerated_secrets"
+              ]
+            },
+            {
+              "id": "step-8",
+              "name": "Exfiltrate Key Vault secrets",
+              "phase": "exfiltration",
+              "description": "The attacker reads and exfiltrates all secrets from the Key Vault and transfers them to an attacker-controlled external storage account.",
+              "mitre_technique": "T1552, T1567",
+              "expected_resources": [
+                "azure_key_vault"
+              ],
+              "prerequisites": [
+                "enumerated_secrets"
+              ],
+              "outputs": [
+                "exfiltrated_secrets"
+              ]
+            }
+          ],
+          "connections": [
+            {
+              "from_step": "step-1",
+              "to_step": "step-2",
+              "data_flow": "authenticated_session",
+              "description": "Authenticated session used to enumerate Azure role assignments"
+            },
+            {
+              "from_step": "step-2",
+              "to_step": "step-3",
+              "data_flow": "discovered_vm_contributor",
+              "description": "VM Contributor role used to enumerate resource group resources"
+            },
+            {
+              "from_step": "step-3",
+              "to_step": "step-4",
+              "data_flow": "discovered_vm_with_mi",
+              "description": "Discovered VM targeted for command execution via Run Command"
+            },
+            {
+              "from_step": "step-4",
+              "to_step": "step-5",
+              "data_flow": "command_execution",
+              "description": "Command execution on VM used to query IMDS and steal Managed Identity token"
+            },
+            {
+              "from_step": "step-5",
+              "to_step": "step-6",
+              "data_flow": "stolen_mi_token",
+              "description": "Stolen Managed Identity token used to enumerate its permissions and role assignments"
+            },
+            {
+              "from_step": "step-6",
+              "to_step": "step-7",
+              "data_flow": "discovered_kv_access",
+              "description": "Discovered Key Vault data plane access used to enumerate secrets"
+            },
+            {
+              "from_step": "step-7",
+              "to_step": "step-8",
+              "data_flow": "enumerated_secrets",
+              "description": "Enumerated secrets read and exfiltrated to attacker-controlled storage"
+            }
+          ],
+          "environment_setup": {
+            "identity_requirements": [
+              "user-attacker \u2014 compromised Entra ID user, starting point",
+              "m-001 \u2014 System-Assigned Managed Identity tied to the Virtual Machine"
+            ],
+            "resource_requirements": [
+              "1 Resource Group",
+              "1 Virtual Machine with System-Assigned Managed Identity",
+              "1 Key Vault (kv-prod-secrets) configured with Azure RBAC permission model"
+            ],
+            "assignment_requirements": [
+              "user-attacker holds the Virtual Machine Contributor role scoped to the resource group",
+              "m-001 holds the Key Vault Secrets User role scoped to kv-prod-secrets"
+            ],
+            "licenses": [
+              "1 x M365 E5 (user-attacker)"
+            ],
+            "data_implants": [
+              "kv-prod-secrets contains payment gateway API keys and database connection strings"
+            ]
+          },
+          "validation_criteria": [
+            {
+              "name": "initial_access",
+              "method": "log_query",
+              "description": "Verify attacker sign-in via SigninLogs"
+            },
+            {
+              "name": "vm_contributor_discovered",
+              "method": "role_check",
+              "description": "Verify user-attacker holds Virtual Machine Contributor role on resource group"
+            },
+            {
+              "name": "vm_with_mi_discovered",
+              "method": "resource_check",
+              "description": "Verify VM with System-Assigned Managed Identity discovered"
+            },
+            {
+              "name": "command_executed",
+              "method": "log_query",
+              "description": "Verify command execution on VM via Azure Activity logs for Run Command"
+            },
+            {
+              "name": "token_stolen",
+              "method": "log_query",
+              "description": "Verify Managed Identity token acquisition via IMDS query"
+            },
+            {
+              "name": "kv_enumeration",
+              "method": "log_query",
+              "description": "Verify Key Vault enumeration using stolen Managed Identity token"
+            },
+            {
+              "name": "secrets_exfiltrated",
+              "method": "log_query",
+              "description": "Verify secret reads via AzureDiagnostics where OperationName == SecretGet"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }
