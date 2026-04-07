@@ -6,6 +6,8 @@ mod commands;
 mod deploy_cmd;
 mod eval_runner;
 mod probe_cmd;
+mod recipe_agents;
+pub mod recipe_cmd;
 mod validate_cmd;
 
 #[derive(Parser)]
@@ -84,6 +86,33 @@ enum Commands {
         #[arg(long)]
         run_id: Option<String>,
     },
+    /// Run a recipe workflow from recipes/
+    Recipe {
+        #[command(subcommand)]
+        action: RecipeAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum RecipeAction {
+    /// List available recipes
+    List,
+    /// Show details of a recipe
+    Show {
+        /// Recipe name (e.g., master-workflow)
+        name: String,
+    },
+    /// Execute a recipe (dry-run by default)
+    Run {
+        /// Recipe name (e.g., master-workflow)
+        name: String,
+        /// Context variables as KEY=VALUE pairs
+        #[arg(short, long)]
+        var: Vec<String>,
+        /// Actually execute (without this flag, dry-run only)
+        #[arg(long)]
+        execute: bool,
+    },
 }
 
 #[tokio::main]
@@ -118,6 +147,65 @@ async fn main() -> Result<()> {
             action,
             run_id,
         } => deploy_cmd::deploy_pipeline(&chain_id, &output_dir, &action, run_id.as_deref())?,
+        Commands::Recipe { action } => {
+            let recipes_dir = recipe_cmd::find_recipes_dir();
+            match action {
+                RecipeAction::List => {
+                    let list = recipe_cmd::list_recipes(&recipes_dir)?;
+                    if list.is_empty() {
+                        println!("No recipes found in {}", recipes_dir.display());
+                    } else {
+                        println!("Available recipes:");
+                        for (name, desc) in &list {
+                            println!("  {name:<30} {desc}");
+                        }
+                    }
+                }
+                RecipeAction::Show { name } => {
+                    let recipe = recipe_cmd::load_recipe_by_name(&name, &recipes_dir)?;
+                    println!("Recipe: {} (v{})", recipe.name, recipe.version);
+                    println!("Description: {}", recipe.description);
+                    println!("Steps:");
+                    for step in &recipe.steps {
+                        let kind = step
+                            .step_type
+                            .as_deref()
+                            .unwrap_or(if step.recipe.is_some() { "recipe" } else { "?" });
+                        println!("  {} [{}]", step.id, kind);
+                        if let Some(ref agent) = step.agent {
+                            println!("    agent: {agent}");
+                        }
+                        if let Some(ref sub) = step.recipe {
+                            println!("    recipe: {sub}");
+                        }
+                        if let Some(ref cond) = step.condition {
+                            println!("    condition: {cond}");
+                        }
+                    }
+                }
+                RecipeAction::Run { name, var, execute } => {
+                    let recipe = recipe_cmd::load_recipe_by_name(&name, &recipes_dir)?;
+                    let mut ctx = std::collections::HashMap::new();
+                    for v in &var {
+                        if let Some((k, val)) = v.split_once('=') {
+                            ctx.insert(k.to_string(), val.to_string());
+                        }
+                    }
+                    let dry_run = !execute;
+                    if dry_run {
+                        println!("(dry-run mode — pass --execute to run for real)\n");
+                    }
+                    let result = recipe_cmd::execute_recipe(&recipe, ctx, &recipes_dir, dry_run)?;
+                    println!("\n--- Result ---");
+                    println!("Success: {}", result.success);
+                    println!(
+                        "Steps: {}/{}",
+                        result.steps.iter().filter(|s| s.success).count(),
+                        result.steps.len()
+                    );
+                }
+            }
+        }
     }
 
     Ok(())
