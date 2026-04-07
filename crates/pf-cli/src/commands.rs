@@ -174,6 +174,61 @@ pub fn compose(cwe_ids: &[String]) -> Result<()> {
     Ok(())
 }
 
+/// Deploy a killchain (dry-run or real)
+pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
+    use pf_deployer::Deployer;
+
+    let cwe_catalog = embedded_catalog();
+    let planner = TerrainPlanner::new();
+    let generator = TerraformGenerator::new();
+    let composer = KillchainComposer::new();
+
+    println!("=== Deploying killchain from {} CWEs ===", cwe_ids.len());
+    if !apply {
+        println!("  Mode: DRY RUN (use --apply for real deployment)");
+    }
+
+    let mut steps = Vec::new();
+    for cwe_id in cwe_ids {
+        let entry = cwe_catalog
+            .get(cwe_id)
+            .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
+
+        let plan = planner.plan_for_cwe(cwe_id);
+        let template = generator.generate(&plan);
+
+        let mut weakness = Weakness::new(&entry.name, &entry.description).with_cwe(cwe_id);
+        weakness.terraform_template = Some(template);
+        weakness.resource_plan = Some(plan);
+        steps.push((weakness, cwe_to_phase(cwe_id)));
+    }
+
+    let name = format!("Killchain-{}", cwe_ids.join("-"));
+    let killchain = composer.compose(&name, "Deployment killchain", steps)?;
+    let merged = composer.merge_templates(&killchain)?;
+
+    let deployer = Deployer::new(output_dir);
+    let result = if apply {
+        deployer.deploy_killchain(&killchain, &merged)?
+    } else {
+        let manifest = deployer.build_manifest(&killchain, &merged);
+        println!("\n--- Deployment Manifest ---");
+        println!("{}", serde_json::to_string_pretty(&manifest)?);
+        deployer.dry_run(&merged)?
+    };
+
+    println!("\n  Deployment ID: {}", result.deployment_id);
+    println!("  Resource Group: {}", result.resource_group);
+    println!("  Status: {:?}", result.status);
+    println!("  Resources: {}", result.resources_created.len());
+    for r in &result.resources_created {
+        println!("    - {r}");
+    }
+    println!("\n  Terraform files written to: {output_dir}/");
+
+    Ok(())
+}
+
 /// Run evaluation framework
 pub fn eval(max_level: u8) -> Result<()> {
     use pf_eval::levels::EvalLevel;

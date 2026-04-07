@@ -30,6 +30,18 @@ enum Commands {
         #[arg(required = true)]
         cwe_ids: Vec<String>,
     },
+    /// Deploy a killchain (dry-run by default)
+    Deploy {
+        /// CWE IDs to compose and deploy
+        #[arg(required = true)]
+        cwe_ids: Vec<String>,
+        /// Output directory for terraform files
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        /// Actually apply (requires Azure auth)
+        #[arg(long)]
+        apply: bool,
+    },
     /// Run the evaluation framework
     Eval {
         /// Maximum eval level to run (1-12)
@@ -50,6 +62,11 @@ async fn main() -> Result<()> {
         Commands::Analyze { input } => commands::analyze(&input)?,
         Commands::Generate { cwe_id } => commands::generate(&cwe_id)?,
         Commands::Compose { cwe_ids } => commands::compose(&cwe_ids)?,
+        Commands::Deploy {
+            cwe_ids,
+            output_dir,
+            apply,
+        } => commands::deploy(&cwe_ids, &output_dir, apply)?,
         Commands::Eval { level } => commands::eval(level)?,
     }
 

@@ -38,6 +38,23 @@ pub enum DeployStatus {
     Applied,
     Failed(String),
     Destroyed,
+    DryRun,
+}
+
+/// Deployment manifest for tracking what was deployed
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeployManifest {
+    pub killchain_name: String,
+    pub steps: Vec<DeployStepManifest>,
+    pub total_resources: usize,
+    pub work_dir: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeployStepManifest {
+    pub step_index: usize,
+    pub cwe_id: String,
+    pub resource_count: usize,
 }
 
 /// Deploys terraform templates to Azure
@@ -70,17 +87,31 @@ impl Deployer {
         Ok(())
     }
 
-    /// Plan the deployment (dry run)
+    /// Dry-run: write template files and validate structure without terraform CLI.
+    pub fn dry_run(&self, template: &TerraformTemplate) -> Result<DeployResult, DeployError> {
+        self.write_template(template)?;
+        let resources = count_resources(&template.main_tf);
+        Ok(DeployResult {
+            deployment_id: uuid::Uuid::new_v4().to_string(),
+            resource_group: extract_rg(&template.main_tf),
+            status: DeployStatus::DryRun,
+            outputs: std::collections::HashMap::new(),
+            resources_created: resources,
+        })
+    }
+
+    /// Plan the deployment (terraform plan)
     pub fn plan(&self, template: &TerraformTemplate) -> Result<DeployResult, DeployError> {
         self.write_template(template)?;
         self.cli.init(&self.work_dir)?;
         self.cli.plan(&self.work_dir)?;
+        let resources = count_resources(&template.main_tf);
         Ok(DeployResult {
             deployment_id: uuid::Uuid::new_v4().to_string(),
-            resource_group: String::new(),
+            resource_group: extract_rg(&template.main_tf),
             status: DeployStatus::Planned,
             outputs: std::collections::HashMap::new(),
-            resources_created: Vec::new(),
+            resources_created: resources,
         })
     }
 
@@ -89,12 +120,13 @@ impl Deployer {
         self.write_template(template)?;
         self.cli.init(&self.work_dir)?;
         self.cli.apply(&self.work_dir)?;
+        let resources = count_resources(&template.main_tf);
         Ok(DeployResult {
             deployment_id: uuid::Uuid::new_v4().to_string(),
-            resource_group: String::new(),
+            resource_group: extract_rg(&template.main_tf),
             status: DeployStatus::Applied,
             outputs: std::collections::HashMap::new(),
-            resources_created: Vec::new(),
+            resources_created: resources,
         })
     }
 
@@ -103,14 +135,87 @@ impl Deployer {
         self.cli.destroy(&self.work_dir)
     }
 
-    /// Deploy a full killchain (compose + apply)
+    /// Deploy a full killchain: writes manifest + applies
     pub fn deploy_killchain(
         &self,
-        _killchain: &Killchain,
+        killchain: &Killchain,
         combined_template: &TerraformTemplate,
     ) -> Result<DeployResult, DeployError> {
+        let manifest = self.build_manifest(killchain, combined_template);
+        let manifest_json = serde_json::to_string_pretty(&manifest)
+            .map_err(|e| DeployError::ApplyFailed(e.to_string()))?;
+        std::fs::create_dir_all(&self.work_dir)?;
+        std::fs::write(self.work_dir.join("manifest.json"), manifest_json)?;
         self.apply(combined_template)
     }
+
+    /// Build a deployment manifest from a killchain
+    pub fn build_manifest(
+        &self,
+        killchain: &Killchain,
+        template: &TerraformTemplate,
+    ) -> DeployManifest {
+        let steps: Vec<DeployStepManifest> = killchain
+            .steps
+            .iter()
+            .enumerate()
+            .map(|(i, step)| {
+                let cwe_id = step
+                    .weakness
+                    .cwe_id
+                    .as_deref()
+                    .unwrap_or("unknown")
+                    .to_string();
+                let resource_count = step
+                    .weakness
+                    .resource_plan
+                    .as_ref()
+                    .map_or(0, |p| p.resources.len());
+                DeployStepManifest {
+                    step_index: i + 1,
+                    cwe_id,
+                    resource_count,
+                }
+            })
+            .collect();
+        let total_resources = count_resources(&template.main_tf).len();
+        DeployManifest {
+            killchain_name: killchain.name.clone(),
+            steps,
+            total_resources,
+            work_dir: self.work_dir.display().to_string(),
+        }
+    }
+}
+
+/// Extract resource names from HCL
+fn count_resources(hcl: &str) -> Vec<String> {
+    hcl.lines()
+        .filter(|line| line.trim_start().starts_with("resource \""))
+        .filter_map(|line| {
+            let parts: Vec<&str> = line.split('"').collect();
+            if parts.len() >= 4 {
+                Some(format!("{}.{}", parts[1], parts[3]))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// Extract resource group name from HCL
+fn extract_rg(hcl: &str) -> String {
+    for line in hcl.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("name = \"rg-") {
+            return trimmed
+                .split('"')
+                .nth(1)
+                .unwrap_or("unknown")
+                .to_string();
+        }
+    }
+    String::new()
 }
 
 #[cfg(test)]
@@ -140,5 +245,57 @@ mod tests {
         let s = DeployStatus::Applied;
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(json, "\"applied\"");
+    }
+
+    #[test]
+    fn test_dry_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer::new(dir.path());
+        let tf = r#"resource "azurerm_resource_group" "killchain" {
+  name = "rg-test"
+}
+resource "azurerm_key_vault" "vulnerable" {
+  name = "kv-test"
+}"#;
+        let template = TerraformTemplate::new(tf);
+        let result = deployer.dry_run(&template).unwrap();
+        assert_eq!(result.status, DeployStatus::DryRun);
+        assert_eq!(result.resources_created.len(), 2);
+        assert_eq!(result.resource_group, "rg-test");
+        assert!(dir.path().join("main.tf").exists());
+    }
+
+    #[test]
+    fn test_count_resources() {
+        let hcl = r#"resource "azurerm_resource_group" "rg" {}
+resource "azurerm_key_vault" "kv" {}
+data "azurerm_client_config" "current" {}"#;
+        let res = count_resources(hcl);
+        assert_eq!(res.len(), 2);
+        assert_eq!(res[0], "azurerm_resource_group.rg");
+    }
+
+    #[test]
+    fn test_extract_rg() {
+        let hcl = "resource \"azurerm_resource_group\" \"killchain\" {\n  name = \"rg-chain\"\n}";
+        assert_eq!(extract_rg(hcl), "rg-chain");
+    }
+
+    #[test]
+    fn test_manifest_serialization() {
+        let manifest = DeployManifest {
+            killchain_name: "test".to_string(),
+            steps: vec![DeployStepManifest {
+                step_index: 1,
+                cwe_id: "CWE-532".to_string(),
+                resource_count: 4,
+            }],
+            total_resources: 4,
+            work_dir: "/tmp/test".to_string(),
+        };
+        let json = serde_json::to_string_pretty(&manifest).unwrap();
+        assert!(json.contains("CWE-532"));
+        let parsed: DeployManifest = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.steps.len(), 1);
     }
 }
