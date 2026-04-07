@@ -3,5 +3,5 @@
 mod probes;
 mod validator;
 
-pub use probes::{Probe, ProbeKind, ProbeResult};
+pub use probes::{Probe, ProbeKind, ProbeResult, probes_for_cwe};
 pub use validator::{ValidationError, Validator};
