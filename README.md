@@ -38,7 +38,7 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
 | `pf-cwe` | CWE knowledge graph and MITRE integration |
-| `pf-terrain` | CWE → Azure resource planning (25 CWEs, identity + infra) |
+| `pf-terrain` | CWE → Azure resource planning (26 CWEs, identity + infra) |
 | `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
 | `pf-catalog` | Content-addressed template catalog |
 | `pf-composer` | Multi-step killchain composition |
@@ -53,7 +53,7 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 # Build
 cargo build
 
-# Run tests (208 tests, ~87% coverage)
+# Run tests (213 tests, ~87% coverage)
 cargo test
 
 # CLI
@@ -62,6 +62,12 @@ cargo run --bin powderfinger -- generate CWE-287
 cargo run --bin powderfinger -- compose CWE-287 CWE-200 CWE-284 CWE-522
 cargo run --bin powderfinger -- deploy CWE-287 CWE-200 --output-dir ./deploy
 cargo run --bin powderfinger -- eval --level 12
+
+# Generate all reference killchains
+cargo run --bin powderfinger -- pipeline all --output-dir ./deploy
+
+# Validate generated Terraform
+cargo run --bin powderfinger -- validate ./deploy --all
 ```
 
 ## Reference Killchains
@@ -90,7 +96,7 @@ Progressive evaluation levels (L1-L12) measure system fitness:
 | L3 | Resource Planning | Correct resource types |
 | L4 | Misconfig Reasoning | Correct vulnerability config |
 | L5 | Terraform Generation | Valid HCL output |
-| L6 | Template Validation | `terraform validate` passes |
+| L6 | Template Validation | `terraform validate` passes (12/12 chains ✅) |
 | L7-L8 | Single Weakness Deploy+Verify | Deploys and is exploitable |
 | L9 | Killchain Composition | Multi-step template merges |
 | L10 | Nationfirst Killchain | All 6 chains generate correctly |

@@ -58,3 +58,26 @@ jobs:
             find crates -name "*.rs" -exec wc -l {} + | grep -v ' total$' | sort -rn | awk '$1 > 400'
             exit 1
           fi
+
+      - name: Install Terraform
+        run: |
+          set -euo pipefail
+          TF_VERSION="1.12.0"
+          TF_SHA256="c71fd5d500a7e4d869bf5d12176c72d1dfc00440b862116797694361671f77c8"
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+          echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+          unzip -o /tmp/terraform.zip -d /usr/local/bin/
+          rm /tmp/terraform.zip
+          terraform version
+
+      - name: Pipeline generate + terraform validate
+        run: |
+          set -euo pipefail
+          cargo run --quiet --bin powderfinger -- pipeline all --output-dir /tmp/pf-ci-deploy
+          for dir in /tmp/pf-ci-deploy/S*; do
+            echo "=== $(basename "$dir") ==="
+            cd "$dir"
+            terraform init -no-color -input=false > /dev/null
+            terraform validate -no-color
+            cd /tmp/pf-ci-deploy
+          done

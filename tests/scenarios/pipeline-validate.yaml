@@ -1,0 +1,48 @@
+name: Pipeline Generate and Terraform Validate
+description: |
+  End-to-end scenario: generate Terraform for all 12 reference killchains
+  and confirm every generated directory passes `terraform validate`.
+app_type: cli
+binary: powderfinger
+
+scenarios:
+  - name: Pipeline generates all reference killchains
+    steps:
+      - run: cargo run --bin powderfinger -- pipeline all --output-dir /tmp/pf-test
+        expect_exit: 0
+        expect_stdout_contains:
+          - "S1-EX-01"
+          - "S1-EX-02"
+          - "S1-PA-01"
+          - "S1-PA-02"
+          - "S1-KV-01"
+          - "S1-KV-02"
+          - "S2-EX-01"
+          - "S2-EX-02"
+          - "S2-PA-01"
+          - "S2-PA-02"
+          - "S2-KV-01"
+          - "S2-KV-02"
+
+  - name: Terraform validate passes for all chains
+    steps:
+      - run: cargo run --bin powderfinger -- validate /tmp/pf-test --all
+        expect_exit: 0
+        expect_stdout_contains:
+          - "PASS"
+
+  - name: Single CWE analyze returns structured output
+    steps:
+      - run: cargo run --bin powderfinger -- analyze CWE-532
+        expect_exit: 0
+        expect_stdout_contains:
+          - "CWE-532"
+          - "Log"
+
+  - name: Eval L1-L12 all pass
+    steps:
+      - run: cargo run --bin powderfinger -- eval --level 12
+        expect_exit: 0
+        expect_stdout_contains:
+          - "L12"
+          - "pass"
