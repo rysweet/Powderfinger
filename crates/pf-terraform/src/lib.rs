@@ -9,6 +9,7 @@ pub mod providers;
 
 pub use generator::TerraformGenerator;
 pub use hcl::{HclBlock, HclValue};
+pub use providers::providers_tf_with_identity;
 
 #[cfg(test)]
 mod tests {

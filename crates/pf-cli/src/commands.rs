@@ -319,6 +319,10 @@ pub fn pipeline(name: &str, output_dir: &str) -> Result<()> {
                     serde_json::to_string_pretty(&manifest)?,
                 )?;
                 std::fs::write(format!("{chain_dir}/main.tf"), &merged.main_tf)?;
+                std::fs::write(
+                    format!("{chain_dir}/providers.tf"),
+                    pf_terraform::providers_tf_with_identity("~> 4.0"),
+                )?;
                 if !merged.variables_tf.is_empty() {
                     std::fs::write(format!("{chain_dir}/variables.tf"), &merged.variables_tf)?;
                 }

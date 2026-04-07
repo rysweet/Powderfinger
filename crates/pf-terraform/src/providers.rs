@@ -79,6 +79,48 @@ pub fn providers_tf(azurerm_version: &str) -> String {
     crate::hcl::render_blocks(&blocks)
 }
 
+/// Generate providers.tf with azuread provider for identity resources.
+pub fn providers_tf_with_identity(azurerm_version: &str) -> String {
+    let rp = HclBlock::terraform().block(
+        HclBlock::nested("required_providers")
+            .attr(
+                "azurerm",
+                HclValue::Map(vec![
+                    (
+                        "source".into(),
+                        HclValue::String("hashicorp/azurerm".into()),
+                    ),
+                    ("version".into(), HclValue::String(azurerm_version.into())),
+                ]),
+            )
+            .attr(
+                "azuread",
+                HclValue::Map(vec![
+                    (
+                        "source".into(),
+                        HclValue::String("hashicorp/azuread".into()),
+                    ),
+                    ("version".into(), HclValue::String("~> 3.0".into())),
+                ]),
+            )
+            .attr(
+                "random",
+                HclValue::Map(vec![
+                    ("source".into(), HclValue::String("hashicorp/random".into())),
+                    ("version".into(), HclValue::String("~> 3.6".into())),
+                ]),
+            ),
+    );
+    let blocks = vec![
+        rp,
+        azurerm_provider(),
+        HclBlock::provider("azuread"),
+        random_provider(),
+        client_config_data(),
+    ];
+    crate::hcl::render_blocks(&blocks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,4 +1,5 @@
 use pf_types::terraform::TerraformTemplate;
+use std::collections::HashSet;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -31,30 +32,23 @@ impl TemplateMerger {
             templates.len()
         );
 
-        // Merge main.tf sections with step separators
+        // Merge main.tf sections with step separators, scoping resource names
         let main_sections: Vec<String> = templates
             .iter()
             .enumerate()
-            .map(|(i, t)| format!("# === Step {} ===\n{}\n", i + 1, t.main_tf))
+            .map(|(i, t)| {
+                let scoped = scope_resource_names(&t.main_tf, i + 1);
+                format!("# === Step {} ===\n{}\n", i + 1, scoped)
+            })
             .collect();
 
         let main_tf = format!("{}{}", header, main_sections.join("\n"));
 
-        // Merge variables.tf
-        let var_sections: Vec<&str> = templates
-            .iter()
-            .map(|t| t.variables_tf.as_str())
-            .filter(|v| !v.is_empty())
-            .collect();
-        let variables_tf = var_sections.join("\n\n");
+        // Deduplicate variables
+        let variables_tf = dedup_variables(templates);
 
-        // Merge outputs.tf
-        let out_sections: Vec<&str> = templates
-            .iter()
-            .map(|t| t.outputs_tf.as_str())
-            .filter(|o| !o.is_empty())
-            .collect();
-        let outputs_tf = out_sections.join("\n\n");
+        // Deduplicate outputs (keep first occurrence of each output name)
+        let outputs_tf = dedup_outputs(templates);
 
         // Merge tfvars
         let mut combined_vars = std::collections::HashMap::new();
@@ -74,6 +68,70 @@ impl TemplateMerger {
     }
 }
 
+/// Scope resource names by appending step number to avoid duplicates.
+fn scope_resource_names(hcl: &str, step: usize) -> String {
+    if step == 1 {
+        return hcl.to_string();
+    }
+    // Replace common resource names like "killchain", "vulnerable" with step-scoped versions
+    hcl.replace("\"killchain\"", &format!("\"killchain_s{step}\""))
+        .replace("\"vulnerable\"", &format!("\"vulnerable_s{step}\""))
+        .replace(".killchain.", &format!(".killchain_s{step}."))
+        .replace(".vulnerable.", &format!(".vulnerable_s{step}."))
+}
+
+/// Deduplicate variable blocks — keep first definition of each variable name.
+fn dedup_variables(templates: &[&TerraformTemplate]) -> String {
+    let mut seen = HashSet::new();
+    let mut blocks = Vec::new();
+    for t in templates {
+        for block in t.variables_tf.split("\n\n") {
+            let trimmed = block.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(name) = extract_block_name(trimmed, "variable")
+                && seen.insert(name)
+            {
+                blocks.push(trimmed.to_string());
+            }
+        }
+    }
+    blocks.join("\n\n")
+}
+
+/// Deduplicate output blocks — keep first definition of each output name.
+fn dedup_outputs(templates: &[&TerraformTemplate]) -> String {
+    let mut seen = HashSet::new();
+    let mut blocks = Vec::new();
+    for t in templates {
+        for block in t.outputs_tf.split("\n\n") {
+            let trimmed = block.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Some(name) = extract_block_name(trimmed, "output")
+                && seen.insert(name)
+            {
+                blocks.push(trimmed.to_string());
+            }
+        }
+    }
+    blocks.join("\n\n")
+}
+
+/// Extract the name from a Terraform block like `variable "foo" {` or `output "bar" {`.
+fn extract_block_name(block: &str, keyword: &str) -> Option<String> {
+    let prefix = format!("{keyword} \"");
+    if let Some(start) = block.find(&prefix) {
+        let rest = &block[start + prefix.len()..];
+        if let Some(end) = rest.find('"') {
+            return Some(rest[..end].to_string());
+        }
+    }
+    Some(block.to_string()) // fallback: use entire block as key
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,13 +147,13 @@ mod tests {
 
     #[test]
     fn test_merge_multiple() {
-        let t1 = TerraformTemplate::new("resource a {}").with_variables("variable a {}");
-        let t2 = TerraformTemplate::new("resource b {}").with_variables("variable b {}");
+        let t1 = TerraformTemplate::new("resource a {}").with_variables("variable \"a\" {}");
+        let t2 = TerraformTemplate::new("resource b {}").with_variables("variable \"b\" {}");
         let merger = TemplateMerger::new("multi");
         let merged = merger.merge(&[&t1, &t2]).unwrap();
         assert!(merged.main_tf.contains("resource a {}"));
         assert!(merged.main_tf.contains("resource b {}"));
-        assert!(merged.variables_tf.contains("variable a {}"));
+        assert!(merged.variables_tf.contains("variable \"a\""));
     }
 
     #[test]
@@ -111,5 +169,27 @@ mod tests {
         let merger = TemplateMerger::new("vars");
         let merged = merger.merge(&[&t1, &t2]).unwrap();
         assert_eq!(merged.tfvars.len(), 2);
+    }
+
+    #[test]
+    fn test_merge_deduplicates_variables() {
+        let t1 = TerraformTemplate::new("a")
+            .with_variables("variable \"location\" {\n  type = string\n}");
+        let t2 = TerraformTemplate::new("b")
+            .with_variables("variable \"location\" {\n  type = string\n}");
+        let merger = TemplateMerger::new("dedup");
+        let merged = merger.merge(&[&t1, &t2]).unwrap();
+        let count = merged.variables_tf.matches("variable \"location\"").count();
+        assert_eq!(count, 1, "Duplicate variables should be deduplicated");
+    }
+
+    #[test]
+    fn test_merge_scopes_resource_names() {
+        let t1 = TerraformTemplate::new("resource \"azurerm_resource_group\" \"killchain\" {}");
+        let t2 = TerraformTemplate::new("resource \"azurerm_resource_group\" \"killchain\" {}");
+        let merger = TemplateMerger::new("scope");
+        let merged = merger.merge(&[&t1, &t2]).unwrap();
+        assert!(merged.main_tf.contains("\"killchain\""));
+        assert!(merged.main_tf.contains("\"killchain_s2\""));
     }
 }
