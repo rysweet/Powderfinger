@@ -5,6 +5,7 @@ mod chain_defs;
 mod commands;
 mod deploy_cmd;
 mod eval_runner;
+mod probe_cmd;
 mod validate_cmd;
 
 #[derive(Parser)]
@@ -76,7 +77,7 @@ enum Commands {
         /// Output directory for terraform files
         #[arg(short, long, default_value = "./deploy")]
         output_dir: String,
-        /// Action: plan, apply, destroy, validate
+        /// Action: plan, apply, destroy, validate, probe
         #[arg(short, long, default_value = "plan")]
         action: String,
         /// Unique run ID for repeatable/parallel deployments (auto-generated if omitted)

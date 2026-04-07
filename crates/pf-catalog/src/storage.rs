@@ -32,11 +32,19 @@ impl FileStorage {
 
     /// Save a catalog entry to disk
     pub fn save_entry(&self, entry: &CatalogEntry) -> Result<PathBuf, StorageError> {
+        // Validate hash: must be at least 12 hex chars, no path separators
+        let hash = &entry.content_hash;
+        if hash.len() < 12 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(StorageError::Io(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("Invalid content hash: {}", &hash[..hash.len().min(20)]),
+            )));
+        }
         let subdir = match entry.kind {
             CatalogEntryKind::Weakness => "weaknesses",
             CatalogEntryKind::Killchain => "killchains",
         };
-        let dir = self.root.join(subdir).join(&entry.content_hash[..12]);
+        let dir = self.root.join(subdir).join(&hash[..12]);
         fs::create_dir_all(&dir)?;
 
         // Save metadata

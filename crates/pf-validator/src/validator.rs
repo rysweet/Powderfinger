@@ -2,6 +2,7 @@ use pf_types::killchain::Killchain;
 use pf_types::validation::{ValidationReport, ValidationResult, ValidationStatus};
 use thiserror::Error;
 
+use crate::executor::{ExecutionContext, execute_probes};
 use crate::probes::{Probe, ProbeResult, probes_for_cwe};
 
 #[derive(Error, Debug)]
@@ -70,6 +71,35 @@ impl Validator {
             .map(|p| ProbeResult::fail(p, "Not executed (dry run)"))
             .collect();
         self.evaluate(killchain, &simulated_results)
+    }
+
+    /// Execute probes against live infrastructure and return a validation report.
+    pub fn validate_live(
+        &self,
+        killchain: &Killchain,
+        chain_dir: &str,
+    ) -> Result<ValidationReport, ValidationError> {
+        let probes = self.plan_probes(killchain);
+        if probes.is_empty() {
+            return Err(ValidationError::NoCwes);
+        }
+        let mut ctx = ExecutionContext::new(chain_dir);
+        let results = execute_probes(&probes, &mut ctx);
+        self.evaluate(killchain, &results)
+    }
+
+    /// Execute probes with an existing context (allows pre-set resource group).
+    pub fn validate_with_context(
+        &self,
+        killchain: &Killchain,
+        ctx: &mut ExecutionContext,
+    ) -> Result<ValidationReport, ValidationError> {
+        let probes = self.plan_probes(killchain);
+        if probes.is_empty() {
+            return Err(ValidationError::NoCwes);
+        }
+        let results = execute_probes(&probes, ctx);
+        self.evaluate(killchain, &results)
     }
 }
 

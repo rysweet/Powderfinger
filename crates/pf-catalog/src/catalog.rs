@@ -84,6 +84,20 @@ impl TemplateCatalog {
     pub fn insert(&mut self, entry: CatalogEntry) -> String {
         let hash = entry.content_hash.clone();
 
+        // If overwriting, remove old index entries first
+        if let Some(old) = self.entries.get(&hash) {
+            for cwe in &old.cwe_ids {
+                if let Some(list) = self.cwe_index.get_mut(cwe) {
+                    list.retain(|h| h != &hash);
+                }
+            }
+            for tag in &old.tags {
+                if let Some(list) = self.tag_index.get_mut(tag) {
+                    list.retain(|h| h != &hash);
+                }
+            }
+        }
+
         // Update CWE index
         for cwe in &entry.cwe_ids {
             self.cwe_index

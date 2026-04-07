@@ -8,7 +8,6 @@ use pf_terrain::planner::TerrainPlanner;
 use tracing::warn;
 
 use crate::commands::build_weakness_from_cwe;
-
 /// Deploy a killchain (dry-run or real)
 pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
     use pf_deployer::Deployer;
@@ -53,14 +52,6 @@ pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
         println!("{}", serde_json::to_string_pretty(&manifest)?);
         deployer.dry_run(&merged)?
     };
-
-    print_deploy_result(&result, output_dir);
-
-    Ok(())
-}
-
-/// Print deployment results to stdout.
-fn print_deploy_result(result: &pf_deployer::DeployResult, output_dir: &str) {
     println!("\n  Deployment ID: {}", result.deployment_id);
     println!("  Resource Group: {}", result.resource_group);
     println!("  Status: {:?}", result.status);
@@ -69,12 +60,25 @@ fn print_deploy_result(result: &pf_deployer::DeployResult, output_dir: &str) {
         println!("    - {r}");
     }
     println!("\n  Terraform files written to: {output_dir}/");
+    Ok(())
 }
 
 /// Validate that a run ID contains only safe characters (alphanumeric + hyphens).
 fn validate_run_id(rid: &str) -> Result<()> {
     if rid.is_empty() || !rid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         anyhow::bail!("Invalid run_id '{rid}': must be non-empty, alphanumeric or hyphens only");
+    }
+    Ok(())
+}
+
+/// Validate chain_id to prevent path traversal.
+fn validate_chain_id(cid: &str) -> Result<()> {
+    if cid.is_empty()
+        || !cid
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        anyhow::bail!("Invalid chain_id '{cid}': alphanumeric, hyphens, underscores only");
     }
     Ok(())
 }
@@ -89,6 +93,7 @@ pub fn deploy_pipeline(
     action: &str,
     run_id: Option<&str>,
 ) -> Result<()> {
+    validate_chain_id(chain_id)?;
     let rid = run_id
         .map(String::from)
         .unwrap_or_else(|| format!("{:08x}", generate_run_id()));
@@ -108,6 +113,11 @@ pub fn deploy_pipeline(
 
     println!("  Run ID: {rid}");
     let chain_path = std::path::Path::new(&chain_dir);
+
+    if action == "probe" {
+        return crate::probe_cmd::run_live_validation(chain_id, &chain_dir);
+    }
+
     run_terraform_action(&tf, chain_path, chain_id, &chain_dir, action)
 }
 
@@ -307,16 +317,7 @@ mod tests {
     #[test]
     fn test_plan_needs_identity_infra_only() {
         let planner = TerrainPlanner::new();
-        let plan = planner.plan_for_cwe("CWE-532");
-        assert!(!plan_needs_identity(&plan));
-    }
-
-    #[test]
-    fn test_plan_needs_identity_with_entra() {
-        let planner = TerrainPlanner::new();
-        let plan = planner.plan_for_cwe("CWE-287");
-        let has_identity = plan_needs_identity(&plan);
-        let _ = has_identity;
+        assert!(!plan_needs_identity(&planner.plan_for_cwe("CWE-532")));
     }
 
     #[test]
@@ -360,33 +361,37 @@ mod tests {
         std::fs::write(src.path().join("a.txt"), "hello").unwrap();
         std::fs::create_dir(src.path().join("sub")).unwrap();
         std::fs::write(src.path().join("sub").join("b.txt"), "world").unwrap();
-
         let dst = tempfile::tempdir().unwrap();
         let dst_path = dst.path().join("copy");
         copy_dir_recursive(src.path().to_str().unwrap(), dst_path.to_str().unwrap()).unwrap();
-
         assert_eq!(
             std::fs::read_to_string(dst_path.join("a.txt")).unwrap(),
             "hello"
         );
         assert_eq!(
-            std::fs::read_to_string(dst_path.join("sub").join("b.txt")).unwrap(),
+            std::fs::read_to_string(dst_path.join("sub/b.txt")).unwrap(),
             "world"
         );
     }
 
     #[test]
-    fn test_validate_run_id_rejects_path_traversal() {
+    fn test_validate_run_id() {
         assert!(validate_run_id("../../foo").is_err());
         assert!(validate_run_id("abc/def").is_err());
         assert!(validate_run_id("").is_err());
         assert!(validate_run_id("abc 123").is_err());
+        assert!(validate_run_id("abc123").is_ok());
+        assert!(validate_run_id("test-run-01").is_ok());
     }
 
     #[test]
-    fn test_validate_run_id_accepts_valid() {
-        assert!(validate_run_id("abc123").is_ok());
-        assert!(validate_run_id("test-run-01").is_ok());
-        assert!(validate_run_id("a1b2c3d4").is_ok());
+    fn test_validate_chain_id() {
+        assert!(validate_chain_id("../../etc").is_err());
+        assert!(validate_chain_id("abc/def").is_err());
+        assert!(validate_chain_id("").is_err());
+        assert!(validate_chain_id("chain;rm").is_err());
+        assert!(validate_chain_id("S1-EX-01").is_ok());
+        assert!(validate_chain_id("nationfirst_cred").is_ok());
+        assert!(validate_chain_id("CWE-532").is_ok());
     }
 }

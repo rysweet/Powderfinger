@@ -119,7 +119,10 @@ fn cwe_266() -> TerrainRule {
                 "ap-cwe266",
                 &["kv-cwe266", "group-cwe266"],
                 vec![
-                    ("object_id", serde_json::json!("group-cwe266")),
+                    (
+                        "object_id",
+                        serde_json::json!("azuread_group.group-cwe266.id"),
+                    ),
                     (
                         "permissions",
                         serde_json::json!({"secrets": ["get", "list", "set", "delete"]}),

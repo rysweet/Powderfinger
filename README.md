@@ -15,21 +15,41 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Master Workflow                         │
-│  (amplihack-recipe-runner YAML orchestration)            │
-├──────┬──────┬──────┬──────┬──────┬──────────────────────┤
-│ CWE  │Terrain│Terra-│Compo-│Deploy│Validation            │
-│Analyst│Planner│form  │ser   │Agent │Agent                 │
-│      │      │Expert│      │      │                       │
-├──────┴──────┴──────┴──────┴──────┴──────────────────────┤
-│              RustyClawd Agent Base                        │
-├──────────────────────────────────────────────────────────┤
-│  pf-cwe │ pf-terrain │ pf-terraform │ pf-composer │ ... │
-├──────────────────────────────────────────────────────────┤
-│  amplihack-memory │ agent-kgpacks │ amplihack-rs crates  │
-└──────────────────────────────────────────────────────────┘
+```mermaid
+graph TB
+    subgraph MW["Master Workflow — amplihack-recipe-runner YAML orchestration"]
+        direction LR
+        A1["CWE<br/>Analyst"]
+        A2["Terrain<br/>Planner"]
+        A3["Terraform<br/>Expert"]
+        A4["Composer"]
+        A5["Deploy<br/>Agent"]
+        A6["Validation<br/>Agent"]
+    end
+
+    subgraph RB["RustyClawd Agent Base"]
+        R["Agent Framework"]
+    end
+
+    subgraph PC["Powderfinger Crates"]
+        direction LR
+        C1["pf-cwe"]
+        C2["pf-terrain"]
+        C3["pf-terraform"]
+        C4["pf-composer"]
+        C5["pf-deployer"]
+        C6["pf-validator"]
+        C7["pf-eval"]
+    end
+
+    subgraph ES["Ecosystem Dependencies"]
+        direction LR
+        E1["amplihack-memory"]
+        E2["agent-kgpacks"]
+        E3["amplihack-rs crates"]
+    end
+
+    MW --> RB --> PC --> ES
 ```
 
 ## Crates

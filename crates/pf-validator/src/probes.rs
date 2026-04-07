@@ -53,6 +53,18 @@ impl Probe {
         self.command = Some(command.into());
         self
     }
+
+    /// Human-readable label for the probe kind.
+    pub fn kind_label(&self) -> &'static str {
+        match self.kind {
+            ProbeKind::HttpProbe => "HTTP",
+            ProbeKind::AzureSdkQuery => "AzureQuery",
+            ProbeKind::CliCheck => "CLI",
+            ProbeKind::LogQuery => "LogQuery",
+            ProbeKind::AccessControlTest => "AccessCtl",
+            ProbeKind::CustomScript => "Custom",
+        }
+    }
 }
 
 /// Result of running a validation probe
@@ -131,6 +143,59 @@ pub fn probes_for_cwe(cwe_id: &str) -> Vec<Probe> {
             "Test for code injection in web endpoint",
             "web_app_url",
             "Web app accepts and executes injected code",
+        )],
+        "CWE-200" => vec![
+            Probe::new(
+                ProbeKind::AzureSdkQuery,
+                cwe_id,
+                "Check for information exposure via publicly accessible resources",
+                "webapp_public",
+                "Resources are publicly accessible without authentication",
+            ),
+            Probe::new(
+                ProbeKind::HttpProbe,
+                cwe_id,
+                "Verify web app exposes sensitive information",
+                "web_app_url",
+                "HTTP response contains sensitive data or debug info",
+            ),
+        ],
+        "CWE-284" => vec![Probe::new(
+            ProbeKind::AzureSdkQuery,
+            cwe_id,
+            "Check for improper access control on resources",
+            "key_vault_access_policies",
+            "Resources lack proper access restrictions",
+        )],
+        "CWE-285" => vec![Probe::new(
+            ProbeKind::AccessControlTest,
+            cwe_id,
+            "Verify improper authorization allows escalation",
+            "role_assignments",
+            "Role assignments grant excessive scope",
+        )],
+        "CWE-287" => vec![
+            Probe::new(
+                ProbeKind::AzureSdkQuery,
+                cwe_id,
+                "Check for missing or weak authentication",
+                "webapp_auth",
+                "Web app allows unauthenticated access",
+            ),
+            Probe::new(
+                ProbeKind::HttpProbe,
+                cwe_id,
+                "Verify endpoint accessible without credentials",
+                "web_app_url",
+                "HTTP 200 without authentication headers",
+            ),
+        ],
+        "CWE-862" => vec![Probe::new(
+            ProbeKind::AzureSdkQuery,
+            cwe_id,
+            "Check for missing authorization checks",
+            "key_vault_access_policies",
+            "Resources accessible without proper authorization",
         )],
         _ => vec![Probe::new(
             ProbeKind::CustomScript,

@@ -1,0 +1,52 @@
+name: Live Validation Probes
+description: |
+  End-to-end scenario for PR #9: live validation probe infrastructure.
+  Tests probe CLI command, validation execution, and quality audit fixes.
+app_type: cli
+binary: powderfinger
+
+scenarios:
+  - name: Probe command exists and shows help
+    steps:
+      - run: cargo run --bin powderfinger -- probe --help
+        expect_exit: 0
+        expect_stdout_contains:
+          - "probe"
+
+  - name: Probe command requires chain-id
+    steps:
+      - run: cargo run --bin powderfinger -- probe
+        expect_exit: 2
+
+  - name: Pipeline generates CWE-532 chain
+    steps:
+      - run: cargo run --bin powderfinger -- pipeline S1-KV-01 --output-dir /tmp/pf-probe-test
+        expect_exit: 0
+
+  - name: Terraform validate passes for generated chain
+    steps:
+      - run: cargo run --bin powderfinger -- validate /tmp/pf-probe-test/S1-KV-01
+        expect_exit: 0
+        expect_stdout_contains:
+          - "PASS"
+
+  - name: Identity CWEs get azuread provider
+    steps:
+      - run: cargo run --bin powderfinger -- pipeline S2-EX-01 --output-dir /tmp/pf-probe-test
+        expect_exit: 0
+      - run: grep -l azuread /tmp/pf-probe-test/S2-EX-01/providers.tf
+        expect_exit: 0
+
+  - name: Cycle detection rejects circular prereqs
+    steps:
+      - run: cargo test test_validate_ordering_detects_cycle -- --exact
+        expect_exit: 0
+        expect_stdout_contains:
+          - "ok"
+
+  - name: Content hash differentiates tfvars
+    steps:
+      - run: cargo test test_content_hash_includes_tfvars_and_version -- --exact
+        expect_exit: 0
+        expect_stdout_contains:
+          - "ok"

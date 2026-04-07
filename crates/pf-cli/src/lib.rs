@@ -4,6 +4,7 @@ pub mod chain_defs;
 pub mod commands;
 pub mod deploy_cmd;
 pub mod eval_runner;
+pub mod probe_cmd;
 
 #[cfg(test)]
 mod tests {

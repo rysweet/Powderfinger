@@ -73,15 +73,22 @@ impl KillchainComposer {
         &self,
         killchain: &Killchain,
     ) -> Result<TerraformTemplate, CompositionError> {
-        let templates: Vec<&TerraformTemplate> = killchain
-            .ordered_steps()
+        let steps = killchain.ordered_steps();
+        let missing: Vec<String> = steps
+            .iter()
+            .filter(|s| s.weakness.terraform_template.is_none())
+            .map(|s| s.id.clone())
+            .collect();
+        if !missing.is_empty() {
+            return Err(CompositionError::MissingTemplate(format!(
+                "Steps missing templates: {}",
+                missing.join(", ")
+            )));
+        }
+        let templates: Vec<&TerraformTemplate> = steps
             .iter()
             .filter_map(|step| step.weakness.terraform_template.as_ref())
             .collect();
-
-        if templates.is_empty() {
-            return Err(CompositionError::MissingTemplate(killchain.name.clone()));
-        }
 
         let merger = TemplateMerger::new(&killchain.name);
         merger
@@ -89,7 +96,7 @@ impl KillchainComposer {
             .map_err(|e| CompositionError::MergeError(e.to_string()))
     }
 
-    /// Validate that a killchain's step ordering is acyclic
+    /// Validate that a killchain's step ordering is acyclic and has no duplicates
     pub fn validate_ordering(&self, killchain: &Killchain) -> Result<(), CompositionError> {
         let mut visited = std::collections::HashSet::new();
         for step in &killchain.steps {
@@ -97,7 +104,58 @@ impl KillchainComposer {
                 return Err(CompositionError::DependencyCycle(step.id.clone()));
             }
         }
+        // Build adjacency map and check all prerequisites exist
+        let step_ids: std::collections::HashSet<&str> =
+            killchain.steps.iter().map(|s| s.id.as_str()).collect();
+        let mut deps: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+        for step in &killchain.steps {
+            let entry = deps.entry(step.id.as_str()).or_default();
+            for prereq in &step.prerequisites {
+                if !step_ids.contains(prereq.as_str()) {
+                    return Err(CompositionError::DependencyCycle(format!(
+                        "Step '{}' references unknown prerequisite '{}'",
+                        step.id, prereq
+                    )));
+                }
+                entry.push(prereq.as_str());
+            }
+        }
+        // DFS cycle detection
+        let mut permanent = std::collections::HashSet::new();
+        let mut temporary = std::collections::HashSet::new();
+        for id in &step_ids {
+            if !permanent.contains(id)
+                && let Some(cycle_id) = Self::dfs_cycle(id, &deps, &mut temporary, &mut permanent)
+            {
+                return Err(CompositionError::DependencyCycle(cycle_id));
+            }
+        }
         Ok(())
+    }
+
+    fn dfs_cycle<'a>(
+        node: &'a str,
+        deps: &std::collections::HashMap<&str, Vec<&'a str>>,
+        temporary: &mut std::collections::HashSet<&'a str>,
+        permanent: &mut std::collections::HashSet<&'a str>,
+    ) -> Option<String> {
+        if permanent.contains(node) {
+            return None;
+        }
+        if temporary.contains(node) {
+            return Some(node.to_string());
+        }
+        temporary.insert(node);
+        if let Some(neighbors) = deps.get(node) {
+            for &dep in neighbors {
+                if let Some(cycle_id) = Self::dfs_cycle(dep, deps, temporary, permanent) {
+                    return Some(cycle_id);
+                }
+            }
+        }
+        temporary.remove(node);
+        permanent.insert(node);
+        None
     }
 }
 
@@ -220,5 +278,32 @@ mod tests {
         let merged = composer.merge_templates(&kc).unwrap();
         assert!(merged.main_tf.contains("CWE-532"));
         assert!(merged.main_tf.contains("CWE-522"));
+    }
+
+    #[test]
+    fn test_validate_ordering_detects_cycle() {
+        use pf_types::killchain::Killchain;
+        let composer = KillchainComposer::new();
+        let mut kc = Killchain::new("cycle-test", "has a cycle");
+        kc.add_step(KillchainStep {
+            id: "A".into(),
+            weakness: make_weakness("CWE-532", "Log"),
+            phase: KillchainPhase::InitialAccess,
+            prerequisites: vec!["B".into()],
+            outputs: vec![],
+            order: 1,
+        });
+        kc.add_step(KillchainStep {
+            id: "B".into(),
+            weakness: make_weakness("CWE-522", "Cred"),
+            phase: KillchainPhase::CredentialAccess,
+            prerequisites: vec!["A".into()],
+            outputs: vec![],
+            order: 2,
+        });
+        let result = composer.validate_ordering(&kc);
+        assert!(result.is_err());
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("cycle"), "Expected cycle error, got: {err}");
     }
 }
