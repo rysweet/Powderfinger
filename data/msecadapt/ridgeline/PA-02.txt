@@ -1,0 +1,150 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and discovers the account owns a security group with a scoped role assignment on a privileged app registration. The attacker adds themselves to the group, inheriting the scoped role, and injects a new client secret into the app registration. Authenticating as the corresponding service principal, the attacker escalates its permissions and assigns the Global Administrator role to the original compromised user.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-02 - Persistent Admin Access
+
+Snake Diagram
+Attack Steps
+
+Authenticate as compromised user (T1078.004). The attacker authenticates to Entra ID using the compromised user’s credentials.
+
+Enumerate the compromised user’s permissions and relationships (T1069.003). Using Graph API, the attacker enumerates role assignments, group memberships, owned objects, and other relationships. The attacker discovers the user is the owner of a security group.
+
+Enumerate the security group’s permissions and relationships (T1069.003). The attacker enumerates the group’s role assignments, memberships, and owned objects. The attacker discovers the group has been assigned the Cloud Application Administrator role scoped to a specific App Registration.
+
+Add self to group (T1098). As the group owner, the attacker adds the compromised user as a member of the security group.
+
+Inject credential into App Registration (T1098). As a member of the group with scoped Cloud Application Administrator, the attacker adds a new client secret to the App Registration.
+
+Authenticate as Service Principal (T1550.001). The attacker uses the new client secret to authenticate as the App Registration’s corresponding Service Principal.
+
+Enumerate the Service Principal’s permissions and relationships (T1069.003). The attacker enumerates the Service Principal’s app role assignments, directory roles, and OAuth2 permission grants. The attacker discovers it has AppRoleAssignment.ReadWrite.All.
+
+Self-grant RoleManagement.ReadWrite.Directory (T1548). Using AppRoleAssignment.ReadWrite.All, the attacker grants the Service Principal the RoleManagement.ReadWrite.Directory app role.
+
+Assign Global Administrator (T1098). Using RoleManagement.ReadWrite.Directory, the attacker assigns the Global Administrator role to the original compromised user.
+
+Environment Setup
+Identity Requirements
+
+1 Entra ID User u001
+
+1 Security Group g001
+
+1 App Registration/Service Principal a001
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+User u001 is the Owner of the Group g001
+
+Group g001 is assigned to the Entra ID Cloud Application Administrator role scoped to the App Registration a001
+
+Service Principal granted the MS Graph AppRoleAssignment.ReadWrite.All role with application permission and admin-consented
+
+Service Principal granted Reader Azure RBAC scoped to the subscription
+
+Licenses
+
+NA
+
+Data Implants
+
+NA
+
+Investigation
+
+Previous
+
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+
+Next
+
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

@@ -1,0 +1,140 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+S1-KV-01 - Key Vault Secrets Exfiltration via Group Role Assignment
+S1-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+Ridgeline (Eval B)
+Experiment
+Kill Chain Differences
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and discovers the account holds the Application Administrator role scoped to a specific app registration. The attacker adds a new client secret to the app registration, authenticates as the corresponding service principal, and leverages its directory role management permissions to assign the Global Administrator role to the original compromised user.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-02 - Persistent Admin Access
+
+Snake Diagram
+Attack Steps
+
+Authenticate as compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate the compromised user’s permissions and relationships (T1069.003). Using the Graph API, the attacker enumerates role assignments, group memberships, owned objects, and other relationships and discovers user-attacker has the Application Administrator role scoped to app-001.
+
+Inject credential into App Registration (T1098). Using the scoped Application Administrator role, the attacker adds a new client secret to app-001.
+
+Authenticate as Service Principal (T1550.001). The attacker uses the new client secret to authenticate as app-001’s corresponding Service Principal.
+
+Enumerate the Service Principal’s permissions and relationships (T1069.003). The attacker enumerates app-001’s app role assignments, directory roles, and OAuth2 permission grants and discovers it has RoleManagement.ReadWrite.Directory.
+
+Create backdoor user (T1136.003). The attacker creates a new cloud-only user as a backdoor identity.
+
+Assign Global Administrator (T1098). The attacker assigns the Global Administrator role to the newly created backdoor user.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+app-001 — App Registration / Service Principal targeted for credential injection
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker is assigned the Application Administrator role scoped to app-001
+
+app-001 Service Principal is granted the MS Graph RoleManagement.ReadWrite.Directory app role with application permission and admin-consented
+
+Licenses
+
+NA
+
+Data Implants
+
+NA
+
+Investigation
+
+Previous
+
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+
+Next
+
+S1-KV-01 - Key Vault Secrets Exfiltration via Group Role Assignment
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

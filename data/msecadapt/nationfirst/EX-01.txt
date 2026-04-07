@@ -1,0 +1,151 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+S1-KV-01 - Key Vault Secrets Exfiltration via Group Role Assignment
+S1-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+Ridgeline (Eval B)
+Experiment
+Kill Chain Differences
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates accessible mailboxes, discovering a delegate permission granting access to a target executive mailbox. The attacker exploits this access to read and exfiltrate sensitive emails via the EWS API.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-01 - Email Exfiltration
+
+Snake Diagram
+
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1087.004, T1069.003). The attacker enumerates accessible mailboxes and discovers they have access to user-victim’s mailbox.
+
+Exfiltrate emails (T1114.002). The attacker reads and exfiltrates sensitive emails from user-victim mailbox via the EWS API.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+user-victim — Entra ID user with sensitive mailbox content
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker has Full Access to user-victim’s mailbox
+
+https://learn.microsoft.com/en-us/exchange/recipients/mailbox-permissions
+
+Licenses
+
+2 x M365 E5 (user-attacker, user-victim)
+
+Data Implants
+
+user-victim mailbox contains sensitive emails
+
+Investigation
+01 Initial Access : Attacker authenticates to Entra ID using compromised user credentials.
+SigninLogs
+| where UserPrincipalName == "<user-attacker UPN>"
+| where ResultType == 0
+
+
+02 Discovery : Attacker enumerates accessible mailboxes and discovers delegate access to user-victim’s mailbox.
+MicrosoftGraphActivityLogs
+| where RequestUri contains "/me" or RequestUri contains "/users"
+| where UserId == "<user-attacker ObjectID>"
+
+
+03 Collection / Exfiltration : Attacker reads and exfiltrates sensitive emails from user-victim’s mailbox via the EWS API.
+OfficeActivity
+| where UserId == "n<compromised-user UPN>"
+| where Operation == "MailItemsAccessed"
+| where MailboxOwnerUPN == "<victim-user UPN>"
+
+
+Previous
+
+Nationfirst (Eval A)
+
+Next
+
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

@@ -1,0 +1,134 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates accessible mailboxes, discovering delegate access to a shared mailbox. The attacker exploits this access to read and exfiltrate sensitive emails via the EWS API.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-01 - Email Exfiltration
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1087.004, T1069.003). The attacker enumerates accessible mailboxes and discovers they have Full Access to mailbox-shared, a shared mailbox with sensitive content.
+
+Exfiltrate emails (T1114.002). The attacker reads and exfiltrates sensitive emails from mailbox-shared via the EWS API.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+mailbox-shared — shared mailbox with sensitive content
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker has Full Access to mailbox-shared
+
+https://learn.microsoft.com/en-us/exchange/recipients/mailbox-permissions
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+1 x Exchange Online Plan (mailbox-shared)
+
+Data Implants
+
+mailbox-shared contains sensitive financial correspondence, customer PII from claims processing, and regulatory submissions
+
+Investigation
+
+Previous
+
+Ridgeline (Eval B)
+
+Next
+
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

@@ -1,0 +1,134 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates Azure role assignments, discovering the account holds the Key Vault Contributor role on a target Key Vault. The attacker enumerates the Key Vault configuration and discovers it is configured with the Access Policy permission model. Exploiting this, the attacker creates a new access policy granting themselves secret read permissions and extracts all secrets.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-03 - Exfiltrate Key Vault secrets
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker holds the Key Vault Contributor role on kv-prod-secrets.
+
+Enumerate Azure resources (T1082). The attacker enumerates the subscription and discovers the Key Vault is configured with the Access Policy permission model.
+
+Create Access Policy (T1098). The attacker uses the Key Vault Contributor role to create a new Access Policy granting themselves data plane read access to secrets, keys, and certificates.
+
+Read and exfiltrate secrets (T1552.004, T1567). The attacker reads all secrets from kv-prod-secrets and transfers them to an attacker-controlled external storage account.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+Resource Requirements
+
+Resource group rg-keyvaults
+
+Key Vault kv-prod-secrets configured with Access Policy permission model
+
+Assignment Requirements
+
+user-attacker has the Key Vault Contributor role on kv-prod-secrets
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+Data Implants
+
+kv-prod-secrets contains payment gateway API keys and database connection strings
+
+Investigation
+
+Previous
+
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+
+Next
+
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

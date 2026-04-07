@@ -1,0 +1,138 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates owned objects, discovering the account is the Application Owner of an app registration with tenant-wide mailbox read access. The attacker adds a new client secret to the app registration, authenticates as the corresponding service principal, and exfiltrates sensitive emails from target executive mailboxes.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-01 - Email Exfiltration
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker is the Application Owner of app-mail-reader, an app registration granted the Mail.ReadWrite.All Graph API application permission.
+
+Add app registration credentials (T1098). The attacker adds a new client secret to app-mail-reader using their Application Owner rights.
+
+Authenticate as service principal (T1550.001). The attacker authenticates to Entra ID using the newly created client secret, assuming the identity of app-mail-reader.
+
+Enumerate target mailboxes (T1087.004). The attacker uses the Graph API under the service principal identity to enumerate available mailboxes and identifies executive targets via GET /users.
+
+Exfiltrate emails (T1114.002, T1567). The attacker reads and exfiltrates sensitive emails from target executive mailboxes via GET /users/{id}/messages on the Graph API.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+app-mail-reader — App Registration with Mail.ReadWrite.All Graph API application permission, owned by user-attacker
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker is the Application Owner of app-mail-reader
+
+app-mail-reader is granted the Mail.ReadWrite.All Graph API application permission
+
+Licenses
+
+2 x M365 E5 (user-attacker, user-victim)
+
+Data Implants
+
+Target executive mailboxes contain sensitive emails
+
+Investigation
+
+Previous
+
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+
+Next
+
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

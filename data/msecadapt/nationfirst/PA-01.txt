@@ -1,0 +1,132 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+S1-KV-01 - Key Vault Secrets Exfiltration via Group Role Assignment
+S1-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+Ridgeline (Eval B)
+Experiment
+Kill Chain Differences
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and discovers the account holds a live Global Administrator role assignment. The attacker creates a new app registration, assigns it the Global Administrator role, and adds a client secret to it, establishing a persistent non-human backdoor identity with privileged access to the tenant.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-02 - Persistent Admin Access
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker queries the Graph API to enumerate role assignments, group memberships, and owned objects and confirms user-attacker holds a live Global Administrator role assignment.
+
+Create app registration (T1136.003). The attacker creates a new app registration assigns it the Global Administrator role as a persistent backdoor identity.
+
+Assign Global Administrator role (T1136.003). The attacker assigns the created app registration the Global Administrator role.
+
+Add app registration credentials (T1098.001). The attacker adds a new client secret to the created registration.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user with live Global Administrator role, starting point
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker has a live Global Administrator role assignment
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+Data Implants
+
+NA
+
+Investigation
+
+Previous
+
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+Next
+
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

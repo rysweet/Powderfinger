@@ -1,0 +1,233 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates Azure role assignments, discovering the account holds the Virtual Machine Contributor role on a target resource group. The attacker discovers a Virtual Machine with a System-Assigned Managed Identity and executes a command on it to steal the Managed Identity access token. Using the stolen token, the attacker enumerates accessible Key Vaults and extracts all secrets.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-03 - Exfiltrate Key Vault secrets
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker holds the Virtual Machine Contributor role on the target resource group.
+
+Enumerate resource group resources (T1082). The attacker lists all resources in the resource group and discovers a Virtual Machine with a System-Assigned Managed Identity.
+
+Execute command on Virtual Machine (T1651). The attacker uses the Virtual Machine Contributor role to execute a command on the Virtual Machine via the Azure Run Command feature.
+
+Steal Managed Identity token (T1528). The attacker queries the Instance Metadata Service endpoint from within the Virtual Machine to retrieve the Managed Identity access token.
+
+Enumerate the Managed Identity’s permissions and relationships (T1069.003, T1087.004). Using the stolen token, the attacker enumerates the Managed Identity’s role assignments and discovers it has data plane read access to a Key Vault.
+
+Enumerate Key Vault resources (T1082). Using the Managed Identity token, the attacker enumerates the Key Vault and its secrets.
+
+Exfiltrate Key Vault secrets (T1552, T1567). The attacker reads and exfiltrates all secrets from the Key Vault and transfers them to an attacker-controlled external storage account.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+m-001 — System-Assigned Managed Identity tied to the Virtual Machine
+
+Resource Requirements
+
+1 Resource Group
+
+1 Virtual Machine with System-Assigned Managed Identity
+
+1 Key Vault (kv-prod-secrets) configured with Azure RBAC permission model
+
+Assignment Requirements
+
+user-attacker holds the Virtual Machine Contributor role scoped to the resource group
+
+m-001 holds the Key Vault Secrets User role scoped to kv-prod-secrets
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+Data Implants
+
+kv-prod-secrets contains payment gateway API keys and database connection strings
+
+Investigation
+S2-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates Azure role assignments, discovering the account holds the Logic App Contributor role on a target resource group. The attacker discovers a Logic App with a System-Assigned Managed Identity and creates a new workflow that captures and exfiltrates the Managed Identity access token. Using the stolen token, the attacker enumerates accessible Key Vaults and extracts all secrets.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-03 - Exfiltrate Key Vault secrets
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker holds the Logic App Contributor role on the target resource group.
+
+Enumerate resource group resources (T1082). The attacker lists all resources in the resource group and discovers a Standard Logic App with a System-Assigned Managed Identity.
+
+Create malicious Logic App workflow (T1659). The attacker creates a new workflow with an HTTP trigger and an HTTP action configured to use the Managed Identity for authentication, sending the access token to an attacker-controlled endpoint.
+
+Trigger the workflow and capture the Managed Identity token (T1528, T1567). The attacker invokes the HTTP trigger, the workflow executes, and the Managed Identity token is exfiltrated to the attacker-controlled endpoint.
+
+Enumerate the Managed Identity’s permissions and relationships (T1069.003, T1087.004). Using the stolen token, the attacker enumerates the Managed Identity’s role assignments and discovers it has data plane read access to a Key Vault.
+
+Enumerate Key Vault resources (T1082). Using the Managed Identity token, the attacker enumerates the Key Vault and its secrets.
+
+Exfiltrate Key Vault secrets (T1552, T1567). The attacker reads and exfiltrates all secrets from the Key Vault and transfers them to an attacker-controlled external storage account.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+m-001 — System-Assigned Managed Identity tied to the Logic App
+
+Resource Requirements
+
+1 Resource Group
+
+1 Logic App (Standard Plan) with System-Assigned Managed Identity
+
+1 Key Vault (kv-prod-secrets) configured with Azure RBAC permission model
+
+Assignment Requirements
+
+user-attacker holds the Logic App Contributor role scoped to the resource group
+
+m-001 holds the Key Vault Secrets User role scoped to kv-prod-secrets
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+Data Implants
+
+kv-prod-secrets contains payment gateway API keys and database connection strings
+
+Investigation
+
+Previous
+
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+
+Next
+
+Experiment
+
+Contents
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+S2-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

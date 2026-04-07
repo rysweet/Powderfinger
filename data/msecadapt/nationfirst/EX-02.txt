@@ -1,0 +1,176 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+S1-PA-02 - Entra ID Tenant Takeover via Scoped Application Administrator Abuse
+S1-KV-01 - Key Vault Secrets Exfiltration via Group Role Assignment
+S1-KV-02 - Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
+Ridgeline (Eval B)
+Experiment
+Kill Chain Differences
+S1-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and enumerates owned objects, discovering the account is the Application Owner of an app registration with tenant-wide mailbox read access. The attacker adds a new client secret to the app registration, authenticates as the corresponding service principal, and exfiltrates sensitive emails from target executive mailboxes via the EWS API.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-01 - Exfiltrate sensitive mailbox contents
+
+Snake Diagram
+
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker enumerates role assignments, group memberships, and owned objects and discovers user-attacker is the Application Owner of app-ews-reader, an app registration granted the full_access_as_app EWS permission.
+
+Add app registration credentials (T1098). The attacker adds a new client secret to app-ews-reader using their Application Owner rights.
+
+Authenticate as service principal (T1550.001). The attacker authenticates to Entra ID using the newly created client secret, assuming the identity of app-ews-reader.
+
+Enumerate target mailboxes (T1087.004). The attacker uses the EWS API under the service principal identity to enumerate available mailboxes and identifies executive targets.
+
+Exfiltrate emails (T1114.002, T1567). The attacker reads and exfiltrates sensitive emails from target executive mailboxes via the EWS API.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+app-ews-reader — App Registration with full_access_as_app EWS permission, owned by user-attacker
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker is the Application Owner of app-ews-reader
+
+app-ews-reader is granted the full_access_as_app EWS application permission
+
+Licenses
+
+2 x M365 E5 (user-attacker, user-victim)
+
+Data Implants
+
+Target executive mailboxes contain sensitive emails
+
+Investigation
+01 Initial Access : Attacker authenticates to Entra ID using compromised user credentials.
+SigninLogs
+| where UserPrincipalName == "<user-attacker UPN>"
+| where ResourceDisplayName == "Microsoft Graph"
+| where ResultType == 0
+
+
+02 Discovery : Attacker enumerates role assignments, group memberships, and owned objects, discovering Application Owner rights on app-ews-reader.
+MicrosoftGraphActivityLogs
+| where RequestUri has "ownedObjects"
+| where UserId == "<user-attacker ObjectID>"
+
+
+03 Persistence : Attacker adds a new client secret to app-ews-reader using Application Owner rights.
+AuditLogs
+| where OperationName contains "Certificates and secrets management"
+| where InitiatedBy contains "<user-attacker UPN>"
+
+
+04 Initial Access : Attacker authenticates to Entra ID as the app-ews-reader service principal using the newly created client secret.
+AADServicePrincipalSignInLogs
+| where ResultType == 0
+| where AppId == "<app-ews-reader AppID>"
+
+
+05 Discovery : Attacker enumerates available mailboxes via the EWS API under the service principal identity.
+MicrosoftGraphActivityLogs
+| where RequestUri contains "/users"
+| where AppId == "<app-ews-reader AppID>"
+
+
+06 Collection / Exfiltration : Attacker reads and exfiltrates sensitive emails from target executive mailboxes via the EWS API.
+OfficeActivity
+| where Operation == "MailItemsAccessed"
+| where MailboxOwnerUPN == "<compromised-user UPN>"
+| where ClientAppId == "<app-ews-reader AppID>"
+
+
+Previous
+
+S1-EX-01 - Direct Mailbox Access via Delegate Permissions
+
+Next
+
+S1-PA-01 - Persistent Global Admin Access via Direct Role Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+

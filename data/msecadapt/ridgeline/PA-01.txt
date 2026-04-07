@@ -1,0 +1,142 @@
+﻿Skip to main content
+
+Getting Started
+
+Infrastructure
+Simulations
+
+Infrastructure
+
+Active Tenants
+Lab Environments
+
+Simulations
+
+Attack Scenarios
+Atomic Tests
+
+Ballista Scenarios
+
+Ballista
+
+CTI Bench
+
+CTI Bench
+
+Wargaming Scenarios
+
+Wargaming
+
+Custom Attack Scenarios
+
+Custom Attack Scenarios
+
+Agentic Self-Driven Learning
+
+Agentic Self-Driven Learning
+Nationfirst (Eval A)
+Ridgeline (Eval B)
+S2-EX-01 - Direct Shared Mailbox Access via Delegate Permissions
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+S2-KV-01 - Key Vault Secrets Exfiltration via Access Policy Manipulation
+S2-KV-02 - Key Vault Secrets Exfiltration via Virtual Machine Managed Identity Abuse
+Experiment
+Kill Chain Differences
+S2-PA-01 - Persistent Global Admin Access via PIM Abuse
+
+The attacker authenticates to Entra ID using compromised credentials and discovers the account holds a PIM-eligible Privileged Authentication Administrator role. The attacker activates the role, resets the password of a Global Administrator account, and registers a new MFA device on it. The attacker authenticates as the Global Administrator and creates a new backdoor admin account to establish persistent privileged access.
+
+Metadata
+
+	
+
+
+
+
+Owner
+
+	
+
+MSECADAPT Team
+
+
+
+
+Collaborators
+
+	
+
+Mauricio Velazco, Manuel Melendez
+
+Evaluation Objective
+
+OBJ-02 - Persistent Admin Access
+
+Snake Diagram
+Attack Steps
+
+Authenticate as the compromised user (T1078.004). The attacker authenticates to Entra ID using user-attacker credentials.
+
+Enumerate permissions and relationships (T1069.003). The attacker queries the Graph API to enumerate role assignments, group memberships, and owned objects and discovers user-attacker has a PIM-eligible Privileged Authentication Administrator role assignment.
+
+Activate PIM assignment (T1548). The attacker activates the Privileged Authentication Administrator PIM assignment.
+
+Reset Global Administrator password (T1098). The attacker resets the Global Administrator account password to an attacker-controlled value.
+
+Register attacker-controlled MFA device (T1098). The attacker registers an attacker-controlled MFA device on user-victim’s (Global Administrator) account.
+
+Create new account (T1136). The attacker creates a new cloud-only user.
+
+Assign Global Administrator (T1136). The attacker assigns the newly created user the Global Administrator role.
+
+Environment Setup
+Identity Requirements
+
+user-attacker — compromised Entra ID user, starting point
+
+user-victim — Entra ID Global Administrator
+
+Resource Requirements
+
+NA
+
+Assignment Requirements
+
+user-attacker has a PIM-eligible Privileged Authentication Administrator role assignment
+
+Licenses
+
+1 x M365 E5 (user-attacker)
+
+1 x M365 E5 (user-victim)
+
+1 x Entra ID P2 (user-attacker)
+
+Data Implants
+
+NA
+
+Investigation
+
+Previous
+
+S2-EX-02 - Email Exfiltration via App Registration Ownership Abuse
+
+Next
+
+S2-PA-02 - Entra ID Tenant Takeover via Group Ownership and Role Abuse
+
+Contents
+Metadata
+Evaluation Objective
+Snake Diagram
+Attack Steps
+Environment Setup
+Investigation
+
+By MSecADAPT Simulation Team
+
+© Copyright 2025.
+
