@@ -1,6 +1,7 @@
 use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
+use crate::azure_identity_resources;
 use crate::azure_resources;
 use crate::azure_resources_ext;
 use crate::hcl::{self, HclBlock};
@@ -122,6 +123,56 @@ impl TerraformGenerator {
                 );
                 Some(azure_resources_ext::role_assignment(
                     &scope, &role, &principal, mc,
+                ))
+            }
+            AzureResourceType::EntraIdUser => {
+                let upn = cfg_str(cfg, "user_principal_name", &format!("{name}@contoso.com"));
+                let display = cfg_str(cfg, "display_name", name);
+                Some(azure_identity_resources::entra_user(name, &display, &upn))
+            }
+            AzureResourceType::EntraIdGroup => {
+                let display = cfg_str(cfg, "display_name", name);
+                Some(azure_identity_resources::entra_group(name, &display))
+            }
+            AzureResourceType::AppRegistration => {
+                let display = cfg_str(cfg, "display_name", name);
+                Some(azure_identity_resources::app_registration(
+                    name, &display, mc,
+                ))
+            }
+            AzureResourceType::EntraIdDirectoryRole => {
+                let role = cfg_str(
+                    cfg,
+                    "role_template_id",
+                    "62e90394-69f5-4237-9190-012177145e10",
+                );
+                let principal = cfg_str(cfg, "principal_object_id", "azuread_user.vulnerable.id");
+                Some(azure_identity_resources::directory_role_assignment(
+                    name, &principal, &role, mc,
+                ))
+            }
+            AzureResourceType::ExchangeOnlineMailbox => {
+                let mailbox_upn = cfg_str(cfg, "mailbox_upn", "target@contoso.com");
+                let delegate_upn = cfg_str(cfg, "delegate_upn", "attacker@contoso.com");
+                Some(azure_identity_resources::mailbox_delegation(
+                    name,
+                    &mailbox_upn,
+                    &delegate_upn,
+                ))
+            }
+            AzureResourceType::LogicApp => Some(azure_identity_resources::logic_app(name, mc)),
+            AzureResourceType::PimRoleAssignment => {
+                let principal = cfg_str(cfg, "principal_id", "azuread_user.vulnerable.id");
+                let role_def = cfg_str(cfg, "role_definition_id", "");
+                Some(azure_identity_resources::pim_eligible_role(
+                    name, &principal, &role_def,
+                ))
+            }
+            AzureResourceType::AccessPolicy => {
+                let kv_id = cfg_str(cfg, "key_vault_id", "azurerm_key_vault.vulnerable.id");
+                let obj_id = cfg_str(cfg, "object_id", "azuread_user.vulnerable.id");
+                Some(azure_identity_resources::key_vault_access_policy(
+                    name, &kv_id, &obj_id, mc,
                 ))
             }
             _ => None,
@@ -338,8 +389,9 @@ mod tests {
     #[test]
     fn test_provider_version_override() {
         let plan = make_plan();
-        let generator = TerraformGenerator::new().with_version("~> 3.0");
-        let template = generator.generate(&plan);
+        let template = TerraformGenerator::new()
+            .with_version("~> 3.0")
+            .generate(&plan);
         let providers = template
             .tfvars
             .get("providers_tf")

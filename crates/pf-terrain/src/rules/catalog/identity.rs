@@ -7,6 +7,8 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-863" => Some(cwe_863()),
         "CWE-266" => Some(cwe_266()),
         "CWE-285" => Some(cwe_285()),
+        "CWE-250" => Some(cwe_250()),
+        "CWE-639" => Some(cwe_639()),
         _ => None,
     }
 }
@@ -194,6 +196,83 @@ fn cwe_285() -> TerrainRule {
         ],
         misconfig_descriptions: vec![
             "Logic App Contributor can modify workflows to exfiltrate data via connectors".into(),
+        ],
+    }
+}
+
+/// CWE-250: Execution with Unnecessary Privileges — app reg with excessive API permissions
+fn cwe_250() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-250".into(),
+        description: "App registration granted excessive API permissions (Mail.ReadWrite)".into(),
+        resources: vec![
+            rg("cwe250"),
+            res(
+                AzureResourceType::AppRegistration,
+                "app-cwe250",
+                &["rg-250"],
+                vec![("display_name", serde_json::json!("overprivileged-app"))],
+                vec![mc(
+                    "excessive_api_perms",
+                    "App granted Mail.ReadWrite.All instead of Mail.Read",
+                    "api_permissions",
+                    serde_json::json!("Mail.ReadWrite.All"),
+                    serde_json::json!("Mail.Read"),
+                    "CWE-250",
+                )],
+            ),
+            res(
+                AzureResourceType::EntraIdUser,
+                "user-cwe250",
+                &["rg-250"],
+                vec![("display_name", serde_json::json!("app-owner"))],
+                vec![],
+            ),
+        ],
+        misconfig_descriptions: vec![
+            "App registration granted excessive Microsoft Graph permissions".into(),
+        ],
+    }
+}
+
+/// CWE-639: Authorization Bypass Through User-Controlled Key — group ownership takeover
+fn cwe_639() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-639".into(),
+        description: "Group ownership grants ability to add members and modify roles".into(),
+        resources: vec![
+            rg("cwe639"),
+            res(
+                AzureResourceType::EntraIdGroup,
+                "group-cwe639",
+                &["rg-639"],
+                vec![("display_name", serde_json::json!("privileged-group"))],
+                vec![mc(
+                    "user_controlled_ownership",
+                    "Compromised user is owner of security group",
+                    "owners",
+                    serde_json::json!(["attacker-user"]),
+                    serde_json::json!(["admin-only"]),
+                    "CWE-639",
+                )],
+            ),
+            res(
+                AzureResourceType::EntraIdUser,
+                "user-cwe639",
+                &["rg-639"],
+                vec![("display_name", serde_json::json!("compromised-owner"))],
+                vec![],
+            ),
+            res(
+                AzureResourceType::RoleAssignment,
+                "ra-cwe639",
+                &["group-cwe639"],
+                vec![("role", serde_json::json!("Contributor"))],
+                vec![],
+            ),
+        ],
+        misconfig_descriptions: vec![
+            "Group ownership allows member injection and transitive privilege escalation".into(),
         ],
     }
 }
