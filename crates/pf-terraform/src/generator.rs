@@ -385,19 +385,4 @@ mod tests {
         );
         assert!(template.outputs_tf.contains("storage_account_id"));
     }
-
-    #[test]
-    fn test_provider_version_override() {
-        let plan = make_plan();
-        let template = TerraformGenerator::new()
-            .with_version("~> 3.0")
-            .generate(&plan);
-        let providers = template
-            .tfvars
-            .get("providers_tf")
-            .unwrap()
-            .as_str()
-            .unwrap();
-        assert!(providers.contains("~> 3.0"));
-    }
 }

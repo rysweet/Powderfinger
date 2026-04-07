@@ -191,3 +191,25 @@ fn test_identity_hcl_balanced_braces() {
     let close = template.main_tf.chars().filter(|&c| c == '}').count();
     assert_eq!(open, close, "Unbalanced braces in identity HCL");
 }
+
+#[test]
+fn test_provider_version_override() {
+    let mut plan = ResourcePlan::new("CWE-532");
+    plan.add_resource(Resource {
+        resource_type: AzureResourceType::ResourceGroup,
+        name: "rg-test".into(),
+        configuration: HashMap::new(),
+        intentional_misconfigs: vec![],
+        depends_on: vec![],
+    });
+    let template = TerraformGenerator::new()
+        .with_version("~> 3.0")
+        .generate(&plan);
+    let providers = template
+        .tfvars
+        .get("providers_tf")
+        .unwrap()
+        .as_str()
+        .unwrap();
+    assert!(providers.contains("~> 3.0"));
+}
