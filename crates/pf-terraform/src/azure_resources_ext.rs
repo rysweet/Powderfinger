@@ -115,6 +115,39 @@ pub fn role_assignment(
     block
 }
 
+pub fn api_management(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
+    let mut block = HclBlock::resource("azurerm_api_management", "killchain")
+        .attr_str("name", name)
+        .attr_ref("location", "azurerm_resource_group.killchain.location")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
+        .attr_str("publisher_name", "Killchain")
+        .attr_str("publisher_email", "admin@killchain.test")
+        .attr_str("sku_name", "Developer_1");
+
+    if let Some(mc) = has_misconfig(misconfigs, "rate_limit_policy") {
+        block = block.comment(&misconfig_comment(mc));
+    }
+    block
+}
+
+pub fn blob_container(name: &str, storage_ref: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
+    let mut block = HclBlock::resource("azurerm_storage_container", name)
+        .attr_str("name", name)
+        .attr_ref("storage_account_name", &format!("{storage_ref}.name"));
+
+    if let Some(mc) = has_misconfig(misconfigs, "public_access") {
+        block = block
+            .comment(&misconfig_comment(mc))
+            .attr_str("container_access_type", "blob");
+    } else {
+        block = block.attr_str("container_access_type", "private");
+    }
+    block
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

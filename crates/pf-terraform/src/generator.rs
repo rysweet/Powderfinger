@@ -190,6 +190,17 @@ impl TerraformGenerator {
                     name, &kv_id, &obj_id, mc,
                 )]
             }
+            AzureResourceType::ApiManagement => {
+                vec![azure_resources_ext::api_management(name, mc)]
+            }
+            AzureResourceType::BlobContainer => {
+                let storage_ref = cfg_str(
+                    cfg,
+                    "storage_account_ref",
+                    "azurerm_storage_account.vulnerable",
+                );
+                vec![azure_resources_ext::blob_container(name, &storage_ref, mc)]
+            }
             _ => vec![],
         }
     }
