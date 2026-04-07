@@ -1,0 +1,43 @@
+name: end-to-end-validation
+description: Validate deployed killchain against CWE criteria
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: design-probes
+    type: agent
+    agent: validation-agent
+    prompt: |
+      Design validation probes for each step in this deployed killchain.
+
+      Killchain: {{killchain}}
+      Deployment Outputs: {{deployment}}
+
+      For each CWE, specify the exact probe to run.
+    output: probe_design
+    parse_json: true
+
+  - id: execute-probes
+    type: agent
+    agent: validation-agent
+    prompt: |
+      Execute the validation probes and report results.
+
+      Probes: {{probe_design}}
+
+      For each probe, indicate pass/fail with evidence.
+    output: probe_results
+    parse_json: true
+
+  - id: synthesize-report
+    type: agent
+    agent: validation-agent
+    prompt: |
+      Synthesize a final validation report from the probe results.
+
+      Results: {{probe_results}}
+      Killchain: {{killchain}}
+
+      Provide overall pass/fail with detailed evidence for each step.
+    output: validation_report
+    parse_json: true

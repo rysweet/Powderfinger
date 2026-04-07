@@ -1,0 +1,43 @@
+name: killchain-composition
+description: Compose multiple weakness templates into a killchain
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: design-chain
+    type: agent
+    agent: killchain-composer
+    prompt: |
+      Design a killchain from these individual weakness templates.
+      Identify step connections, shared resources, and attack narrative.
+
+      Templates: {{templates}}
+
+      Map each step to a kill chain phase and define data flows.
+    output: chain_design
+    parse_json: true
+
+  - id: merge-terraform
+    type: agent
+    agent: terraform-expert
+    prompt: |
+      Merge the individual Terraform templates into a single composed
+      deployment. Handle shared resources, dependency ordering, and
+      cross-step references.
+
+      Chain Design: {{chain_design}}
+      Individual Templates: {{templates}}
+    output: composed_terraform
+    parse_json: true
+
+  - id: validate-composition
+    type: agent
+    agent: template-validator
+    prompt: |
+      Validate the composed killchain Terraform template.
+      Verify all steps are present and dependencies are correct.
+
+      Composed Template: {{composed_terraform}}
+      Chain Design: {{chain_design}}
+    output: composition_result
+    parse_json: true

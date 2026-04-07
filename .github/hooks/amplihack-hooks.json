@@ -1,0 +1,9 @@
+{
+  "hooks": {
+    "session-start": [".github/hooks/session-start"],
+    "user-prompt-submit": [".github/hooks/user-prompt-submit"],
+    "post-tool-use": [".github/hooks/post-tool-use"],
+    "pre-compact": [".github/hooks/pre-compact"],
+    "stop": [".github/hooks/stop"]
+  }
+}

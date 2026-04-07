@@ -1,0 +1,43 @@
+name: template-generation
+description: Generate Terraform templates from resource plans
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: generate-terraform
+    type: agent
+    agent: terraform-expert
+    prompt: |
+      Generate complete Terraform HCL for the following resource plan.
+      Use Azure provider ~> 4.0. Include all intentional misconfigurations.
+      Tag all resources appropriately.
+
+      Resource Plan: {{resource_plan}}
+
+      Generate main.tf, variables.tf, and outputs.tf content.
+    output: generated_templates
+    parse_json: true
+
+  - id: validate-terraform
+    type: agent
+    agent: template-validator
+    prompt: |
+      Validate the generated Terraform templates.
+      Check syntax, completeness, and misconfiguration coverage.
+
+      Templates: {{generated_templates}}
+      Original Plan: {{resource_plan}}
+    output: validation_result
+    parse_json: true
+
+  - id: fix-if-needed
+    type: agent
+    agent: terraform-expert
+    condition: "{{validation_result.valid}} == false"
+    prompt: |
+      The Terraform templates had validation errors. Fix them.
+
+      Errors: {{validation_result.errors}}
+      Original Templates: {{generated_templates}}
+    output: fixed_templates
+    parse_json: true

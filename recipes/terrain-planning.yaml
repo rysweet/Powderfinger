@@ -1,0 +1,46 @@
+name: terrain-planning
+description: Plan Azure resources needed to demonstrate CWE weaknesses
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: plan-resources
+    type: agent
+    agent: terrain-planner
+    prompt: |
+      Given the following CWE analysis, identify all Azure resources needed
+      to demonstrate this weakness in a real Azure environment.
+
+      CWE Analysis: {{analysis}}
+
+      Produce a detailed resource plan with dependencies.
+    output: resource_plan
+    parse_json: true
+
+  - id: configure-misconfigs
+    type: agent
+    agent: security-configurator
+    prompt: |
+      Given this resource plan, specify the intentional misconfigurations
+      needed to replicate the CWE weakness.
+
+      Resource Plan: {{resource_plan}}
+      CWE Analysis: {{analysis}}
+
+      For each resource, add specific misconfiguration details.
+    output: configured_plan
+    parse_json: true
+
+  - id: review-feasibility
+    type: agent
+    agent: azure-expert
+    prompt: |
+      Review this resource plan for Azure feasibility. Check for:
+      - Regional availability of all services
+      - Quota concerns
+      - Identity/RBAC correctness
+      - Networking requirements
+
+      Plan: {{configured_plan}}
+    output: terrain_plan
+    parse_json: true

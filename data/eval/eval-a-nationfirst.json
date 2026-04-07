@@ -1,0 +1,13 @@
+{
+  "name": "Nationfirst",
+  "description": "MSecADAPT Eval A — Nationfirst threat simulation killchain. Full definition pending MSecADAPT access.",
+  "source": "MSecADAPT Threat Simulator",
+  "status": "placeholder",
+  "steps": [],
+  "connections": [],
+  "validation_criteria": [],
+  "notes": [
+    "Full killchain definition to be populated from MSecADAPT Nationfirst (Eval A) page",
+    "Expected to be a multi-step cloud compromise scenario"
+  ]
+}

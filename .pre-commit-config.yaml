@@ -1,0 +1,41 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ['--maxkb=500']
+
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --workspace -- -D warnings
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --workspace --quiet
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: module-size-check
+        name: Check module size <= 400 lines
+        entry: bash -c 'for f in $(find crates -name "*.rs"); do lines=$(wc -l < "$f"); if [ "$lines" -gt 400 ]; then echo "FAIL: $f has $lines lines (max 400)"; exit 1; fi; done'
+        language: system
+        types: [rust]
+        pass_filenames: false

@@ -1,0 +1,8 @@
+{
+  "launcher": "copilot",
+  "command": "amplihack copilot",
+  "timestamp": "2026-04-07T17:46:57.077693257+00:00",
+  "environment": {
+    "AMPLIHACK_LAUNCHER": "copilot"
+  }
+}

@@ -1,0 +1,44 @@
+name: deployment
+description: Deploy killchain infrastructure to Azure
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: prepare-workspace
+    type: bash
+    command: |
+      mkdir -p /tmp/powderfinger-deploy/{{killchain_id}}
+      echo '{{terraform_content}}' > /tmp/powderfinger-deploy/{{killchain_id}}/main.tf
+    output: workspace_path
+
+  - id: terraform-init
+    type: bash
+    command: |
+      cd /tmp/powderfinger-deploy/{{killchain_id}}
+      terraform init -no-color
+    output: init_result
+
+  - id: terraform-plan
+    type: bash
+    command: |
+      cd /tmp/powderfinger-deploy/{{killchain_id}}
+      terraform plan -no-color -out=tfplan
+    output: plan_result
+
+  - id: review-plan
+    type: agent
+    agent: deployment-agent
+    prompt: |
+      Review this Terraform plan output. Is it safe to apply?
+
+      Plan: {{plan_result}}
+    output: review_result
+    parse_json: true
+
+  - id: terraform-apply
+    type: bash
+    condition: "{{review_result.approved}} == true"
+    command: |
+      cd /tmp/powderfinger-deploy/{{killchain_id}}
+      terraform apply -no-color -auto-approve tfplan
+    output: deployment_result

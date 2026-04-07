@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/pf-types",
+    "crates/pf-cwe",
+    "crates/pf-terrain",
+    "crates/pf-terraform",
+    "crates/pf-composer",
+    "crates/pf-deployer",
+    "crates/pf-validator",
+    "crates/pf-catalog",
+    "crates/pf-eval",
+    "crates/pf-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/cloud-ecosystem-security/Powderfinger"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+tempfile = "3"
+assert_cmd = "2"
+predicates = "3"
+
+# Internal crates
+pf-types = { path = "crates/pf-types" }
+pf-cwe = { path = "crates/pf-cwe" }
+pf-terrain = { path = "crates/pf-terrain" }
+pf-terraform = { path = "crates/pf-terraform" }
+pf-composer = { path = "crates/pf-composer" }
+pf-deployer = { path = "crates/pf-deployer" }
+pf-validator = { path = "crates/pf-validator" }
+pf-catalog = { path = "crates/pf-catalog" }
+pf-eval = { path = "crates/pf-eval" }

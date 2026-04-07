@@ -1,0 +1,38 @@
+name: powderfinger-master
+description: Master workflow - end-to-end killchain generation from description
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: analyze-request
+    recipe: cwe-analysis.yaml
+    context:
+      input: "{{input}}"
+
+  - id: plan-terrain
+    recipe: terrain-planning.yaml
+    context:
+      analysis: "{{cwe_analysis}}"
+
+  - id: generate-templates
+    recipe: template-generation.yaml
+    context:
+      resource_plan: "{{terrain_plan}}"
+
+  - id: compose-killchain
+    recipe: killchain-composition.yaml
+    condition: "{{step_count}} > 1"
+    context:
+      templates: "{{generated_templates}}"
+
+  - id: deploy
+    recipe: deployment.yaml
+    context:
+      killchain_id: "{{killchain_id}}"
+      terraform_content: "{{composed_terraform}}"
+
+  - id: validate
+    recipe: end-to-end-validation.yaml
+    context:
+      killchain: "{{killchain}}"
+      deployment: "{{deployment_result}}"

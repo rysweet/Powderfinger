@@ -1,0 +1,31 @@
+name: cwe-analysis
+description: Analyze a CWE or weakness description and produce structured analysis
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: analyze-cwe
+    type: agent
+    agent: cwe-analyst
+    prompt: |
+      Analyze the following weakness input and produce a structured CWE analysis.
+
+      Input: {{input}}
+
+      Identify all relevant CWE IDs, CAPEC attack patterns, MITRE ATT&CK techniques,
+      and infrastructure implications for Azure deployment.
+    output: cwe_analysis
+    parse_json: true
+
+  - id: enrich-related
+    type: agent
+    agent: cwe-analyst
+    prompt: |
+      For each CWE identified in the analysis below, find related weaknesses
+      that could be part of an attack chain.
+
+      Analysis: {{cwe_analysis}}
+
+      Return enriched analysis with related CWEs and potential attack chains.
+    output: enriched_analysis
+    parse_json: true

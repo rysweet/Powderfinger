@@ -1,0 +1,24 @@
+[package]
+name = "pf-eval"
+description = "L1-L12 progressive evaluation framework for Powderfinger"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pf-types = { workspace = true }
+pf-cwe = { workspace = true }
+pf-terrain = { workspace = true }
+pf-terraform = { workspace = true }
+pf-composer = { workspace = true }
+pf-deployer = { workspace = true }
+pf-validator = { workspace = true }
+pf-catalog = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+
+[dev-dependencies]

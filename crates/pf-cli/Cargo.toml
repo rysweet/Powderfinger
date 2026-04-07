@@ -1,0 +1,33 @@
+[package]
+name = "pf-cli"
+description = "Powderfinger CLI - dynamic killchain generation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "powderfinger"
+path = "src/main.rs"
+
+[dependencies]
+pf-types = { workspace = true }
+pf-cwe = { workspace = true }
+pf-terrain = { workspace = true }
+pf-terraform = { workspace = true }
+pf-composer = { workspace = true }
+pf-deployer = { workspace = true }
+pf-validator = { workspace = true }
+pf-catalog = { workspace = true }
+pf-eval = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+assert_cmd = { workspace = true }
+predicates = { workspace = true }
