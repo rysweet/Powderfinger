@@ -41,6 +41,71 @@ impl CweCatalog {
     pub fn all_ids(&self) -> Vec<&String> {
         self.entries.keys().collect()
     }
+
+    /// Returns an iterator over all entries in the catalog.
+    pub fn all_entries(&self) -> impl Iterator<Item = &CweEntry> {
+        self.entries.values()
+    }
+
+    /// Groups catalog entries into security categories based on name/description keywords.
+    ///
+    /// Categories: `injection`, `authentication`, `access-control`, `crypto`,
+    /// `info-exposure`, `resource-management`, `web-security`, `file-handling`, `other`.
+    pub fn categories(&self) -> HashMap<String, Vec<&CweEntry>> {
+        let mut result: HashMap<String, Vec<&CweEntry>> = HashMap::new();
+        for entry in self.entries.values() {
+            let cat = categorize_entry(entry);
+            result.entry(cat).or_default().push(entry);
+        }
+        result
+    }
+}
+
+/// Classify a CWE entry into a security category using keyword matching.
+fn categorize_entry(entry: &CweEntry) -> String {
+    let text = format!("{} {}", entry.name, entry.description).to_lowercase();
+
+    if text.contains("injection")
+        || text.contains("scripting")
+        || text.contains("xml external entity")
+        || text.contains("formula element")
+        || text.contains("code generation")
+        || text.contains("deserializ")
+    {
+        return "injection".into();
+    }
+    if text.contains("authentication") || text.contains("credential") || text.contains("session") {
+        return "authentication".into();
+    }
+    if text.contains("access control")
+        || text.contains("authorization")
+        || text.contains("privilege")
+        || text.contains("permission")
+    {
+        return "access-control".into();
+    }
+    if text.contains("encrypt") || text.contains("cryptograph") || text.contains("cleartext") {
+        return "crypto".into();
+    }
+    if text.contains("information")
+        || text.contains("exposure")
+        || text.contains("log")
+        || text.contains("sensitive")
+    {
+        return "info-exposure".into();
+    }
+    if text.contains("resource") || text.contains("allocation") || text.contains("consumption") {
+        return "resource-management".into();
+    }
+    if text.contains("request forgery")
+        || text.contains("cross-domain")
+        || text.contains("clickjack")
+        || text.contains("rendered ui")
+        || text.contains("upload")
+    {
+        return "web-security".into();
+    }
+    "other".into()
 }
 
 impl Default for CweCatalog {

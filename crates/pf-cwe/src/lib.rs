@@ -1,10 +1,13 @@
 //! CWE knowledge graph and MITRE integration for Powderfinger.
 
 pub mod catalog;
+pub mod embedded;
+pub(crate) mod embedded_data;
 pub mod search;
 pub mod types;
 
 pub use catalog::CweCatalog;
+pub use embedded::embedded_catalog;
 pub use search::CweSearch;
 pub use types::CweEntry;
 
