@@ -1,6 +1,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod chain_defs;
 mod commands;
 mod eval_runner;
 

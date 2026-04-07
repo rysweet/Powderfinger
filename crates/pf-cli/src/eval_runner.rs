@@ -1,5 +1,6 @@
 //! Evaluation framework runner.
 
+use crate::chain_defs::{ChainDef, nationfirst_chain_defs, ridgeline_chain_defs};
 use anyhow::Result;
 use pf_composer::KillchainComposer;
 use pf_cwe::{CweSearch, embedded_catalog};
@@ -24,6 +25,9 @@ pub fn eval(max_level: u8) -> Result<()> {
         (3, EvalLevel::L3ResourcePlanning, eval_l3),
         (5, EvalLevel::L5TerraformGeneration, eval_l5),
         (9, EvalLevel::L9KillchainComposition, eval_l9),
+        (10, EvalLevel::L10KillchainDeploy, eval_l10),
+        (11, EvalLevel::L11EndToEndValidation, eval_l11),
+        (12, EvalLevel::L12ReferenceMatch, eval_l12),
     ];
 
     println!("=== Powderfinger Evaluation (up to L{max_level}) ===\n");
@@ -179,4 +183,97 @@ fn eval_l9() -> (usize, usize, Vec<String>) {
             format!("Merge: {}", if merge_ok { "ok" } else { "FAIL" }),
         ],
     )
+}
+
+/// Map MITRE techniques to CWEs for MSecADAPT evals.
+fn technique_to_cwe(technique: &str) -> &'static str {
+    match technique {
+        "T1078.004" | "T1550.001" => "CWE-287",
+        "T1087.004" | "T1069.003" | "T1082" => "CWE-200",
+        "T1114.002" => "CWE-862",
+        "T1098" | "T1098.001" | "T1136" | "T1136.003" => "CWE-284",
+        "T1552" | "T1552.004" | "T1528" | "T1567" => "CWE-522",
+        "T1659" => "CWE-94",
+        "T1548" => "CWE-269",
+        "T1651" => "CWE-285",
+        _ => "CWE-284",
+    }
+}
+
+fn phase_from_str(s: &str) -> KillchainPhase {
+    match s {
+        "initial_access" => KillchainPhase::InitialAccess,
+        "discovery" => KillchainPhase::Discovery,
+        "persistence" => KillchainPhase::Persistence,
+        "privilege_escalation" => KillchainPhase::PrivilegeEscalation,
+        "credential_access" => KillchainPhase::CredentialAccess,
+        "lateral_movement" => KillchainPhase::LateralMovement,
+        "execution" => KillchainPhase::Execution,
+        "collection" => KillchainPhase::Collection,
+        "exfiltration" => KillchainPhase::Exfiltration,
+        other => KillchainPhase::Custom(other.to_string()),
+    }
+}
+
+fn compose_eval_chain(
+    chains: &[ChainDef],
+    planner: &TerrainPlanner,
+    generator: &TerraformGenerator,
+    composer: &KillchainComposer,
+) -> (usize, usize, Vec<String>) {
+    let total = chains.len();
+    let mut passed = 0;
+    let mut details = Vec::new();
+    for (id, name, steps) in chains {
+        let ws: Vec<(Weakness, KillchainPhase)> = steps
+            .iter()
+            .map(|(technique, phase)| {
+                let cwe = technique_to_cwe(technique);
+                let plan = planner.plan_for_cwe(cwe);
+                let tmpl = generator.generate(&plan);
+                let mut w = Weakness::new(*name, "eval").with_cwe(cwe);
+                w.terraform_template = Some(tmpl);
+                w.resource_plan = Some(plan);
+                (w, phase_from_str(phase))
+            })
+            .collect();
+        match composer.compose(name, &format!("Eval {id}"), ws) {
+            Ok(kc) if kc.is_deployable() => {
+                passed += 1;
+                details.push(format!("{id}: ok ({} steps)", kc.step_count()));
+            }
+            Ok(kc) => details.push(format!("{id}: not deployable ({} steps)", kc.step_count())),
+            Err(e) => details.push(format!("{id}: FAIL ({e})")),
+        }
+    }
+    (total, passed, details)
+}
+
+fn eval_l10() -> (usize, usize, Vec<String>) {
+    let (pl, g, c) = (
+        TerrainPlanner::new(),
+        TerraformGenerator::new(),
+        KillchainComposer::new(),
+    );
+    compose_eval_chain(&nationfirst_chain_defs(), &pl, &g, &c)
+}
+
+fn eval_l11() -> (usize, usize, Vec<String>) {
+    let (pl, g, c) = (
+        TerrainPlanner::new(),
+        TerraformGenerator::new(),
+        KillchainComposer::new(),
+    );
+    compose_eval_chain(&ridgeline_chain_defs(), &pl, &g, &c)
+}
+
+fn eval_l12() -> (usize, usize, Vec<String>) {
+    let (pl, g, c) = (
+        TerrainPlanner::new(),
+        TerraformGenerator::new(),
+        KillchainComposer::new(),
+    );
+    let mut all = nationfirst_chain_defs();
+    all.extend(ridgeline_chain_defs());
+    compose_eval_chain(&all, &pl, &g, &c)
 }

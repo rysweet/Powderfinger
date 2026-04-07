@@ -1,5 +1,6 @@
 //! Terraform HCL template generation for Azure resources.
 
+pub mod azure_identity_resources;
 pub mod azure_resources;
 pub mod azure_resources_ext;
 pub mod generator;
