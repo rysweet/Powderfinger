@@ -47,8 +47,9 @@ impl TemplateMerger {
         // Deduplicate variables
         let variables_tf = dedup_variables(templates);
 
-        // Deduplicate outputs (keep first occurrence of each output name)
-        let outputs_tf = dedup_outputs(templates);
+        // For merged killchains, only keep outputs from step 1 since later steps
+        // have scoped resource names that wouldn't match the output references.
+        let outputs_tf = templates[0].outputs_tf.clone();
 
         // Merge tfvars
         let mut combined_vars = std::collections::HashMap::new();
@@ -73,11 +74,15 @@ fn scope_resource_names(hcl: &str, step: usize) -> String {
     if step == 1 {
         return hcl.to_string();
     }
-    // Replace common resource names like "killchain", "vulnerable" with step-scoped versions
-    hcl.replace("\"killchain\"", &format!("\"killchain_s{step}\""))
-        .replace("\"vulnerable\"", &format!("\"vulnerable_s{step}\""))
-        .replace(".killchain.", &format!(".killchain_s{step}."))
-        .replace(".vulnerable.", &format!(".vulnerable_s{step}."))
+    let suffix = format!("_s{step}");
+    hcl.replace("\"killchain\"", &format!("\"killchain{suffix}\""))
+        .replace("\"vulnerable\"", &format!("\"vulnerable{suffix}\""))
+        .replace("\"plan\"", &format!("\"plan{suffix}\""))
+        .replace("\"funcstore\"", &format!("\"funcstore{suffix}\""))
+        .replace(".killchain.", &format!(".killchain{suffix}."))
+        .replace(".vulnerable.", &format!(".vulnerable{suffix}."))
+        .replace(".plan.", &format!(".plan{suffix}."))
+        .replace(".funcstore.", &format!(".funcstore{suffix}."))
 }
 
 /// Deduplicate variable blocks — keep first definition of each variable name.
@@ -91,26 +96,6 @@ fn dedup_variables(templates: &[&TerraformTemplate]) -> String {
                 continue;
             }
             if let Some(name) = extract_block_name(trimmed, "variable")
-                && seen.insert(name)
-            {
-                blocks.push(trimmed.to_string());
-            }
-        }
-    }
-    blocks.join("\n\n")
-}
-
-/// Deduplicate output blocks — keep first definition of each output name.
-fn dedup_outputs(templates: &[&TerraformTemplate]) -> String {
-    let mut seen = HashSet::new();
-    let mut blocks = Vec::new();
-    for t in templates {
-        for block in t.outputs_tf.split("\n\n") {
-            let trimmed = block.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if let Some(name) = extract_block_name(trimmed, "output")
                 && seen.insert(name)
             {
                 blocks.push(trimmed.to_string());

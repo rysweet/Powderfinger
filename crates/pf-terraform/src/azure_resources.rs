@@ -131,9 +131,14 @@ pub fn service_plan(name: &str, sku: &str) -> HclBlock {
 pub fn function_app(
     name: &str,
     plan_ref: &str,
-    storage_ref: &str,
+    storage_name_ref: &str,
     misconfigs: &[Misconfiguration],
 ) -> HclBlock {
+    let sa_ref = if storage_name_ref.is_empty() {
+        "azurerm_storage_account.funcstore.name"
+    } else {
+        storage_name_ref
+    };
     let mut block = HclBlock::resource("azurerm_linux_function_app", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
@@ -142,10 +147,10 @@ pub fn function_app(
             "azurerm_resource_group.killchain.name",
         )
         .attr_ref("service_plan_id", plan_ref)
-        .attr_ref("storage_account_name", storage_ref)
+        .attr_ref("storage_account_name", sa_ref)
         .attr_ref(
             "storage_account_access_key",
-            &format!("{storage_ref}.primary_access_key"),
+            &sa_ref.replace(".name", ".primary_access_key"),
         );
 
     if let Some(mc) = has_misconfig(misconfigs, "https_only") {
@@ -157,6 +162,19 @@ pub fn function_app(
     }
 
     block.block(HclBlock::nested("site_config"))
+}
+
+/// Storage account for function app backing store.
+pub fn function_store() -> HclBlock {
+    HclBlock::resource("azurerm_storage_account", "funcstore")
+        .attr_str("name", "pffuncstore")
+        .attr_ref("location", "azurerm_resource_group.killchain.location")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
+        .attr_str("account_tier", "Standard")
+        .attr_str("account_replication_type", "LRS")
 }
 
 pub fn storage_account(
@@ -190,9 +208,7 @@ pub fn storage_account(
     if let Some(mc) = has_misconfig(misconfigs, "https_traffic") {
         block = block
             .comment(&misconfig_comment(mc))
-            .attr_bool("enable_https_traffic_only", false);
-    } else {
-        block = block.attr_bool("enable_https_traffic_only", true);
+            .attr_bool("https_traffic_only_enabled", false);
     }
 
     if let Some(mc) = has_misconfig(misconfigs, "network_rules") {

@@ -108,8 +108,8 @@ fn cwe_269() -> TerrainRule {
         resources: vec![
             rg("cwe269"),
             res(
-                AzureResourceType::ServicePrincipal,
-                "sp-cwe269",
+                AzureResourceType::ManagedIdentity,
+                "mi-cwe269",
                 &[],
                 vec![],
                 vec![],
@@ -117,11 +117,11 @@ fn cwe_269() -> TerrainRule {
             res(
                 AzureResourceType::RoleAssignment,
                 "ra-cwe269",
-                &["sp-cwe269"],
+                &["mi-cwe269"],
                 vec![("role", serde_json::json!("Owner"))],
                 vec![mc(
                     "over_priv",
-                    "Service principal granted Owner",
+                    "Managed identity granted Owner",
                     "role_definition",
                     serde_json::json!("Owner"),
                     serde_json::json!("Reader"),
@@ -260,7 +260,7 @@ fn cwe_200() -> TerrainRule {
             rg("cwe200"),
             res(
                 AzureResourceType::StorageAccount,
-                "sa-cwe200",
+                "sacwe200",
                 &["rg-200"],
                 vec![("allow_public", serde_json::json!(true))],
                 vec![mc(
@@ -299,7 +299,7 @@ fn cwe_284() -> TerrainRule {
             rg("cwe284"),
             res(
                 AzureResourceType::StorageAccount,
-                "sa-cwe284",
+                "sacwe284",
                 &["rg-284"],
                 vec![("network_acl", serde_json::json!("allow_all"))],
                 vec![mc(

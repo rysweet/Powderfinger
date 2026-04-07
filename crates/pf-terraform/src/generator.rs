@@ -1,11 +1,8 @@
 use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
-use crate::azure_identity_resources;
-use crate::azure_resources;
-use crate::azure_resources_ext;
-use crate::hcl::{self, HclBlock};
-use crate::providers;
+use crate::hcl::HclBlock;
+use crate::{azure_identity_resources, azure_resources, azure_resources_ext, hcl, providers};
 
 /// Generates Terraform HCL from resource plans.
 pub struct TerraformGenerator {
@@ -41,6 +38,16 @@ impl TerraformGenerator {
 
     fn build_main_blocks(&self, plan: &ResourcePlan) -> Vec<HclBlock> {
         let mut blocks = Vec::new();
+        let has = |t: AzureResourceType| plan.resources.iter().any(|r| r.resource_type == t);
+        let needs_plan = has(AzureResourceType::WebApp)
+            || has(AzureResourceType::FunctionApp)
+            || has(AzureResourceType::LogicApp);
+        if needs_plan {
+            blocks.push(azure_resources::service_plan("pf-plan", "B1"));
+        }
+        if has(AzureResourceType::FunctionApp) || has(AzureResourceType::LogicApp) {
+            blocks.push(azure_resources::function_store());
+        }
         for resource in &plan.resources {
             if let Some(block) = self.resource_to_hcl(resource) {
                 blocks.push(block);
@@ -69,17 +76,7 @@ impl TerraformGenerator {
             }
             AzureResourceType::FunctionApp => {
                 let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
-                let storage_ref = cfg_str(
-                    cfg,
-                    "storage_account_name",
-                    "azurerm_storage_account.vulnerable",
-                );
-                Some(azure_resources::function_app(
-                    name,
-                    &plan_ref,
-                    &storage_ref,
-                    mc,
-                ))
+                Some(azure_resources::function_app(name, &plan_ref, "", mc))
             }
             AzureResourceType::StorageAccount => {
                 let tier = cfg_str(cfg, "account_tier", "Standard");
@@ -203,6 +200,19 @@ impl TerraformGenerator {
                     .attr_bool("sensitive", true)
                     .attr_str("description", "SQL Server administrator password"),
             );
+        }
+
+        // Add password variables for Entra ID users.
+        for r in &plan.resources {
+            if r.resource_type == AzureResourceType::EntraIdUser {
+                blocks.push(
+                    HclBlock::variable(&format!("{}_password", r.name))
+                        .attr_ref("type", "string")
+                        .attr_bool("sensitive", true)
+                        .attr_str("default", "P@ssw0rd1234!")
+                        .attr_str("description", &format!("Password for {}", r.name)),
+                );
+            }
         }
 
         hcl::render_blocks(&blocks)

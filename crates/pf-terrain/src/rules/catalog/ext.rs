@@ -23,7 +23,7 @@ fn cwe_311() -> TerrainRule {
             rg("cwe311"),
             res(
                 AzureResourceType::StorageAccount,
-                "sa-cwe311",
+                "sacwe311",
                 &["rg-311"],
                 vec![("https_only", serde_json::json!(false))],
                 vec![
@@ -189,7 +189,7 @@ fn cwe_732() -> TerrainRule {
             rg("cwe732"),
             res(
                 AzureResourceType::StorageAccount,
-                "sa-cwe732",
+                "sacwe732",
                 &["rg-732"],
                 vec![("allow_blob_public", serde_json::json!(true))],
                 vec![],
@@ -197,7 +197,7 @@ fn cwe_732() -> TerrainRule {
             res(
                 AzureResourceType::BlobContainer,
                 "blob-cwe732",
-                &["sa-cwe732"],
+                &["sacwe732"],
                 vec![("public_access", serde_json::json!("blob"))],
                 vec![mc(
                     "public_container",

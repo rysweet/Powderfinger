@@ -4,6 +4,7 @@ use clap::{Parser, Subcommand};
 mod chain_defs;
 mod commands;
 mod eval_runner;
+mod validate_cmd;
 
 #[derive(Parser)]
 #[command(name = "powderfinger")]
@@ -58,6 +59,15 @@ enum Commands {
         #[arg(short, long, default_value = "./deploy")]
         output_dir: String,
     },
+    /// Validate generated Terraform using `terraform init + validate`
+    Validate {
+        /// Directory containing generated Terraform files
+        #[arg(default_value = "./deploy")]
+        dir: String,
+        /// Validate all chain subdirectories
+        #[arg(long)]
+        all: bool,
+    },
 }
 
 #[tokio::main]
@@ -79,6 +89,13 @@ async fn main() -> Result<()> {
         } => commands::deploy(&cwe_ids, &output_dir, apply)?,
         Commands::Eval { level } => commands::eval(level)?,
         Commands::Pipeline { name, output_dir } => commands::pipeline(&name, &output_dir)?,
+        Commands::Validate { dir, all } => {
+            if all {
+                validate_cmd::validate_all(&dir)?
+            } else {
+                validate_cmd::validate_terraform(&dir)?
+            }
+        }
     }
 
     Ok(())

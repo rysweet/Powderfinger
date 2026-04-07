@@ -88,7 +88,16 @@ pub fn logic_app(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
             "resource_group_name",
             "azurerm_resource_group.killchain.name",
         )
-        .attr_ref("location", "azurerm_resource_group.killchain.location");
+        .attr_ref("location", "azurerm_resource_group.killchain.location")
+        .attr_ref("app_service_plan_id", "azurerm_service_plan.plan.id")
+        .attr_ref(
+            "storage_account_name",
+            "azurerm_storage_account.funcstore.name",
+        )
+        .attr_ref(
+            "storage_account_access_key",
+            "azurerm_storage_account.funcstore.primary_access_key",
+        );
 
     if let Some(mc) = has_misconfig(misconfigs, "managed_identity") {
         block = block
