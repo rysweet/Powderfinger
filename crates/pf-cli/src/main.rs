@@ -2,6 +2,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod commands;
+mod eval_runner;
 
 #[derive(Parser)]
 #[command(name = "powderfinger")]

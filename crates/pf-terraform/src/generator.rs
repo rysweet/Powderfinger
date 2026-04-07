@@ -2,6 +2,7 @@ use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
 use crate::azure_resources;
+use crate::azure_resources_ext;
 use crate::hcl::{self, HclBlock};
 use crate::providers;
 
@@ -87,18 +88,19 @@ impl TerraformGenerator {
             AzureResourceType::SqlDatabase => {
                 let admin = cfg_str(cfg, "administrator_login", "sqladmin");
                 let db_name = cfg_str(cfg, "database_name", &format!("db-{name}"));
-                let server_block = azure_resources::sql_server(name, &admin, mc);
+                let server_block = azure_resources_ext::sql_server(name, &admin, mc);
                 // Return the server block; database is emitted separately via
                 // a second resource in the plan. We push the db block too.
-                let _ = azure_resources::sql_database(&db_name, "azurerm_mssql_server.vulnerable");
+                let _ =
+                    azure_resources_ext::sql_database(&db_name, "azurerm_mssql_server.vulnerable");
                 Some(server_block)
             }
             AzureResourceType::LogAnalytics => {
-                Some(azure_resources::log_analytics_workspace(name, mc))
+                Some(azure_resources_ext::log_analytics_workspace(name, mc))
             }
             AzureResourceType::VirtualNetwork => {
                 let space = cfg_str(cfg, "address_space", "10.0.0.0/16");
-                Some(azure_resources::virtual_network(name, &[&space]))
+                Some(azure_resources_ext::virtual_network(name, &[&space]))
             }
             AzureResourceType::Subnet => {
                 let vnet = cfg_str(
@@ -107,9 +109,11 @@ impl TerraformGenerator {
                     "azurerm_virtual_network.killchain",
                 );
                 let prefix = cfg_str(cfg, "address_prefix", "10.0.1.0/24");
-                Some(azure_resources::subnet(name, &vnet, &[&prefix]))
+                Some(azure_resources_ext::subnet(name, &vnet, &[&prefix]))
             }
-            AzureResourceType::ManagedIdentity => Some(azure_resources::managed_identity(name)),
+            AzureResourceType::ManagedIdentity => {
+                Some(azure_resources_ext::managed_identity(name))
+            }
             AzureResourceType::RoleAssignment => {
                 let scope = cfg_str(cfg, "scope", "azurerm_resource_group.killchain.id");
                 let role = cfg_str(cfg, "role_definition_name", "Reader");
@@ -118,7 +122,7 @@ impl TerraformGenerator {
                     "principal_id",
                     "azurerm_user_assigned_identity.killchain.principal_id",
                 );
-                Some(azure_resources::role_assignment(
+                Some(azure_resources_ext::role_assignment(
                     &scope, &role, &principal, mc,
                 ))
             }

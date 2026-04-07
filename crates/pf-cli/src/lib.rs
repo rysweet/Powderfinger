@@ -1,6 +1,7 @@
 //! Powderfinger CLI - dynamic killchain generation from CWE descriptions.
 
 pub mod commands;
+pub mod eval_runner;
 
 #[cfg(test)]
 mod tests {
