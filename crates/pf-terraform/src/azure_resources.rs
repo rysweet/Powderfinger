@@ -64,7 +64,8 @@ pub fn key_vault(name: &str, sku: &str, misconfigs: &[Misconfiguration]) -> HclB
             .comment(&misconfig_comment(mc))
             .attr_bool("purge_protection_enabled", false);
     } else {
-        block = block.attr_bool("purge_protection_enabled", true);
+        // Disabled for repeatable test deployments (allows KV purge after destroy)
+        block = block.attr_bool("purge_protection_enabled", false);
     }
 
     if let Some(mc) = has_misconfig(misconfigs, "soft_delete") {
@@ -249,7 +250,7 @@ mod tests {
     #[test]
     fn test_key_vault_secure_and_misconfigured() {
         let hcl = key_vault("kv-test", "standard", &[]).render();
-        assert!(hcl.contains("purge_protection_enabled = true"));
+        assert!(hcl.contains("purge_protection_enabled = false"));
         assert!(hcl.contains("[\"Get\", \"List\"]"));
 
         let mc_hcl = key_vault("kv-v", "standard", &[test_misconfig("access_policy")]).render();

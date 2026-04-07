@@ -54,7 +54,13 @@ pub fn validate_all(parent_dir: &str) -> Result<()> {
     }
 
     let mut dirs: Vec<_> = std::fs::read_dir(parent)?
-        .filter_map(|e| e.ok())
+        .filter_map(|e| match e {
+            Ok(entry) => Some(entry),
+            Err(err) => {
+                tracing::warn!("skipping unreadable dir entry in {parent_dir}: {err}");
+                None
+            }
+        })
         .filter(|e| e.path().join("main.tf").exists())
         .collect();
     dirs.sort_by_key(|e| e.file_name());

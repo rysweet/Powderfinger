@@ -98,7 +98,7 @@ pub fn generate(cwe_id: &str) -> Result<()> {
 }
 
 /// Map CWE to a default killchain phase
-fn cwe_to_phase(cwe_id: &str) -> KillchainPhase {
+pub fn cwe_to_phase(cwe_id: &str) -> KillchainPhase {
     match cwe_id {
         "CWE-532" | "CWE-200" => KillchainPhase::InitialAccess,
         "CWE-522" | "CWE-798" => KillchainPhase::CredentialAccess,
@@ -146,15 +146,28 @@ pub fn compose(cwe_ids: &[String]) -> Result<()> {
     );
     println!("  Deployable: {}", killchain.is_deployable());
 
-    // Merge templates
     let merged = composer.merge_templates(&killchain)?;
     println!("  Merged template: {} bytes", merged.main_tf.len());
 
-    // Store in catalog
+    catalog_and_validate(&name, cwe_ids, &killchain, &merged)?;
+
+    println!("\n--- Merged main.tf ---");
+    println!("{}", merged.main_tf);
+
+    Ok(())
+}
+
+/// Store a composed killchain in the catalog and plan validation probes.
+fn catalog_and_validate(
+    name: &str,
+    cwe_ids: &[String],
+    killchain: &pf_types::killchain::Killchain,
+    merged: &pf_types::terraform::TerraformTemplate,
+) -> Result<()> {
     let mut template_catalog = TemplateCatalog::new();
     let entry = CatalogEntry::new(
         CatalogEntryKind::Killchain,
-        &name,
+        name,
         "Auto-composed",
         merged.clone(),
     )
@@ -162,70 +175,9 @@ pub fn compose(cwe_ids: &[String]) -> Result<()> {
     let hash = template_catalog.insert(entry);
     println!("  Catalog hash: {}", &hash[..12]);
 
-    // Plan validation
     let validator = Validator::new();
-    let probes = validator.plan_probes(&killchain);
+    let probes = validator.plan_probes(killchain);
     println!("  Validation probes planned: {}", probes.len());
-
-    // Output merged template
-    println!("\n--- Merged main.tf ---");
-    println!("{}", merged.main_tf);
-
-    Ok(())
-}
-
-/// Deploy a killchain (dry-run or real)
-pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
-    use pf_deployer::Deployer;
-
-    let cwe_catalog = embedded_catalog();
-    let planner = TerrainPlanner::new();
-    let generator = TerraformGenerator::new();
-    let composer = KillchainComposer::new();
-
-    println!("=== Deploying killchain from {} CWEs ===", cwe_ids.len());
-    if !apply {
-        println!("  Mode: DRY RUN (use --apply for real deployment)");
-    }
-
-    let mut steps = Vec::new();
-    for cwe_id in cwe_ids {
-        let entry = cwe_catalog
-            .get(cwe_id)
-            .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
-
-        let plan = planner.plan_for_cwe(cwe_id);
-        let template = generator.generate(&plan);
-
-        let mut weakness = Weakness::new(&entry.name, &entry.description).with_cwe(cwe_id);
-        weakness.terraform_template = Some(template);
-        weakness.resource_plan = Some(plan);
-        steps.push((weakness, cwe_to_phase(cwe_id)));
-    }
-
-    let name = format!("Killchain-{}", cwe_ids.join("-"));
-    let killchain = composer.compose(&name, "Deployment killchain", steps)?;
-    let merged = composer.merge_templates(&killchain)?;
-
-    let deployer = Deployer::new(output_dir);
-    let result = if apply {
-        deployer.deploy_killchain(&killchain, &merged)?
-    } else {
-        let manifest = deployer.build_manifest(&killchain, &merged);
-        println!("\n--- Deployment Manifest ---");
-        println!("{}", serde_json::to_string_pretty(&manifest)?);
-        deployer.dry_run(&merged)?
-    };
-
-    println!("\n  Deployment ID: {}", result.deployment_id);
-    println!("  Resource Group: {}", result.resource_group);
-    println!("  Status: {:?}", result.status);
-    println!("  Resources: {}", result.resources_created.len());
-    for r in &result.resources_created {
-        println!("    - {r}");
-    }
-    println!("\n  Terraform files written to: {output_dir}/");
-
     Ok(())
 }
 
@@ -234,32 +186,46 @@ pub fn eval(max_level: u8) -> Result<()> {
     crate::eval_runner::eval(max_level)
 }
 
+/// Build a Weakness + phase from a CWE ID, returning whether identity resources are needed.
+pub(crate) fn build_weakness_from_cwe(
+    cwe_id: &str,
+    catalog: &pf_cwe::CweCatalog,
+    planner: &TerrainPlanner,
+    generator: &TerraformGenerator,
+) -> Result<(Weakness, KillchainPhase, bool)> {
+    let entry = catalog
+        .get(cwe_id)
+        .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
+    let plan = planner.plan_for_cwe(cwe_id);
+    let template = generator.generate(&plan);
+    let identity = plan_needs_identity(&plan);
+    let mut weakness = Weakness::new(&entry.name, &entry.description).with_cwe(cwe_id);
+    weakness.terraform_template = Some(template);
+    weakness.resource_plan = Some(plan);
+    Ok((weakness, cwe_to_phase(cwe_id), identity))
+}
+
+/// Check if a resource plan includes identity resources
+pub(crate) fn plan_needs_identity(plan: &pf_types::resource::ResourcePlan) -> bool {
+    use pf_types::resource::AzureResourceType;
+    plan.resources.iter().any(|r| {
+        matches!(
+            r.resource_type,
+            AzureResourceType::EntraIdUser
+                | AzureResourceType::EntraIdGroup
+                | AzureResourceType::AppRegistration
+                | AzureResourceType::EntraIdDirectoryRole
+                | AzureResourceType::ExchangeOnlineMailbox
+                | AzureResourceType::LogicApp
+                | AzureResourceType::PimRoleAssignment
+                | AzureResourceType::AccessPolicy
+        )
+    })
+}
+
 /// Run full pipeline for a reference killchain
 pub fn pipeline(name: &str, output_dir: &str) -> Result<()> {
-    use crate::chain_defs::{nationfirst_chain_defs, ridgeline_chain_defs};
-    use pf_deployer::Deployer;
-
-    let chains = match name.to_lowercase().as_str() {
-        "nationfirst" | "eval-a" => nationfirst_chain_defs(),
-        "ridgeline" | "eval-b" => ridgeline_chain_defs(),
-        "all" => {
-            let mut c = nationfirst_chain_defs();
-            c.extend(ridgeline_chain_defs());
-            c
-        }
-        id => {
-            let mut all = nationfirst_chain_defs();
-            all.extend(ridgeline_chain_defs());
-            all.retain(|c| c.0.eq_ignore_ascii_case(id));
-            if all.is_empty() {
-                anyhow::bail!(
-                    "Unknown chain: {id}. Use nationfirst, ridgeline, all, or a chain ID (S1-EX-01)"
-                )
-            }
-            all
-        }
-    };
-
+    let chains = resolve_chains(name)?;
     let planner = TerrainPlanner::new();
     let generator = TerraformGenerator::new();
     let composer = KillchainComposer::new();
@@ -277,66 +243,116 @@ pub fn pipeline(name: &str, output_dir: &str) -> Result<()> {
             steps.len()
         );
 
-        let ws: Vec<(Weakness, KillchainPhase)> = steps
-            .iter()
-            .map(|(technique, _phase)| {
-                let cwe = crate::eval_runner::technique_to_cwe(technique);
-                let plan = planner.plan_for_cwe(cwe);
-                let tmpl = generator.generate(&plan);
-                println!(
-                    "  Step: {technique} → {cwe} ({} resources, {} bytes HCL)",
-                    plan.resources.len(),
-                    tmpl.main_tf.len()
-                );
-                let mut w = Weakness::new(*chain_name, "pipeline").with_cwe(cwe);
-                w.terraform_template = Some(tmpl);
-                w.resource_plan = Some(plan);
-                (w, cwe_to_phase(cwe))
-            })
-            .collect();
+        let ws = build_chain_weaknesses(steps, &planner, &generator, chain_name);
 
         match composer.compose(chain_name, &format!("Pipeline {chain_id}"), ws) {
             Ok(kc) => {
-                println!(
-                    "  Composed: {} steps, {} connections, deployable={}",
-                    kc.step_count(),
-                    kc.connections.len(),
-                    kc.is_deployable()
-                );
-
-                let merged = composer.merge_templates(&kc)?;
-                println!("  Merged template: {} bytes", merged.main_tf.len());
-
-                let probes = validator.plan_probes(&kc);
-                println!("  Validation probes: {}", probes.len());
-
-                let deployer = Deployer::new(output_dir);
-                let manifest = deployer.build_manifest(&kc, &merged);
-                let chain_dir = format!("{output_dir}/{chain_id}");
-                std::fs::create_dir_all(&chain_dir)?;
-                std::fs::write(
-                    format!("{chain_dir}/manifest.json"),
-                    serde_json::to_string_pretty(&manifest)?,
-                )?;
-                std::fs::write(format!("{chain_dir}/main.tf"), &merged.main_tf)?;
-                std::fs::write(
-                    format!("{chain_dir}/providers.tf"),
-                    pf_terraform::providers_tf_with_identity("~> 4.0"),
-                )?;
-                if !merged.variables_tf.is_empty() {
-                    std::fs::write(format!("{chain_dir}/variables.tf"), &merged.variables_tf)?;
-                }
-                if !merged.outputs_tf.is_empty() {
-                    std::fs::write(format!("{chain_dir}/outputs.tf"), &merged.outputs_tf)?;
-                }
-                println!("  Written to: {chain_dir}/");
+                write_chain_output(&kc, &composer, &validator, output_dir, chain_id)?;
             }
-            Err(e) => println!("  FAILED: {e}"),
+            Err(e) => tracing::error!("  Chain {chain_id} FAILED: {e}"),
         }
         println!();
     }
 
     println!("Pipeline complete. Terraform files in: {output_dir}/");
+    Ok(())
+}
+
+/// Resolve chain name/id to chain definitions.
+fn resolve_chains(name: &str) -> Result<Vec<crate::chain_defs::ChainDef>> {
+    use crate::chain_defs::{nationfirst_chain_defs, ridgeline_chain_defs};
+
+    match name.to_lowercase().as_str() {
+        "nationfirst" | "eval-a" => Ok(nationfirst_chain_defs()),
+        "ridgeline" | "eval-b" => Ok(ridgeline_chain_defs()),
+        "all" => {
+            let mut c = nationfirst_chain_defs();
+            c.extend(ridgeline_chain_defs());
+            Ok(c)
+        }
+        id => {
+            let mut all = nationfirst_chain_defs();
+            all.extend(ridgeline_chain_defs());
+            all.retain(|c| c.0.eq_ignore_ascii_case(id));
+            if all.is_empty() {
+                anyhow::bail!(
+                    "Unknown chain: {id}. Use nationfirst, ridgeline, all, or a chain ID (S1-EX-01)"
+                )
+            }
+            Ok(all)
+        }
+    }
+}
+
+/// Build weaknesses for each step in a chain.
+fn build_chain_weaknesses(
+    steps: &[(&str, &str)],
+    planner: &TerrainPlanner,
+    generator: &TerraformGenerator,
+    chain_name: &str,
+) -> Vec<(Weakness, KillchainPhase)> {
+    steps
+        .iter()
+        .map(|(technique, _phase)| {
+            let cwe = crate::eval_runner::technique_to_cwe(technique);
+            let plan = planner.plan_for_cwe(cwe);
+            let tmpl = generator.generate(&plan);
+            println!(
+                "  Step: {technique} → {cwe} ({} resources, {} bytes HCL)",
+                plan.resources.len(),
+                tmpl.main_tf.len()
+            );
+            let mut w = Weakness::new(chain_name, "pipeline").with_cwe(cwe);
+            w.terraform_template = Some(tmpl);
+            w.resource_plan = Some(plan);
+            (w, cwe_to_phase(cwe))
+        })
+        .collect()
+}
+
+/// Write composed killchain output to the filesystem.
+fn write_chain_output(
+    kc: &pf_types::killchain::Killchain,
+    composer: &KillchainComposer,
+    validator: &Validator,
+    output_dir: &str,
+    chain_id: &str,
+) -> Result<()> {
+    use pf_deployer::Deployer;
+
+    println!(
+        "  Composed: {} steps, {} connections, deployable={}",
+        kc.step_count(),
+        kc.connections.len(),
+        kc.is_deployable()
+    );
+
+    let merged = composer.merge_templates(kc)?;
+    println!("  Merged template: {} bytes", merged.main_tf.len());
+
+    let probes = validator.plan_probes(kc);
+    println!("  Validation probes: {}", probes.len());
+
+    let deployer = Deployer::new(output_dir);
+    let manifest = deployer.build_manifest(kc, &merged);
+    let chain_dir = format!("{output_dir}/{chain_id}");
+    std::fs::create_dir_all(&chain_dir)?;
+    std::fs::write(
+        format!("{chain_dir}/manifest.json"),
+        serde_json::to_string_pretty(&manifest)?,
+    )?;
+    std::fs::write(format!("{chain_dir}/main.tf"), &merged.main_tf)?;
+    std::fs::write(
+        format!("{chain_dir}/providers.tf"),
+        pf_terraform::providers_tf_with_identity("~> 4.0"),
+    )?;
+    if !merged.variables_tf.is_empty() {
+        std::fs::write(format!("{chain_dir}/variables.tf"), &merged.variables_tf)?;
+    }
+    if !merged.outputs_tf.is_empty() {
+        std::fs::write(format!("{chain_dir}/outputs.tf"), &merged.outputs_tf)?;
+    }
+    println!("  Written to: {chain_dir}/");
     Ok(())
 }
 
