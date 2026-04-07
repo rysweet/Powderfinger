@@ -111,9 +111,7 @@ impl TerraformGenerator {
                 let prefix = cfg_str(cfg, "address_prefix", "10.0.1.0/24");
                 Some(azure_resources_ext::subnet(name, &vnet, &[&prefix]))
             }
-            AzureResourceType::ManagedIdentity => {
-                Some(azure_resources_ext::managed_identity(name))
-            }
+            AzureResourceType::ManagedIdentity => Some(azure_resources_ext::managed_identity(name)),
             AzureResourceType::RoleAssignment => {
                 let scope = cfg_str(cfg, "scope", "azurerm_resource_group.killchain.id");
                 let role = cfg_str(cfg, "role_definition_name", "Reader");

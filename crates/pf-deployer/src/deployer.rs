@@ -208,11 +208,7 @@ fn extract_rg(hcl: &str) -> String {
     for line in hcl.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("name = \"rg-") {
-            return trimmed
-                .split('"')
-                .nth(1)
-                .unwrap_or("unknown")
-                .to_string();
+            return trimmed.split('"').nth(1).unwrap_or("unknown").to_string();
         }
     }
     String::new()

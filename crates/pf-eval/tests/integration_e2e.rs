@@ -46,7 +46,10 @@ fn end_to_end_secret_chain_pipeline() {
 
         // Verify CWE has essential metadata
         assert!(!entry.name.is_empty(), "{cwe_id}: name required");
-        assert!(!entry.description.is_empty(), "{cwe_id}: description required");
+        assert!(
+            !entry.description.is_empty(),
+            "{cwe_id}: description required"
+        );
         assert!(
             entry.severity.is_some(),
             "{cwe_id}: severity should be present"
@@ -104,7 +107,11 @@ fn end_to_end_secret_chain_pipeline() {
     // L9: Compose killchain
     let composer = KillchainComposer::new();
     let killchain = composer
-        .compose("Secret Chain", "Multi-step secret exposure killchain", weaknesses)
+        .compose(
+            "Secret Chain",
+            "Multi-step secret exposure killchain",
+            weaknesses,
+        )
         .expect("Composition must succeed");
 
     assert_eq!(killchain.name, "Secret Chain");
@@ -112,11 +119,7 @@ fn end_to_end_secret_chain_pipeline() {
     assert_eq!(killchain.connections.len(), 3);
 
     // Verify step ordering matches expected attack phases
-    let phases: Vec<&KillchainPhase> = killchain
-        .steps
-        .iter()
-        .map(|s| &s.phase)
-        .collect();
+    let phases: Vec<&KillchainPhase> = killchain.steps.iter().map(|s| &s.phase).collect();
     assert_eq!(
         phases,
         vec![
@@ -150,11 +153,7 @@ fn end_to_end_secret_chain_pipeline() {
         .steps
         .iter()
         .map(|step| {
-            let cwe_id = step
-                .weakness
-                .cwe_id
-                .as_deref()
-                .unwrap_or("");
+            let cwe_id = step.weakness.cwe_id.as_deref().unwrap_or("");
             let probes = probes_for_cwe(cwe_id);
             assert!(
                 !probes.is_empty(),
@@ -238,8 +237,7 @@ fn terraform_output_is_valid_hcl() {
 
         // Must have resource blocks
         assert!(
-            template.main_tf.contains("resource \"")
-                || template.main_tf.contains("data \""),
+            template.main_tf.contains("resource \"") || template.main_tf.contains("data \""),
             "{cwe_id}: must contain resource or data blocks"
         );
     }

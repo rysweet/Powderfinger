@@ -283,4 +283,3 @@ fn cwe_502() -> TerrainRule {
         misconfig_descriptions: vec!["App deserializes untrusted data from Redis".into()],
     }
 }
-
