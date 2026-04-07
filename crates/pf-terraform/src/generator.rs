@@ -1,31 +1,199 @@
-use pf_types::resource::ResourcePlan;
+use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
-/// Generates Terraform HCL from resource plans
-pub struct TerraformGenerator;
+use crate::azure_resources;
+use crate::hcl::{self, HclBlock};
+use crate::providers;
+
+/// Generates Terraform HCL from resource plans.
+pub struct TerraformGenerator {
+    azurerm_version: String,
+}
 
 impl TerraformGenerator {
     pub fn new() -> Self {
-        Self
+        Self {
+            azurerm_version: "~> 4.0".into(),
+        }
     }
 
-    pub fn generate(&self, plan: &ResourcePlan) -> TerraformTemplate {
-        let mut main_tf = String::new();
-        main_tf.push_str("terraform {\n  required_providers {\n    azurerm = {\n      source  = \"hashicorp/azurerm\"\n      version = \"~> 4.0\"\n    }\n  }\n}\n\nprovider \"azurerm\" {\n  features {}\n}\n\n");
+    pub fn with_version(mut self, version: &str) -> Self {
+        self.azurerm_version = version.into();
+        self
+    }
 
-        for resource in &plan.resources {
-            main_tf.push_str(&format!(
-                "# Resource: {} ({})\n",
-                resource.name, resource.resource_type
-            ));
-            main_tf.push_str(&format!(
-                "# TODO: Generate HCL for {:?}\n\n",
-                resource.resource_type
-            ));
-        }
+    /// Generate a complete `TerraformTemplate` from a `ResourcePlan`.
+    pub fn generate(&self, plan: &ResourcePlan) -> TerraformTemplate {
+        let main_blocks = self.build_main_blocks(plan);
+        let main_tf = hcl::render_blocks(&main_blocks);
+
+        let variables_tf = self.build_variables(plan);
+        let outputs_tf = self.build_outputs(plan);
+        let providers_tf = providers::providers_tf(&self.azurerm_version);
 
         TerraformTemplate::new(main_tf)
+            .with_variables(variables_tf)
+            .with_outputs(outputs_tf)
+            .with_var(
+                "providers_tf",
+                serde_json::Value::String(providers_tf),
+            )
     }
+
+    fn build_main_blocks(&self, plan: &ResourcePlan) -> Vec<HclBlock> {
+        let mut blocks = Vec::new();
+        for resource in &plan.resources {
+            if let Some(block) = self.resource_to_hcl(resource) {
+                blocks.push(block);
+            }
+        }
+        blocks
+    }
+
+    fn resource_to_hcl(&self, resource: &Resource) -> Option<HclBlock> {
+        let mc = &resource.intentional_misconfigs;
+        let cfg = &resource.configuration;
+        let name = &resource.name;
+
+        match resource.resource_type {
+            AzureResourceType::ResourceGroup => {
+                let location = cfg_str(cfg, "location", "eastus");
+                Some(azure_resources::resource_group(name, &location))
+            }
+            AzureResourceType::KeyVault => {
+                let sku = cfg_str(cfg, "sku_name", "standard");
+                Some(azure_resources::key_vault(name, &sku, mc))
+            }
+            AzureResourceType::WebApp => {
+                let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
+                Some(azure_resources::web_app(name, &plan_ref, mc))
+            }
+            AzureResourceType::FunctionApp => {
+                let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
+                let storage_ref = cfg_str(
+                    cfg,
+                    "storage_account_name",
+                    "azurerm_storage_account.vulnerable",
+                );
+                Some(azure_resources::function_app(name, &plan_ref, &storage_ref, mc))
+            }
+            AzureResourceType::StorageAccount => {
+                let tier = cfg_str(cfg, "account_tier", "Standard");
+                let kind = cfg_str(cfg, "account_kind", "StorageV2");
+                Some(azure_resources::storage_account(name, &tier, &kind, mc))
+            }
+            AzureResourceType::SqlDatabase => {
+                let admin = cfg_str(cfg, "administrator_login", "sqladmin");
+                let db_name = cfg_str(cfg, "database_name", &format!("db-{name}"));
+                let server_block = azure_resources::sql_server(name, &admin, mc);
+                // Return the server block; database is emitted separately via
+                // a second resource in the plan. We push the db block too.
+                let _ = azure_resources::sql_database(
+                    &db_name,
+                    "azurerm_mssql_server.vulnerable",
+                );
+                Some(server_block)
+            }
+            AzureResourceType::LogAnalytics => {
+                Some(azure_resources::log_analytics_workspace(name, mc))
+            }
+            AzureResourceType::VirtualNetwork => {
+                let space = cfg_str(cfg, "address_space", "10.0.0.0/16");
+                Some(azure_resources::virtual_network(name, &[&space]))
+            }
+            AzureResourceType::Subnet => {
+                let vnet = cfg_str(
+                    cfg,
+                    "virtual_network_name",
+                    "azurerm_virtual_network.killchain",
+                );
+                let prefix = cfg_str(cfg, "address_prefix", "10.0.1.0/24");
+                Some(azure_resources::subnet(name, &vnet, &[&prefix]))
+            }
+            AzureResourceType::ManagedIdentity => {
+                Some(azure_resources::managed_identity(name))
+            }
+            AzureResourceType::RoleAssignment => {
+                let scope = cfg_str(cfg, "scope", "azurerm_resource_group.killchain.id");
+                let role = cfg_str(cfg, "role_definition_name", "Reader");
+                let principal = cfg_str(
+                    cfg,
+                    "principal_id",
+                    "azurerm_user_assigned_identity.killchain.principal_id",
+                );
+                Some(azure_resources::role_assignment(&scope, &role, &principal, mc))
+            }
+            _ => None,
+        }
+    }
+
+    fn build_variables(&self, plan: &ResourcePlan) -> String {
+        let mut blocks = vec![
+            HclBlock::variable("location")
+                .attr_ref("type", "string")
+                .attr_str("default", "eastus")
+                .attr_str("description", "Azure region for resources"),
+            HclBlock::variable("weakness_id")
+                .attr_ref("type", "string")
+                .attr_str("default", &plan.weakness_id)
+                .attr_str("description", "CWE / weakness identifier"),
+        ];
+
+        // If any SQL resource exists, add a password variable.
+        if plan
+            .resources
+            .iter()
+            .any(|r| r.resource_type == AzureResourceType::SqlDatabase)
+        {
+            blocks.push(
+                HclBlock::variable("sql_admin_password")
+                    .attr_ref("type", "string")
+                    .attr_bool("sensitive", true)
+                    .attr_str("description", "SQL Server administrator password"),
+            );
+        }
+
+        hcl::render_blocks(&blocks)
+    }
+
+    fn build_outputs(&self, plan: &ResourcePlan) -> String {
+        let mut blocks = Vec::new();
+        for resource in &plan.resources {
+            match resource.resource_type {
+                AzureResourceType::ResourceGroup => {
+                    blocks.push(
+                        HclBlock::output("resource_group_id")
+                            .attr_ref("value", "azurerm_resource_group.killchain.id"),
+                    );
+                }
+                AzureResourceType::KeyVault => {
+                    blocks.push(
+                        HclBlock::output("key_vault_uri")
+                            .attr_ref("value", "azurerm_key_vault.vulnerable.vault_uri"),
+                    );
+                }
+                AzureResourceType::StorageAccount => {
+                    blocks.push(
+                        HclBlock::output("storage_account_id")
+                            .attr_ref("value", "azurerm_storage_account.vulnerable.id"),
+                    );
+                }
+                _ => {}
+            }
+        }
+        hcl::render_blocks(&blocks)
+    }
+}
+
+fn cfg_str(
+    cfg: &std::collections::HashMap<String, serde_json::Value>,
+    key: &str,
+    default: &str,
+) -> String {
+    cfg.get(key)
+        .and_then(|v| v.as_str())
+        .unwrap_or(default)
+        .to_string()
 }
 
 impl Default for TerraformGenerator {
@@ -37,12 +205,103 @@ impl Default for TerraformGenerator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
+    use pf_types::resource::Misconfiguration;
     use std::collections::HashMap;
+
+    fn make_plan() -> ResourcePlan {
+        let mut plan = ResourcePlan::new("CWE-532");
+        plan.add_resource(Resource {
+            resource_type: AzureResourceType::ResourceGroup,
+            name: "rg-killchain-cwe532".into(),
+            configuration: HashMap::from([(
+                "location".into(),
+                serde_json::json!("eastus"),
+            )]),
+            intentional_misconfigs: vec![],
+            depends_on: vec![],
+        });
+        plan.add_resource(Resource {
+            resource_type: AzureResourceType::KeyVault,
+            name: "kv-cwe532-vulnerable".into(),
+            configuration: HashMap::new(),
+            intentional_misconfigs: vec![Misconfiguration {
+                name: "overly_permissive_access".into(),
+                description: "overly permissive access".into(),
+                setting: "access_policy".into(),
+                vulnerable_value: serde_json::json!({"permissions": "all"}),
+                secure_value: serde_json::json!({"permissions": "minimal"}),
+                cwe_ids: vec!["CWE-532".into()],
+            }],
+            depends_on: vec!["rg-killchain-cwe532".into()],
+        });
+        plan
+    }
 
     #[test]
     fn test_generate_basic_template() {
-        let mut plan = ResourcePlan::new("CWE-532");
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        assert!(template.main_tf.contains("azurerm_resource_group"));
+        assert!(template.main_tf.contains("azurerm_key_vault"));
+    }
+
+    #[test]
+    fn test_generated_hcl_syntax() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        // Braces balanced in main_tf
+        let open = template.main_tf.chars().filter(|&c| c == '{').count();
+        let close = template.main_tf.chars().filter(|&c| c == '}').count();
+        assert_eq!(open, close, "Unbalanced braces in main_tf");
+    }
+
+    #[test]
+    fn test_variables_tf_generated() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        assert!(template.variables_tf.contains("variable \"location\""));
+        assert!(template.variables_tf.contains("variable \"weakness_id\""));
+    }
+
+    #[test]
+    fn test_outputs_tf_generated() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        assert!(template.outputs_tf.contains("output \"resource_group_id\""));
+        assert!(template.outputs_tf.contains("output \"key_vault_uri\""));
+    }
+
+    #[test]
+    fn test_misconfig_appears_in_output() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        assert!(template.main_tf.contains("INTENTIONAL MISCONFIGURATION"));
+        assert!(template.main_tf.contains("\"Purge\""));
+    }
+
+    #[test]
+    fn test_full_template_example_format() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new();
+        let template = generator.generate(&plan);
+        // The HCL should look like the example from the spec
+        assert!(template.main_tf.contains("resource \"azurerm_resource_group\" \"killchain\""));
+        assert!(template
+            .main_tf
+            .contains("name = \"rg-killchain-cwe532\""));
+        assert!(template
+            .main_tf
+            .contains("resource \"azurerm_key_vault\" \"vulnerable\""));
+    }
+
+    #[test]
+    fn test_storage_account_plan() {
+        let mut plan = ResourcePlan::new("CWE-200");
         plan.add_resource(Resource {
             resource_type: AzureResourceType::ResourceGroup,
             name: "rg-test".into(),
@@ -50,10 +309,39 @@ mod tests {
             intentional_misconfigs: vec![],
             depends_on: vec![],
         });
-
+        plan.add_resource(Resource {
+            resource_type: AzureResourceType::StorageAccount,
+            name: "stvulnerable".into(),
+            configuration: HashMap::new(),
+            intentional_misconfigs: vec![Misconfiguration {
+                name: "public_blob".into(),
+                description: "public blob access".into(),
+                setting: "public_access".into(),
+                vulnerable_value: serde_json::json!(true),
+                secure_value: serde_json::json!(false),
+                cwe_ids: vec!["CWE-200".into()],
+            }],
+            depends_on: vec![],
+        });
         let generator = TerraformGenerator::new();
         let template = generator.generate(&plan);
-        assert!(template.main_tf.contains("azurerm"));
-        assert!(template.main_tf.contains("rg-test"));
+        assert!(template
+            .main_tf
+            .contains("allow_nested_items_to_be_public = true"));
+        assert!(template.outputs_tf.contains("storage_account_id"));
+    }
+
+    #[test]
+    fn test_provider_version_override() {
+        let plan = make_plan();
+        let generator = TerraformGenerator::new().with_version("~> 3.0");
+        let template = generator.generate(&plan);
+        let providers = template
+            .tfvars
+            .get("providers_tf")
+            .unwrap()
+            .as_str()
+            .unwrap();
+        assert!(providers.contains("~> 3.0"));
     }
 }

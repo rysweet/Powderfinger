@@ -1,8 +1,12 @@
 //! Terraform HCL template generation for Azure resources.
 
+pub mod azure_resources;
 pub mod generator;
+pub mod hcl;
+pub mod providers;
 
 pub use generator::TerraformGenerator;
+pub use hcl::{HclBlock, HclValue};
 
 #[cfg(test)]
 mod tests {
