@@ -1,6 +1,8 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+mod commands;
+
 #[derive(Parser)]
 #[command(name = "powderfinger")]
 #[command(about = "Dynamic killchain generation from CWE descriptions")]
@@ -31,7 +33,7 @@ enum Commands {
     /// Run the evaluation framework
     Eval {
         /// Maximum eval level to run (1-12)
-        #[arg(short, long, default_value = "6")]
+        #[arg(short, long, default_value = "9")]
         level: u8,
     },
 }
@@ -45,22 +47,10 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Analyze { input } => {
-            println!("Analyzing: {input}");
-            println!("TODO: Implement CWE analysis pipeline");
-        }
-        Commands::Generate { cwe_id } => {
-            println!("Generating templates for: {cwe_id}");
-            println!("TODO: Implement template generation pipeline");
-        }
-        Commands::Compose { cwe_ids } => {
-            println!("Composing killchain from: {}", cwe_ids.join(", "));
-            println!("TODO: Implement killchain composition");
-        }
-        Commands::Eval { level } => {
-            println!("Running evaluation up to L{level}");
-            println!("TODO: Implement evaluation runner");
-        }
+        Commands::Analyze { input } => commands::analyze(&input)?,
+        Commands::Generate { cwe_id } => commands::generate(&cwe_id)?,
+        Commands::Compose { cwe_ids } => commands::compose(&cwe_ids)?,
+        Commands::Eval { level } => commands::eval(level)?,
     }
 
     Ok(())
