@@ -40,10 +40,9 @@ mod tests {
     fn test_required_cwes_present() {
         let catalog = embedded_catalog();
         let required = [
-            "CWE-532", "CWE-522", "CWE-269", "CWE-94", "CWE-79", "CWE-89",
-            "CWE-200", "CWE-284", "CWE-287", "CWE-306", "CWE-311", "CWE-326",
-            "CWE-352", "CWE-434", "CWE-502", "CWE-611", "CWE-732", "CWE-798",
-            "CWE-862", "CWE-918", "CWE-1021", "CWE-1236",
+            "CWE-532", "CWE-522", "CWE-269", "CWE-94", "CWE-79", "CWE-89", "CWE-200", "CWE-284",
+            "CWE-287", "CWE-306", "CWE-311", "CWE-326", "CWE-352", "CWE-434", "CWE-502", "CWE-611",
+            "CWE-732", "CWE-798", "CWE-862", "CWE-918", "CWE-1021", "CWE-1236",
         ];
         for id in &required {
             assert!(catalog.get(id).is_some(), "missing required CWE: {id}");

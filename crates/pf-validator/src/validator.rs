@@ -1,0 +1,152 @@
+use pf_types::killchain::Killchain;
+use pf_types::validation::{ValidationReport, ValidationResult, ValidationStatus};
+use thiserror::Error;
+
+use crate::probes::{Probe, ProbeResult, probes_for_cwe};
+
+#[derive(Error, Debug)]
+pub enum ValidationError {
+    #[error("No CWEs to validate")]
+    NoCwes,
+    #[error("Probe execution failed: {0}")]
+    ProbeFailed(String),
+}
+
+/// Validates deployed killchains against their CWE criteria
+pub struct Validator;
+
+impl Validator {
+    pub fn new() -> Self {
+        Self
+    }
+
+    /// Generate all probes needed to validate a killchain
+    pub fn plan_probes(&self, killchain: &Killchain) -> Vec<Probe> {
+        killchain
+            .cwe_ids()
+            .iter()
+            .flat_map(|cwe_id| probes_for_cwe(cwe_id))
+            .collect()
+    }
+
+    /// Validate a killchain given probe results
+    pub fn evaluate(
+        &self,
+        killchain: &Killchain,
+        results: &[ProbeResult],
+    ) -> Result<ValidationReport, ValidationError> {
+        let cwe_ids = killchain.cwe_ids();
+        if cwe_ids.is_empty() {
+            return Err(ValidationError::NoCwes);
+        }
+
+        let validation_results: Vec<ValidationResult> = results
+            .iter()
+            .map(|r| ValidationResult {
+                criterion: r.cwe_id.clone(),
+                status: if r.passed {
+                    ValidationStatus::Pass
+                } else {
+                    ValidationStatus::Fail
+                },
+                evidence: r.evidence.clone(),
+                error_message: if r.passed {
+                    None
+                } else {
+                    Some(r.actual_behavior.clone())
+                },
+                timestamp: chrono::Utc::now(),
+            })
+            .collect();
+
+        Ok(ValidationReport::new(&killchain.id, validation_results))
+    }
+
+    /// Convenience: run a dry-run validation (all probes planned, none executed)
+    pub fn dry_run(&self, killchain: &Killchain) -> Result<ValidationReport, ValidationError> {
+        let probes = self.plan_probes(killchain);
+        let simulated_results: Vec<ProbeResult> = probes
+            .iter()
+            .map(|p| ProbeResult::fail(p, "Not executed (dry run)"))
+            .collect();
+        self.evaluate(killchain, &simulated_results)
+    }
+}
+
+impl Default for Validator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pf_types::killchain::{KillchainPhase, KillchainStep};
+    use pf_types::weakness::Weakness;
+
+    fn test_killchain() -> Killchain {
+        let mut kc = Killchain::new("Test", "test killchain");
+        kc.add_step(KillchainStep {
+            id: "s1".into(),
+            weakness: Weakness::new("Log Exposure", "test").with_cwe("CWE-532"),
+            phase: KillchainPhase::InitialAccess,
+            prerequisites: vec![],
+            outputs: vec![],
+            order: 1,
+        });
+        kc.add_step(KillchainStep {
+            id: "s2".into(),
+            weakness: Weakness::new("Weak Creds", "test").with_cwe("CWE-522"),
+            phase: KillchainPhase::CredentialAccess,
+            prerequisites: vec!["s1".into()],
+            outputs: vec![],
+            order: 2,
+        });
+        kc
+    }
+
+    #[test]
+    fn test_plan_probes() {
+        let kc = test_killchain();
+        let validator = Validator::new();
+        let probes = validator.plan_probes(&kc);
+        assert!(probes.len() >= 3);
+    }
+
+    #[test]
+    fn test_all_pass() {
+        let kc = test_killchain();
+        let validator = Validator::new();
+        let probes = validator.plan_probes(&kc);
+        let results: Vec<ProbeResult> = probes
+            .iter()
+            .map(|p| ProbeResult::pass(p, "weakness confirmed"))
+            .collect();
+        let report = validator.evaluate(&kc, &results).unwrap();
+        assert_eq!(report.overall_status, ValidationStatus::Pass);
+    }
+
+    #[test]
+    fn test_with_failures() {
+        let kc = test_killchain();
+        let validator = Validator::new();
+        let probes = validator.plan_probes(&kc);
+        let mut results: Vec<ProbeResult> =
+            probes.iter().map(|p| ProbeResult::pass(p, "ok")).collect();
+        if let Some(last) = results.last_mut() {
+            last.passed = false;
+        }
+        let report = validator.evaluate(&kc, &results).unwrap();
+        assert_eq!(report.overall_status, ValidationStatus::Fail);
+    }
+
+    #[test]
+    fn test_dry_run() {
+        let kc = test_killchain();
+        let validator = Validator::new();
+        let report = validator.dry_run(&kc).unwrap();
+        assert_eq!(report.overall_status, ValidationStatus::Fail);
+        assert!(report.fail_count() > 0);
+    }
+}

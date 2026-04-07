@@ -1,9 +1,7 @@
 //! Killchain composition from individual weakness templates.
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_crate_loads() {
-        assert!(true);
-    }
-}
+mod composer;
+mod merger;
+
+pub use composer::{CompositionError, KillchainComposer};
+pub use merger::TemplateMerger;

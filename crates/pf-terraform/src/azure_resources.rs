@@ -1,10 +1,12 @@
 //! Azure resource template functions that return HCL blocks with optional misconfigurations.
 
-use pf_types::resource::Misconfiguration;
 use crate::hcl::HclBlock;
+use pf_types::resource::Misconfiguration;
 
-
-fn has_misconfig<'a>(misconfigs: &'a [Misconfiguration], setting: &str) -> Option<&'a Misconfiguration> {
+fn has_misconfig<'a>(
+    misconfigs: &'a [Misconfiguration],
+    setting: &str,
+) -> Option<&'a Misconfiguration> {
     misconfigs.iter().find(|m| m.setting == setting)
 }
 
@@ -16,23 +18,20 @@ fn misconfig_comment(mc: &Misconfiguration) -> String {
     )
 }
 
-
 pub fn resource_group(name: &str, location: &str) -> HclBlock {
     HclBlock::resource("azurerm_resource_group", "killchain")
         .attr_str("name", name)
         .attr_str("location", location)
 }
 
-
-pub fn key_vault(
-    name: &str,
-    sku: &str,
-    misconfigs: &[Misconfiguration],
-) -> HclBlock {
+pub fn key_vault(name: &str, sku: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
     let mut block = HclBlock::resource("azurerm_key_vault", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str("sku_name", sku)
         .attr_ref("tenant_id", "data.azurerm_client_config.current.tenant_id");
 
@@ -50,7 +49,9 @@ pub fn key_vault(
             )
             .attr_str_list(
                 "key_permissions",
-                &["Get", "List", "Create", "Delete", "Purge", "Encrypt", "Decrypt"],
+                &[
+                    "Get", "List", "Create", "Delete", "Purge", "Encrypt", "Decrypt",
+                ],
             );
     } else {
         ap = ap.attr_str_list("secret_permissions", &["Get", "List"]);
@@ -77,16 +78,14 @@ pub fn key_vault(
     block
 }
 
-
-pub fn web_app(
-    name: &str,
-    plan_ref: &str,
-    misconfigs: &[Misconfiguration],
-) -> HclBlock {
+pub fn web_app(name: &str, plan_ref: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
     let mut block = HclBlock::resource("azurerm_linux_web_app", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_ref("service_plan_id", plan_ref);
 
     let mut site_config = HclBlock::nested("site_config");
@@ -121,11 +120,13 @@ pub fn service_plan(name: &str, sku: &str) -> HclBlock {
     HclBlock::resource("azurerm_service_plan", "plan")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str("os_type", "Linux")
         .attr_str("sku_name", sku)
 }
-
 
 pub fn function_app(
     name: &str,
@@ -136,7 +137,10 @@ pub fn function_app(
     let mut block = HclBlock::resource("azurerm_linux_function_app", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_ref("service_plan_id", plan_ref)
         .attr_ref("storage_account_name", storage_ref)
         .attr_ref(
@@ -155,7 +159,6 @@ pub fn function_app(
     block.block(HclBlock::nested("site_config"))
 }
 
-
 pub fn storage_account(
     name: &str,
     tier: &str,
@@ -165,7 +168,10 @@ pub fn storage_account(
     let mut block = HclBlock::resource("azurerm_storage_account", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str("account_tier", tier)
         .attr_str("account_replication_type", "LRS")
         .attr_str("account_kind", kind);
@@ -196,24 +202,20 @@ pub fn storage_account(
                 .attr_str("default_action", "Allow"),
         );
     } else {
-        block = block.block(
-            HclBlock::nested("network_rules").attr_str("default_action", "Deny"),
-        );
+        block = block.block(HclBlock::nested("network_rules").attr_str("default_action", "Deny"));
     }
 
     block
 }
 
-
-pub fn sql_server(
-    name: &str,
-    admin_login: &str,
-    misconfigs: &[Misconfiguration],
-) -> HclBlock {
+pub fn sql_server(name: &str, admin_login: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
     let mut block = HclBlock::resource("azurerm_mssql_server", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str("version", "12.0")
         .attr_str("administrator_login", admin_login);
 
@@ -243,15 +245,14 @@ pub fn sql_database(name: &str, server_ref: &str) -> HclBlock {
         .attr_str("sku_name", "Basic")
 }
 
-
-pub fn log_analytics_workspace(
-    name: &str,
-    misconfigs: &[Misconfiguration],
-) -> HclBlock {
+pub fn log_analytics_workspace(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
     let mut block = HclBlock::resource("azurerm_log_analytics_workspace", "killchain")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str("sku", "PerGB2018");
 
     if let Some(mc) = has_misconfig(misconfigs, "retention_days") {
@@ -265,31 +266,37 @@ pub fn log_analytics_workspace(
     block
 }
 
-
 pub fn virtual_network(name: &str, address_space: &[&str]) -> HclBlock {
     HclBlock::resource("azurerm_virtual_network", "killchain")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_str_list("address_space", address_space)
 }
 
 pub fn subnet(name: &str, vnet_ref: &str, prefixes: &[&str]) -> HclBlock {
     HclBlock::resource("azurerm_subnet", "killchain")
         .attr_str("name", name)
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
         .attr_ref("virtual_network_name", &format!("{vnet_ref}.name"))
         .attr_str_list("address_prefixes", prefixes)
 }
-
 
 pub fn managed_identity(name: &str) -> HclBlock {
     HclBlock::resource("azurerm_user_assigned_identity", "killchain")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
-        .attr_ref("resource_group_name", "azurerm_resource_group.killchain.name")
+        .attr_ref(
+            "resource_group_name",
+            "azurerm_resource_group.killchain.name",
+        )
 }
-
 
 pub fn role_assignment(
     scope_ref: &str,
@@ -347,7 +354,10 @@ mod tests {
 
     #[test]
     fn test_storage_account_misconfigured() {
-        let mcs = vec![test_misconfig("public_access"), test_misconfig("network_rules")];
+        let mcs = vec![
+            test_misconfig("public_access"),
+            test_misconfig("network_rules"),
+        ];
         let hcl = storage_account("st", "Standard", "StorageV2", &mcs).render();
         assert!(hcl.contains("allow_nested_items_to_be_public = true"));
         assert!(hcl.contains("default_action = \"Allow\""));
@@ -367,14 +377,32 @@ mod tests {
 
     #[test]
     fn test_vnet_subnet_identity() {
-        assert!(virtual_network("vn", &["10.0.0.0/16"]).render().contains("address_space"));
-        assert!(subnet("sn", "vnet.kc", &["10.0.1.0/24"]).render().contains("address_prefixes"));
-        assert!(managed_identity("id").render().contains("azurerm_user_assigned_identity"));
+        assert!(
+            virtual_network("vn", &["10.0.0.0/16"])
+                .render()
+                .contains("address_space")
+        );
+        assert!(
+            subnet("sn", "vnet.kc", &["10.0.1.0/24"])
+                .render()
+                .contains("address_prefixes")
+        );
+        assert!(
+            managed_identity("id")
+                .render()
+                .contains("azurerm_user_assigned_identity")
+        );
     }
 
     #[test]
     fn test_role_assignment_overprivileged() {
-        let hcl = role_assignment("rg.id", "Reader", "id.pid", &[test_misconfig("role_definition")]).render();
+        let hcl = role_assignment(
+            "rg.id",
+            "Reader",
+            "id.pid",
+            &[test_misconfig("role_definition")],
+        )
+        .render();
         assert!(hcl.contains("role_definition_name = \"Owner\""));
     }
 

@@ -607,6 +607,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -668,6 +669,7 @@ dependencies = [
 name = "pf-validator"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "pf-cwe",
  "pf-types",
  "serde",
@@ -675,6 +677,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

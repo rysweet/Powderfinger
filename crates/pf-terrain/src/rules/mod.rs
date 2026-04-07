@@ -69,10 +69,9 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
 /// List all CWE ids with terrain rules.
 pub fn supported_cwes() -> Vec<&'static str> {
     vec![
-        "CWE-79", "CWE-89", "CWE-94", "CWE-200", "CWE-269", "CWE-284",
-        "CWE-287", "CWE-306", "CWE-311", "CWE-327", "CWE-352", "CWE-400",
-        "CWE-434", "CWE-502", "CWE-522", "CWE-532", "CWE-611", "CWE-639",
-        "CWE-732", "CWE-798", "CWE-862", "CWE-918",
+        "CWE-79", "CWE-89", "CWE-94", "CWE-200", "CWE-269", "CWE-284", "CWE-287", "CWE-306",
+        "CWE-311", "CWE-327", "CWE-352", "CWE-400", "CWE-434", "CWE-502", "CWE-522", "CWE-532",
+        "CWE-611", "CWE-639", "CWE-732", "CWE-798", "CWE-862", "CWE-918",
     ]
 }
 
@@ -117,7 +116,10 @@ mod tests {
             assert!(rule.is_some(), "missing rule for {cwe}");
             let r = rule.unwrap();
             assert!(!r.resources.is_empty(), "no resources for {cwe}");
-            assert!(!r.misconfig_descriptions.is_empty(), "no misconfig desc for {cwe}");
+            assert!(
+                !r.misconfig_descriptions.is_empty(),
+                "no misconfig desc for {cwe}"
+            );
         }
     }
 

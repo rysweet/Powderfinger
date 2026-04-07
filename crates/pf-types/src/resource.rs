@@ -28,6 +28,10 @@ pub enum AzureResourceType {
     ContainerRegistry,
     KubernetesCluster,
     ResourceGroup,
+    BlobContainer,
+    PrivateEndpoint,
+    AppServicePlan,
+    DiagnosticSetting,
 }
 
 impl std::fmt::Display for AzureResourceType {
@@ -38,6 +42,40 @@ impl std::fmt::Display for AzureResourceType {
             .unwrap_or_else(|| format!("{:?}", self));
         write!(f, "{}", s)
     }
+}
+
+/// Kind of relationship between two resources
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationType {
+    AccessPolicy,
+    VnetIntegration,
+    PrivateEndpoint,
+    DataConnection,
+    IdentityBinding,
+    DiagnosticSink,
+    NetworkPeering,
+    SubnetDelegation,
+    HttpRoute,
+}
+
+/// A directed relationship between two named resources.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ResourceRelation {
+    pub from_resource: String,
+    pub to_resource: String,
+    pub relation_type: RelationType,
+    pub description: String,
+}
+
+/// Describes a specific misconfiguration to apply to a resource.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MisconfigSpec {
+    pub resource_ref: String,
+    pub config_path: String,
+    pub vulnerable_value: serde_json::Value,
+    pub secure_value: serde_json::Value,
+    pub description: String,
 }
 
 /// An intentional misconfiguration applied to a resource
@@ -66,6 +104,8 @@ pub struct Resource {
 pub struct ResourcePlan {
     pub weakness_id: String,
     pub resources: Vec<Resource>,
+    pub relations: Vec<ResourceRelation>,
+    pub misconfig_specs: Vec<MisconfigSpec>,
     pub shared_config: HashMap<String, serde_json::Value>,
     pub notes: Vec<String>,
 }
@@ -75,6 +115,8 @@ impl ResourcePlan {
         Self {
             weakness_id: weakness_id.into(),
             resources: Vec::new(),
+            relations: Vec::new(),
+            misconfig_specs: Vec::new(),
             shared_config: HashMap::new(),
             notes: Vec::new(),
         }
@@ -84,8 +126,29 @@ impl ResourcePlan {
         self.resources.push(resource);
     }
 
+    pub fn add_relation(&mut self, relation: ResourceRelation) {
+        self.relations.push(relation);
+    }
+
+    pub fn add_misconfig_spec(&mut self, spec: MisconfigSpec) {
+        self.misconfig_specs.push(spec);
+    }
+
     pub fn resource_types(&self) -> Vec<&AzureResourceType> {
         self.resources.iter().map(|r| &r.resource_type).collect()
+    }
+
+    /// Find a resource by name.
+    pub fn find_resource(&self, name: &str) -> Option<&Resource> {
+        self.resources.iter().find(|r| r.name == name)
+    }
+
+    /// Return relations where `name` is the source.
+    pub fn relations_from(&self, name: &str) -> Vec<&ResourceRelation> {
+        self.relations
+            .iter()
+            .filter(|r| r.from_resource == name)
+            .collect()
     }
 }
 
@@ -143,5 +206,54 @@ mod tests {
         let json = serde_json::to_string(&mc).unwrap();
         let parsed: Misconfiguration = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, mc);
+    }
+
+    #[test]
+    fn test_resource_relation_roundtrip() {
+        let rel = ResourceRelation {
+            from_resource: "app-cwe532".into(),
+            to_resource: "kv-cwe532".into(),
+            relation_type: RelationType::AccessPolicy,
+            description: "webapp accesses keyvault secrets".into(),
+        };
+        let json = serde_json::to_string(&rel).unwrap();
+        let parsed: ResourceRelation = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, rel);
+    }
+
+    #[test]
+    fn test_misconfig_spec_roundtrip() {
+        let spec = MisconfigSpec {
+            resource_ref: "kv-cwe532".into(),
+            config_path: "access_policy.permissions".into(),
+            vulnerable_value: serde_json::json!("all"),
+            secure_value: serde_json::json!("get"),
+            description: "overly permissive access policy".into(),
+        };
+        let json = serde_json::to_string(&spec).unwrap();
+        let parsed: MisconfigSpec = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, spec);
+    }
+
+    #[test]
+    fn test_plan_relations_and_lookup() {
+        let mut plan = ResourcePlan::new("CWE-test");
+        plan.add_resource(Resource {
+            resource_type: AzureResourceType::WebApp,
+            name: "app".into(),
+            configuration: HashMap::new(),
+            intentional_misconfigs: vec![],
+            depends_on: vec![],
+        });
+        plan.add_relation(ResourceRelation {
+            from_resource: "app".into(),
+            to_resource: "kv".into(),
+            relation_type: RelationType::AccessPolicy,
+            description: "test".into(),
+        });
+        assert!(plan.find_resource("app").is_some());
+        assert!(plan.find_resource("missing").is_none());
+        assert_eq!(plan.relations_from("app").len(), 1);
+        assert_eq!(plan.relations_from("kv").len(), 0);
     }
 }

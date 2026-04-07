@@ -34,10 +34,7 @@ impl TerraformGenerator {
         TerraformTemplate::new(main_tf)
             .with_variables(variables_tf)
             .with_outputs(outputs_tf)
-            .with_var(
-                "providers_tf",
-                serde_json::Value::String(providers_tf),
-            )
+            .with_var("providers_tf", serde_json::Value::String(providers_tf))
     }
 
     fn build_main_blocks(&self, plan: &ResourcePlan) -> Vec<HclBlock> {
@@ -75,7 +72,12 @@ impl TerraformGenerator {
                     "storage_account_name",
                     "azurerm_storage_account.vulnerable",
                 );
-                Some(azure_resources::function_app(name, &plan_ref, &storage_ref, mc))
+                Some(azure_resources::function_app(
+                    name,
+                    &plan_ref,
+                    &storage_ref,
+                    mc,
+                ))
             }
             AzureResourceType::StorageAccount => {
                 let tier = cfg_str(cfg, "account_tier", "Standard");
@@ -88,10 +90,7 @@ impl TerraformGenerator {
                 let server_block = azure_resources::sql_server(name, &admin, mc);
                 // Return the server block; database is emitted separately via
                 // a second resource in the plan. We push the db block too.
-                let _ = azure_resources::sql_database(
-                    &db_name,
-                    "azurerm_mssql_server.vulnerable",
-                );
+                let _ = azure_resources::sql_database(&db_name, "azurerm_mssql_server.vulnerable");
                 Some(server_block)
             }
             AzureResourceType::LogAnalytics => {
@@ -110,9 +109,7 @@ impl TerraformGenerator {
                 let prefix = cfg_str(cfg, "address_prefix", "10.0.1.0/24");
                 Some(azure_resources::subnet(name, &vnet, &[&prefix]))
             }
-            AzureResourceType::ManagedIdentity => {
-                Some(azure_resources::managed_identity(name))
-            }
+            AzureResourceType::ManagedIdentity => Some(azure_resources::managed_identity(name)),
             AzureResourceType::RoleAssignment => {
                 let scope = cfg_str(cfg, "scope", "azurerm_resource_group.killchain.id");
                 let role = cfg_str(cfg, "role_definition_name", "Reader");
@@ -121,7 +118,9 @@ impl TerraformGenerator {
                     "principal_id",
                     "azurerm_user_assigned_identity.killchain.principal_id",
                 );
-                Some(azure_resources::role_assignment(&scope, &role, &principal, mc))
+                Some(azure_resources::role_assignment(
+                    &scope, &role, &principal, mc,
+                ))
             }
             _ => None,
         }
@@ -213,10 +212,7 @@ mod tests {
         plan.add_resource(Resource {
             resource_type: AzureResourceType::ResourceGroup,
             name: "rg-killchain-cwe532".into(),
-            configuration: HashMap::from([(
-                "location".into(),
-                serde_json::json!("eastus"),
-            )]),
+            configuration: HashMap::from([("location".into(), serde_json::json!("eastus"))]),
             intentional_misconfigs: vec![],
             depends_on: vec![],
         });
@@ -290,13 +286,17 @@ mod tests {
         let generator = TerraformGenerator::new();
         let template = generator.generate(&plan);
         // The HCL should look like the example from the spec
-        assert!(template.main_tf.contains("resource \"azurerm_resource_group\" \"killchain\""));
-        assert!(template
-            .main_tf
-            .contains("name = \"rg-killchain-cwe532\""));
-        assert!(template
-            .main_tf
-            .contains("resource \"azurerm_key_vault\" \"vulnerable\""));
+        assert!(
+            template
+                .main_tf
+                .contains("resource \"azurerm_resource_group\" \"killchain\"")
+        );
+        assert!(template.main_tf.contains("name = \"rg-killchain-cwe532\""));
+        assert!(
+            template
+                .main_tf
+                .contains("resource \"azurerm_key_vault\" \"vulnerable\"")
+        );
     }
 
     #[test]
@@ -325,9 +325,11 @@ mod tests {
         });
         let generator = TerraformGenerator::new();
         let template = generator.generate(&plan);
-        assert!(template
-            .main_tf
-            .contains("allow_nested_items_to_be_public = true"));
+        assert!(
+            template
+                .main_tf
+                .contains("allow_nested_items_to_be_public = true")
+        );
         assert!(template.outputs_tf.contains("storage_account_id"));
     }
 

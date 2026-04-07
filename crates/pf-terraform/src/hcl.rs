@@ -125,22 +125,19 @@ impl HclBlock {
 
     /// Add a boolean attribute.
     pub fn attr_bool(mut self, key: &str, value: bool) -> Self {
-        self.attributes
-            .push((key.into(), HclValue::Bool(value)));
+        self.attributes.push((key.into(), HclValue::Bool(value)));
         self
     }
 
     /// Add an integer attribute.
     pub fn attr_int(mut self, key: &str, value: i64) -> Self {
-        self.attributes
-            .push((key.into(), HclValue::Int(value)));
+        self.attributes.push((key.into(), HclValue::Int(value)));
         self
     }
 
     /// Add a number attribute.
     pub fn attr_num(mut self, key: &str, value: f64) -> Self {
-        self.attributes
-            .push((key.into(), HclValue::Number(value)));
+        self.attributes.push((key.into(), HclValue::Number(value)));
         self
     }
 
@@ -372,18 +369,20 @@ mod tests {
 
     #[test]
     fn test_terraform_and_data_blocks() {
-        let tf = HclBlock::terraform().block(
-            HclBlock::nested("required_providers").attr(
-                "azurerm",
-                HclValue::Map(vec![
-                    ("source".into(), HclValue::String("hashicorp/azurerm".into())),
-                ]),
-            ),
-        );
+        let tf = HclBlock::terraform().block(HclBlock::nested("required_providers").attr(
+            "azurerm",
+            HclValue::Map(vec![(
+                "source".into(),
+                HclValue::String("hashicorp/azurerm".into()),
+            )]),
+        ));
         assert!(tf.render().contains("terraform {"));
         assert!(tf.render().contains("source = \"hashicorp/azurerm\""));
 
         let data = HclBlock::data("azurerm_client_config", "current");
-        assert!(data.render().contains("data \"azurerm_client_config\" \"current\" {"));
+        assert!(
+            data.render()
+                .contains("data \"azurerm_client_config\" \"current\" {")
+        );
     }
 }

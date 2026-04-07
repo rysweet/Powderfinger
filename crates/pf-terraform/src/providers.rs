@@ -19,10 +19,7 @@ pub fn required_providers(azurerm_version: &str) -> HclBlock {
             .attr(
                 "random",
                 HclValue::Map(vec![
-                    (
-                        "source".into(),
-                        HclValue::String("hashicorp/random".into()),
-                    ),
+                    ("source".into(), HclValue::String("hashicorp/random".into())),
                     ("version".into(), HclValue::String("~> 3.6".into())),
                 ]),
             ),

@@ -1,9 +1,7 @@
 //! Azure deployment via Terraform CLI wrapper.
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_crate_loads() {
-        assert!(true);
-    }
-}
+mod deployer;
+mod terraform_cli;
+
+pub use deployer::{DeployError, DeployResult, Deployer};
+pub use terraform_cli::TerraformCli;

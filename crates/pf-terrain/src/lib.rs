@@ -1,5 +1,6 @@
 //! CWE to Azure resource terrain planning.
 
+pub mod connections;
 pub mod planner;
 pub mod rules;
 

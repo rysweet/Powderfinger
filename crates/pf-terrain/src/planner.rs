@@ -34,13 +34,16 @@ impl TerrainPlanner {
             .resources
             .iter()
             .flat_map(|resource| {
-                resource.intentional_misconfigs.iter().map(|mc| MisconfigSpec {
-                    resource_ref: resource.name.clone(),
-                    config_path: mc.setting.clone(),
-                    vulnerable_value: mc.vulnerable_value.clone(),
-                    secure_value: mc.secure_value.clone(),
-                    description: mc.description.clone(),
-                })
+                resource
+                    .intentional_misconfigs
+                    .iter()
+                    .map(|mc| MisconfigSpec {
+                        resource_ref: resource.name.clone(),
+                        config_path: mc.setting.clone(),
+                        vulnerable_value: mc.vulnerable_value.clone(),
+                        secure_value: mc.secure_value.clone(),
+                        description: mc.description.clone(),
+                    })
             })
             .collect();
         for spec in specs {
