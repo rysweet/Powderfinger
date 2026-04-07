@@ -32,6 +32,14 @@ pub enum AzureResourceType {
     PrivateEndpoint,
     AppServicePlan,
     DiagnosticSetting,
+    EntraIdUser,
+    EntraIdGroup,
+    EntraIdDirectoryRole,
+    AppRegistration,
+    ExchangeOnlineMailbox,
+    LogicApp,
+    PimRoleAssignment,
+    AccessPolicy,
 }
 
 impl std::fmt::Display for AzureResourceType {

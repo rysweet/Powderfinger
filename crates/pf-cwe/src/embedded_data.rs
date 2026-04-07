@@ -1,6 +1,6 @@
 /// Embedded CWE database covering cloud/Azure security killchains.
 /// Compiled into the binary — no runtime file loading required.
-/// Contains 31 CWEs critical for cloud infrastructure, identity,
+/// Contains 35 CWEs critical for cloud infrastructure, identity,
 /// access control, injection, cryptography, and web security.
 pub(crate) const EMBEDDED_CWE_JSON: &str = r#"[
   { "id": "CWE-79", "name": "Cross-site Scripting (XSS)",
@@ -36,12 +36,12 @@ pub(crate) const EMBEDDED_CWE_JSON: &str = r#"[
     "mitigations": ["Minimize information in error messages", "Classify and protect sensitive data", "Apply principle of least privilege to data access"]
   },
   { "id": "CWE-250", "name": "Execution with Unnecessary Privileges",
-    "description": "The product performs an operation at a privilege level that is higher than the minimum level required, which creates new weaknesses or amplifies the consequences of other weaknesses.",
-    "severity": "High", "related_cwes": ["CWE-269", "CWE-271", "CWE-272"],
-    "capec_ids": ["CAPEC-69", "CAPEC-233"],
-    "mitre_techniques": ["T1068", "T1548"],
-    "detection_methods": ["Architecture and design review", "Privilege auditing", "Runtime monitoring"],
-    "mitigations": ["Apply principle of least privilege", "Drop privileges after initialization", "Use separate processes for privileged operations"]
+    "description": "The product performs an operation at a privilege level that is higher than the minimum level required, such as a cloud service principal or user assigned Global Admin when Contributor suffices.",
+    "severity": "Critical", "related_cwes": ["CWE-269", "CWE-271", "CWE-272"],
+    "capec_ids": ["CAPEC-69", "CAPEC-233", "CAPEC-122"],
+    "mitre_techniques": ["T1068", "T1548", "T1078.004", "T1098"],
+    "detection_methods": ["Architecture and design review", "Privilege auditing", "Runtime monitoring", "Entra ID role assignment review"],
+    "mitigations": ["Apply principle of least privilege", "Drop privileges after initialization", "Use separate processes for privileged operations", "Use PIM for just-in-time elevation instead of standing Global Admin"]
   },
   { "id": "CWE-269", "name": "Improper Privilege Management",
     "description": "The product does not properly assign, modify, track, or check privileges for an actor, creating an unintended sphere of control for that actor.",
@@ -52,20 +52,20 @@ pub(crate) const EMBEDDED_CWE_JSON: &str = r#"[
     "mitigations": ["Principle of least privilege", "Role-based access control", "Regular privilege reviews and recertification"]
   },
   { "id": "CWE-284", "name": "Improper Access Control",
-    "description": "The product does not restrict or incorrectly restricts access to a resource from an unauthorized actor.",
+    "description": "The product does not restrict or incorrectly restricts access to a resource from an unauthorized actor, including Entra ID app registration ownership abuse and Key Vault access policy manipulation.",
     "severity": "High", "related_cwes": ["CWE-285", "CWE-862", "CWE-863"],
     "capec_ids": ["CAPEC-1", "CAPEC-122"],
-    "mitre_techniques": ["T1078", "T1548"],
-    "detection_methods": ["Automated static analysis", "Architecture review", "Penetration testing"],
-    "mitigations": ["Implement access control checks on every request", "Default deny policy", "Role-based access control with regular audits"]
+    "mitre_techniques": ["T1078", "T1548", "T1098", "T1087.004", "T1552.004"],
+    "detection_methods": ["Automated static analysis", "Architecture review", "Penetration testing", "Entra ID app registration audit"],
+    "mitigations": ["Implement access control checks on every request", "Default deny policy", "Role-based access control with regular audits", "Restrict app registration creation and ownership transfers"]
   },
   { "id": "CWE-287", "name": "Improper Authentication",
-    "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct.",
+    "description": "When an actor claims to have a given identity, the product does not prove or insufficiently proves that the claim is correct. In cloud identity scenarios this includes mailbox delegate abuse and credential theft via token replay.",
     "severity": "Critical", "related_cwes": ["CWE-306", "CWE-290", "CWE-384"],
-    "capec_ids": ["CAPEC-114", "CAPEC-151"],
-    "mitre_techniques": ["T1078", "T1110"],
-    "detection_methods": ["Automated static analysis", "Dynamic analysis", "Penetration testing"],
-    "mitigations": ["Multi-factor authentication", "Strong password policies with account lockout", "Use proven authentication frameworks"]
+    "capec_ids": ["CAPEC-114", "CAPEC-151", "CAPEC-194"],
+    "mitre_techniques": ["T1078", "T1110", "T1078.004", "T1114.002", "T1528"],
+    "detection_methods": ["Automated static analysis", "Dynamic analysis", "Penetration testing", "Mailbox delegate audit", "OAuth token analysis"],
+    "mitigations": ["Multi-factor authentication", "Strong password policies with account lockout", "Use proven authentication frameworks", "Audit mailbox delegation permissions regularly"]
   },
   { "id": "CWE-290", "name": "Authentication Bypass by Spoofing",
     "description": "The product performs authentication based on the name or properties of a resource being accessed without properly verifying that the resource is what it claims to be.",
@@ -180,12 +180,12 @@ pub(crate) const EMBEDDED_CWE_JSON: &str = r#"[
     "mitigations": ["Set appropriate session timeouts", "Invalidate sessions on logout and password change", "Use sliding expiration with absolute maximum lifetime"]
   },
   { "id": "CWE-732", "name": "Incorrect Permission Assignment for Critical Resource",
-    "description": "The product specifies permissions for a security-critical resource in a way that allows that resource to be read or modified by unintended actors.",
+    "description": "The product specifies permissions for a security-critical resource in a way that allows that resource to be read or modified by unintended actors, including excessive Exchange Online delegate access and overly broad app registration API permissions.",
     "severity": "High", "related_cwes": ["CWE-276", "CWE-284", "CWE-285"],
     "capec_ids": ["CAPEC-1", "CAPEC-180"],
-    "mitre_techniques": ["T1222", "T1574"],
-    "detection_methods": ["Automated static analysis", "File permission auditing", "Cloud configuration scanning"],
-    "mitigations": ["Apply principle of least privilege to all resources", "Regular permission audits", "Default deny policies with explicit grants"]
+    "mitre_techniques": ["T1222", "T1574", "T1114.002", "T1528"],
+    "detection_methods": ["Automated static analysis", "File permission auditing", "Cloud configuration scanning", "Exchange Online delegate audit", "Graph API permission review"],
+    "mitigations": ["Apply principle of least privilege to all resources", "Regular permission audits", "Default deny policies with explicit grants", "Review and restrict Exchange mailbox delegation"]
   },
   { "id": "CWE-770", "name": "Allocation of Resources Without Limits or Throttling",
     "description": "The product allocates a reusable resource or group of resources on behalf of an actor without imposing any restrictions on the size or number of resources that can be allocated.",
@@ -250,5 +250,37 @@ pub(crate) const EMBEDDED_CWE_JSON: &str = r#"[
     "mitre_techniques": ["T1059", "T1204.002"],
     "detection_methods": ["Code review", "Input validation testing", "Automated static analysis"],
     "mitigations": ["Prefix cell values starting with formula characters with a single quote", "Sanitize output written to CSV files", "Validate and encode user input before CSV export"]
+  },
+  { "id": "CWE-266", "name": "Incorrect Privilege Assignment",
+    "description": "A product incorrectly assigns a privilege to a particular actor, creating an unintended sphere of control. In Azure environments this includes assigning security group membership that grants transitive Key Vault or directory role access.",
+    "severity": "High", "related_cwes": ["CWE-269", "CWE-250", "CWE-284"],
+    "capec_ids": ["CAPEC-122", "CAPEC-233", "CAPEC-1"],
+    "mitre_techniques": ["T1069.003", "T1098", "T1078.004"],
+    "detection_methods": ["Entra ID group membership audit", "Role assignment review", "Privileged access workstation monitoring", "Azure Policy compliance checks"],
+    "mitigations": ["Audit group-based role assignments regularly", "Restrict who can modify security group membership", "Use PIM for just-in-time access to sensitive roles", "Apply conditional access policies to privileged groups"]
+  },
+  { "id": "CWE-285", "name": "Improper Authorization",
+    "description": "The product does not perform or incorrectly performs an authorization check when an actor attempts to access a resource or perform an action. In cloud scenarios this includes Logic App contributor access abuse that allows workflow manipulation to exfiltrate data.",
+    "severity": "High", "related_cwes": ["CWE-284", "CWE-862", "CWE-863"],
+    "capec_ids": ["CAPEC-1", "CAPEC-122", "CAPEC-180"],
+    "mitre_techniques": ["T1098", "T1082", "T1136.003", "T1567"],
+    "detection_methods": ["Architecture review", "Logic App run history audit", "Azure Activity Log monitoring", "Contributor role scope review"],
+    "mitigations": ["Restrict Logic App contributor role to minimum scope", "Enable diagnostic logging on all Logic App workflows", "Use managed identities with least-privilege scope", "Monitor Logic App connector authorization changes"]
+  },
+  { "id": "CWE-639", "name": "Authorization Bypass Through User-Controlled Key",
+    "description": "The system uses a user-controlled key to determine access authorization, allowing attackers to forge or manipulate the key. In Azure this includes managed identity token theft and token replay to access resources as the compromised identity.",
+    "severity": "High", "related_cwes": ["CWE-284", "CWE-862", "CWE-863"],
+    "capec_ids": ["CAPEC-21", "CAPEC-194", "CAPEC-122"],
+    "mitre_techniques": ["T1550.001", "T1528", "T1078.004", "T1659"],
+    "detection_methods": ["Managed identity token audit", "IMDS access logging", "Azure AD sign-in anomaly detection", "OAuth token lifetime monitoring"],
+    "mitigations": ["Restrict IMDS access to authorized processes only", "Use short-lived tokens with audience validation", "Enable managed identity credential rotation", "Monitor for token replay from unexpected IP ranges"]
+  },
+  { "id": "CWE-863", "name": "Incorrect Authorization",
+    "description": "The product performs an authorization check but incorrectly determines that the actor has the required privileges. In cloud identity scenarios this includes PIM eligible role abuse and scoped role assignment bypass through nested group membership.",
+    "severity": "High", "related_cwes": ["CWE-284", "CWE-285", "CWE-862"],
+    "capec_ids": ["CAPEC-1", "CAPEC-122", "CAPEC-233"],
+    "mitre_techniques": ["T1078.004", "T1098", "T1550.001", "T1659"],
+    "detection_methods": ["PIM activation audit", "Conditional access policy review", "Role assignment scope analysis", "Entra ID sign-in risk detection"],
+    "mitigations": ["Require MFA and justification for PIM activation", "Limit eligible role duration and scope", "Enforce conditional access on privileged role activation", "Monitor for unusual PIM activation patterns"]
   }
 ]"#;

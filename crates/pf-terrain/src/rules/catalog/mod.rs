@@ -4,6 +4,7 @@ use super::{TerrainRule, mc, res, rg};
 
 mod ext;
 mod ext2;
+mod identity;
 
 pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
     match cwe_id {
@@ -16,7 +17,9 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-200" => Some(cwe_200()),
         "CWE-284" => Some(cwe_284()),
         "CWE-287" => Some(cwe_287()),
-        _ => ext::rule_for_cwe(cwe_id).or_else(|| ext2::rule_for_cwe(cwe_id)),
+        _ => ext::rule_for_cwe(cwe_id)
+            .or_else(|| ext2::rule_for_cwe(cwe_id))
+            .or_else(|| identity::rule_for_cwe(cwe_id)),
     }
 }
 

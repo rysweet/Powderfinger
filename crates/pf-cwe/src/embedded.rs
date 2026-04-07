@@ -30,8 +30,8 @@ mod tests {
     fn test_embedded_catalog_has_minimum_entries() {
         let catalog = embedded_catalog();
         assert!(
-            catalog.len() >= 30,
-            "expected at least 30 entries, got {}",
+            catalog.len() >= 34,
+            "expected at least 34 entries, got {}",
             catalog.len()
         );
     }
@@ -42,7 +42,8 @@ mod tests {
         let required = [
             "CWE-532", "CWE-522", "CWE-269", "CWE-94", "CWE-79", "CWE-89", "CWE-200", "CWE-284",
             "CWE-287", "CWE-306", "CWE-311", "CWE-326", "CWE-352", "CWE-434", "CWE-502", "CWE-611",
-            "CWE-732", "CWE-798", "CWE-862", "CWE-918", "CWE-1021", "CWE-1236",
+            "CWE-732", "CWE-798", "CWE-862", "CWE-918", "CWE-1021", "CWE-1236", "CWE-266",
+            "CWE-285", "CWE-639", "CWE-863",
         ];
         for id in &required {
             assert!(catalog.get(id).is_some(), "missing required CWE: {id}");
