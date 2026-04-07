@@ -186,7 +186,7 @@ fn eval_l9() -> (usize, usize, Vec<String>) {
 }
 
 /// Map MITRE techniques to CWEs for MSecADAPT evals.
-fn technique_to_cwe(technique: &str) -> &'static str {
+pub fn technique_to_cwe(technique: &str) -> &'static str {
     match technique {
         "T1078.004" | "T1550.001" => "CWE-287",
         "T1087.004" | "T1069.003" | "T1082" => "CWE-200",

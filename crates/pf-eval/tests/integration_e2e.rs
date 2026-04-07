@@ -334,3 +334,51 @@ fn all_embedded_cwes_pipeline() {
         ratio * 100.0
     );
 }
+
+/// End-to-end identity killchain: CWE-287 → CWE-200 → CWE-284 → CWE-522 (Nationfirst-style).
+#[test]
+fn identity_killchain_e2e() {
+    let catalog = embedded_catalog();
+    let planner = TerrainPlanner::new();
+    let generator = TerraformGenerator::new();
+    let composer = KillchainComposer::new();
+
+    let chain = [
+        ("CWE-287", KillchainPhase::InitialAccess),
+        ("CWE-200", KillchainPhase::Discovery),
+        ("CWE-284", KillchainPhase::Persistence),
+        ("CWE-522", KillchainPhase::CredentialAccess),
+    ];
+
+    let steps: Vec<_> = chain
+        .iter()
+        .map(|(cwe_id, phase)| {
+            let entry = catalog.get(cwe_id).unwrap();
+            let plan = planner.plan_for_cwe(cwe_id);
+            let template = generator.generate(&plan);
+            let mut w = Weakness::new(entry.name.clone(), entry.description.clone());
+            w.cwe_id = Some(cwe_id.to_string());
+            w.resource_plan = Some(plan);
+            w.terraform_template = Some(template);
+            (w, phase.clone())
+        })
+        .collect();
+
+    let kc = composer
+        .compose(
+            "NF-Identity-Chain",
+            "Nationfirst-style identity chain",
+            steps,
+        )
+        .expect("Identity killchain composition must succeed");
+
+    assert_eq!(kc.steps.len(), 4);
+    assert!(kc.is_deployable());
+    assert!(kc.connections.len() >= 3);
+
+    let merged = composer.merge_templates(&kc).unwrap();
+    assert!(merged.main_tf.contains("resource \""));
+    let open = merged.main_tf.chars().filter(|&c| c == '{').count();
+    let close = merged.main_tf.chars().filter(|&c| c == '}').count();
+    assert_eq!(open, close, "Merged HCL must have balanced braces");
+}

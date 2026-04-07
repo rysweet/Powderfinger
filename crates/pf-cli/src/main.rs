@@ -50,6 +50,14 @@ enum Commands {
         #[arg(short, long, default_value = "9")]
         level: u8,
     },
+    /// Run full pipeline for a reference killchain
+    Pipeline {
+        /// Killchain name: nationfirst, ridgeline, or a chain ID (e.g., S1-EX-01)
+        name: String,
+        /// Output directory for terraform files
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+    },
 }
 
 #[tokio::main]
@@ -70,6 +78,7 @@ async fn main() -> Result<()> {
             apply,
         } => commands::deploy(&cwe_ids, &output_dir, apply)?,
         Commands::Eval { level } => commands::eval(level)?,
+        Commands::Pipeline { name, output_dir } => commands::pipeline(&name, &output_dir)?,
     }
 
     Ok(())

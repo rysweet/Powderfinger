@@ -6,7 +6,7 @@
 
 Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs) or killchains and:
 
-1. **Analyzes** the weakness via a CWE knowledge graph (900+ CWEs from MITRE)
+1. **Analyzes** the weakness via a CWE knowledge graph (39 CWEs, ATT&CK technique mapping)
 2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
@@ -38,8 +38,8 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
 | `pf-cwe` | CWE knowledge graph and MITRE integration |
-| `pf-terrain` | CWE → Azure resource planning |
-| `pf-terraform` | Terraform HCL generation |
+| `pf-terrain` | CWE → Azure resource planning (25 CWEs, identity + infra) |
+| `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
 | `pf-catalog` | Content-addressed template catalog |
 | `pf-composer` | Multi-step killchain composition |
 | `pf-deployer` | Azure deployment via Terraform |
@@ -53,15 +53,31 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 # Build
 cargo build
 
-# Run tests
+# Run tests (208 tests, ~87% coverage)
 cargo test
 
 # CLI
 cargo run --bin powderfinger -- analyze "CWE-532"
-cargo run --bin powderfinger -- generate CWE-532
-cargo run --bin powderfinger -- compose CWE-532 CWE-522 CWE-269 CWE-94
-cargo run --bin powderfinger -- eval --level 6
+cargo run --bin powderfinger -- generate CWE-287
+cargo run --bin powderfinger -- compose CWE-287 CWE-200 CWE-284 CWE-522
+cargo run --bin powderfinger -- deploy CWE-287 CWE-200 --output-dir ./deploy
+cargo run --bin powderfinger -- eval --level 12
 ```
+
+## Reference Killchains
+
+Powderfinger includes real reference killchains from MSecADAPT:
+
+- **Nationfirst (Eval A)**: 6 kill chains (S1-EX-01/02, S1-PA-01/02, S1-KV-01/02) — mailbox access, app registration abuse, role escalation, Key Vault exfiltration
+- **Ridgeline (Eval B)**: 6 kill chains (S2-EX-01/02, S2-PA-01/02, S2-KV-01/02) — PIM abuse, group ownership takeover, VM managed identity abuse
+
+Each chain maps ATT&CK techniques to CWEs, plans terrain, generates Terraform, and composes into deployable killchains.
+
+## Supported Resources
+
+**Infrastructure**: ResourceGroup, KeyVault, WebApp, FunctionApp, StorageAccount, SqlDatabase, LogAnalytics, VirtualNetwork, Subnet, ManagedIdentity, RoleAssignment
+
+**Identity (Entra ID)**: EntraIdUser, EntraIdGroup, AppRegistration, EntraIdDirectoryRole, ExchangeOnlineMailbox, LogicApp, PimRoleAssignment, AccessPolicy
 
 ## Evaluation Framework
 
@@ -77,12 +93,14 @@ Progressive evaluation levels (L1-L12) measure system fitness:
 | L6 | Template Validation | `terraform validate` passes |
 | L7-L8 | Single Weakness Deploy+Verify | Deploys and is exploitable |
 | L9 | Killchain Composition | Multi-step template merges |
-| L10-L12 | Full Killchain Deploy+Validate | End-to-end killchain works |
+| L10 | Nationfirst Killchain | All 6 chains generate correctly |
+| L11 | Ridgeline Killchain | All 6 chains generate correctly |
+| L12 | Cross-Killchain Validation | All 12 chains, dedup, HCL valid |
 
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70%
+- Test coverage ≥ 70% (current: ~87%)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 
