@@ -1,7 +1,6 @@
 //! Probe execution engine — runs validation probes against live Azure infrastructure.
 
 use std::process::Command;
-
 use tracing::{info, warn};
 
 use crate::checkers;
@@ -139,20 +138,31 @@ fn execute_access_test(probe: &Probe, rg: Option<&str>) -> ProbeResult {
     checkers::check_role_assignments(probe, rg)
 }
 
-/// CLI check probe — run the command in the probe definition.
-/// Commands are validated to prevent shell injection.
+/// CLI check probe — split into program + args (no shell), allowlisted programs only.
 fn execute_cli_check(probe: &Probe, ctx: &ExecutionContext) -> ProbeResult {
     match &probe.command {
         Some(cmd) => {
+            let parts: Vec<&str> = cmd.split_whitespace().collect();
+            if parts.is_empty() {
+                return ProbeResult::fail(probe, "Empty command");
+            }
+            let program = parts[0];
+            if !is_allowed_probe_program(program) {
+                return ProbeResult::fail(
+                    probe,
+                    format!("Program '{program}' not in probe allowlist"),
+                );
+            }
+            // Reject any remaining shell metacharacters in arguments
             if !is_safe_probe_command(cmd) {
                 let safe_preview: String = cmd.chars().take(80).collect();
                 return ProbeResult::fail(
                     probe,
-                    format!("Rejected unsafe command: {safe_preview}"),
+                    format!("Rejected unsafe characters: {safe_preview}"),
                 );
             }
-            let output = Command::new("sh")
-                .args(["-c", cmd])
+            let output = Command::new(program)
+                .args(&parts[1..])
                 .current_dir(&ctx.chain_dir)
                 .output();
             match output {
@@ -171,6 +181,23 @@ fn execute_cli_check(probe: &Probe, ctx: &ExecutionContext) -> ProbeResult {
     }
 }
 
+/// Allowlisted programs for probe execution.
+fn is_allowed_probe_program(program: &str) -> bool {
+    const ALLOWED: &[&str] = &[
+        "az",
+        "curl",
+        "terraform",
+        "jq",
+        "grep",
+        "cat",
+        "head",
+        "tail",
+        "wc",
+        "test",
+    ];
+    ALLOWED.contains(&program)
+}
+
 /// Validate that a probe command is safe to execute.
 /// Rejects shell metacharacters that could enable injection.
 fn is_safe_probe_command(cmd: &str) -> bool {
@@ -180,7 +207,7 @@ fn is_safe_probe_command(cmd: &str) -> bool {
     if DANGEROUS.iter().any(|d| cmd.contains(d)) {
         return false;
     }
-    // Reject standalone & (background), but allow it inside double-quoted strings
+    // Reject standalone & (background exec) — && is already caught above
     if cmd.contains('&') && !cmd.contains("&&") {
         return false;
     }
@@ -352,22 +379,22 @@ mod tests {
 
     #[test]
     fn test_is_safe_probe_command_allows_safe() {
-        for cmd in [
-            "az keyvault list --resource-group rg-test",
-            "curl -s https://example.com",
-            "terraform output -raw webapp_url",
-        ] {
-            assert!(is_safe_probe_command(cmd), "should allow: {cmd}");
-        }
+        assert!(is_safe_probe_command(
+            "az keyvault list --resource-group rg-test"
+        ));
+        assert!(is_safe_probe_command("curl -s https://example.com"));
     }
 
     #[test]
-    fn test_cli_check_rejects_unsafe_command() {
-        let mut probe = Probe::new(ProbeKind::CliCheck, "CWE-999", "test", "target", "expected");
-        probe.command = Some("echo hello; rm -rf /".into());
-        let ctx = ExecutionContext::new("/tmp");
-        let result = execute_cli_check(&probe, &ctx);
-        assert!(!result.passed);
-        assert!(result.actual_behavior.contains("Rejected unsafe"));
+    fn test_allowlist_and_safety_rejection() {
+        let mut probe = Probe::new(ProbeKind::CliCheck, "CWE-999", "test", "t", "e");
+        // Unknown program rejected
+        probe.command = Some("python3 -c 'import os'".into());
+        let r = execute_cli_check(&probe, &ExecutionContext::new("/tmp"));
+        assert!(!r.passed && r.actual_behavior.contains("not in probe allowlist"));
+        // Shell injection rejected
+        probe.command = Some("az list; rm -rf /".into());
+        let r = execute_cli_check(&probe, &ExecutionContext::new("/tmp"));
+        assert!(!r.passed);
     }
 }

@@ -56,7 +56,10 @@ pub struct ValidationReport {
 
 impl ValidationReport {
     pub fn new(target_id: impl Into<String>, results: Vec<ValidationResult>) -> Self {
-        let overall = if results.iter().all(|r| r.status == ValidationStatus::Pass) {
+        let overall = if results.is_empty() {
+            // No validation results means we can't confirm pass
+            ValidationStatus::Fail
+        } else if results.iter().all(|r| r.status == ValidationStatus::Pass) {
             ValidationStatus::Pass
         } else if results.iter().any(|r| r.status == ValidationStatus::Error) {
             ValidationStatus::Error
@@ -142,5 +145,11 @@ mod tests {
         let json = serde_json::to_string(&report).unwrap();
         let parsed: ValidationReport = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.target_id, report.target_id);
+    }
+
+    #[test]
+    fn test_empty_results_fail() {
+        let report = ValidationReport::new("w1", vec![]);
+        assert_eq!(report.overall_status, ValidationStatus::Fail);
     }
 }

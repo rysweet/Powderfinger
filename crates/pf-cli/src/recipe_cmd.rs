@@ -73,13 +73,33 @@ pub fn load_recipe(path: &Path) -> Result<Recipe> {
 }
 
 /// Load a recipe by name from the recipes/ directory.
+/// Recipe names must be alphanumeric with hyphens/underscores only (path traversal prevention).
 pub fn load_recipe_by_name(name: &str, recipes_dir: &Path) -> Result<Recipe> {
+    // Reject path traversal attempts
+    if name.is_empty()
+        || !name
+            .replace(".yaml", "")
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        anyhow::bail!(
+            "Invalid recipe name '{name}': must be alphanumeric, hyphens, or underscores"
+        );
+    }
     let filename = if name.ends_with(".yaml") {
         name.to_string()
     } else {
         format!("{name}.yaml")
     };
     let path = recipes_dir.join(&filename);
+    // Verify resolved path stays within recipes_dir
+    let canonical_dir = recipes_dir
+        .canonicalize()
+        .unwrap_or_else(|_| recipes_dir.to_path_buf());
+    let canonical_path = path.canonicalize().unwrap_or_else(|_| path.clone());
+    if !canonical_path.starts_with(&canonical_dir) {
+        anyhow::bail!("Recipe path escapes recipes directory");
+    }
     load_recipe(&path)
 }
 
@@ -192,6 +212,25 @@ pub(crate) fn execute_step(
     Ok(result)
 }
 
+/// Validate a bash command doesn't contain obvious injection patterns.
+/// Blocks shell metacharacters that enable chaining, piping, redirection, or substitution.
+fn validate_bash_command(cmd: &str) -> Result<()> {
+    const DANGEROUS: &[&str] = &[
+        "$(", "${", "`", "\n", "\r", ";", "&&", "||", "|", ">>", "<<", ">", "<", "#",
+    ];
+    for pat in DANGEROUS {
+        if cmd.contains(pat) {
+            anyhow::bail!("Rejected unsafe pattern '{pat}' in bash step command");
+        }
+    }
+    // Standalone & (background execution / command separation) — check after && is
+    // already covered above so we only need to catch the single-& case.
+    if cmd.contains('&') {
+        anyhow::bail!("Rejected unsafe pattern '&' in bash step command");
+    }
+    Ok(())
+}
+
 pub(crate) fn execute_bash_step(
     step: &RecipeStep,
     ctx: &HashMap<String, String>,
@@ -199,6 +238,9 @@ pub(crate) fn execute_bash_step(
 ) -> Result<StepResult> {
     let command = step.command.as_deref().unwrap_or("");
     let expanded = expand_template(command, ctx);
+
+    // Validate expanded command for injection patterns
+    validate_bash_command(&expanded)?;
 
     if dry_run {
         return Ok(StepResult {

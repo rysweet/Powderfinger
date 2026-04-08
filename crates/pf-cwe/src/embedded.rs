@@ -10,17 +10,20 @@ use crate::embedded_data_2;
 use crate::embedded_data_3;
 
 /// Global, lazily-initialized embedded catalog.
+/// The expect() calls are acceptable here because the JSON is compile-time
+/// embedded data. If it's malformed, that's a build bug caught by tests.
 static EMBEDDED: LazyLock<CweCatalog> = LazyLock::new(|| {
-    let mut catalog = CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON_1)
-        .expect("embedded CWE JSON part 1 must be valid");
-    catalog
-        .merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)
-        .expect("embedded CWE JSON part 2 must be valid");
-    catalog
-        .merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)
-        .expect("embedded CWE JSON part 3 must be valid");
-    catalog
+    try_init_catalog().expect("embedded CWE JSON must be valid — this is a build bug")
 });
+
+/// Fallible initialization of the embedded catalog.
+/// Use this in contexts where panicking is unacceptable.
+pub fn try_init_catalog() -> Result<CweCatalog, serde_json::Error> {
+    let mut catalog = CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON_1)?;
+    catalog.merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)?;
+    catalog.merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)?;
+    Ok(catalog)
+}
 
 /// Returns a reference to the embedded CWE catalog.
 ///
