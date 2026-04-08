@@ -7,11 +7,12 @@
 Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs) or killchains and:
 
 1. **Analyzes** the weakness via a CWE knowledge graph (39 CWEs, ATT&CK technique mapping)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness
+2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (35 CWEs with terrain rules)
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
 5. **Deploys** composed killchains to Azure
 6. **Validates** that deployed infrastructure actually demonstrates the weakness
+7. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
 
 ## Architecture
 
@@ -58,7 +59,7 @@ graph TB
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
 | `pf-cwe` | CWE knowledge graph and MITRE integration |
-| `pf-terrain` | CWE → Azure resource planning (26 CWEs, identity + infra) |
+| `pf-terrain` | CWE → Azure resource planning (35 CWEs, identity + infra) |
 | `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
 | `pf-catalog` | Content-addressed template catalog |
 | `pf-composer` | Multi-step killchain composition |
@@ -73,7 +74,7 @@ graph TB
 # Build
 cargo build
 
-# Run tests (213 tests, ~87% coverage)
+# Run tests (281 tests, ~87% coverage)
 cargo test
 
 # CLI
@@ -88,6 +89,11 @@ cargo run --bin powderfinger -- pipeline all --output-dir ./deploy
 
 # Validate generated Terraform
 cargo run --bin powderfinger -- validate ./deploy --all
+
+# Recipe runner (YAML workflow execution)
+cargo run --bin powderfinger -- recipe list
+cargo run --bin powderfinger -- recipe show cwe-analysis
+cargo run --bin powderfinger -- recipe run cwe-analysis --var input=CWE-532 --execute
 ```
 
 ## Reference Killchains
