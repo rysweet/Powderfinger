@@ -582,6 +582,7 @@ version = "0.1.0"
 dependencies = [
  "pf-catalog",
  "pf-terraform",
+ "pf-terrain",
  "pf-types",
  "serde",
  "serde_json",

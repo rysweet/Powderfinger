@@ -6,8 +6,8 @@
 
 Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs) or killchains and:
 
-1. **Analyzes** the weakness via a CWE knowledge graph (39 CWEs, ATT&CK technique mapping)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (35 CWEs with terrain rules)
+1. **Analyzes** the weakness via a CWE knowledge graph (151 CWEs, ATT&CK technique mapping)
+2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (100 CWEs with terrain rules)
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
 5. **Deploys** composed killchains to Azure
@@ -17,40 +17,59 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 ## Architecture
 
 ```mermaid
-graph TB
-    subgraph MW["Master Workflow — amplihack-recipe-runner YAML orchestration"]
-        direction LR
-        A1["CWE<br/>Analyst"]
-        A2["Terrain<br/>Planner"]
-        A3["Terraform<br/>Expert"]
+graph TD
+    subgraph Recipes["Recipe Orchestration"]
+        MW["Master Workflow<br/>(amplihack-recipe-runner)"]
+        SR1["cwe-analysis<br/>sub-recipe"]
+        SR2["terrain-plan<br/>sub-recipe"]
+        SR3["terraform-gen<br/>sub-recipe"]
+        SR4["compose-deploy<br/>sub-recipe"]
+        MW --> SR1 & SR2 & SR3 & SR4
+    end
+
+    subgraph Agents["RustyClawd Agents"]
+        A1["CWE Analyst"]
+        A2["Terrain Planner"]
+        A3["Terraform Expert"]
         A4["Composer"]
-        A5["Deploy<br/>Agent"]
-        A6["Validation<br/>Agent"]
+        A5["Deploy Agent"]
+        A6["Validation Agent"]
     end
+    SR1 --> A1
+    SR2 --> A2
+    SR3 --> A3
+    SR4 --> A4 & A5
 
-    subgraph RB["RustyClawd Agent Base"]
-        R["Agent Framework"]
-    end
-
-    subgraph PC["Powderfinger Crates"]
+    subgraph Data["Data Flow Pipeline"]
         direction LR
-        C1["pf-cwe"]
-        C2["pf-terrain"]
-        C3["pf-terraform"]
-        C4["pf-composer"]
-        C5["pf-deployer"]
-        C6["pf-validator"]
-        C7["pf-eval"]
+        D1["CWE Input"] --> D2["pf-cwe<br/>Knowledge Graph<br/>(100 CWEs)"]
+        D2 --> D3["pf-terrain<br/>Resource Planning"]
+        D3 --> D4["pf-terraform<br/>HCL Generation"]
+        D4 --> D5[("pf-catalog<br/>Flashcard Store")]
+        D5 --> D6["pf-composer<br/>Killchain Compose"]
+        D6 --> D7["pf-deployer<br/>Azure Deploy"]
+        D7 --> D8["pf-validator<br/>Validation Probes"]
     end
 
-    subgraph ES["Ecosystem Dependencies"]
-        direction LR
-        E1["amplihack-memory"]
-        E2["agent-kgpacks"]
-        E3["amplihack-rs crates"]
+    subgraph Lib["Killchain Library"]
+        KL["31 Attack Patterns<br/>9 Categories<br/>(CT · PE · LM · DE · RW · IT · AA · SC · CI)"]
     end
 
-    MW --> RB --> PC --> ES
+    A1 --> D2
+    A2 --> D3
+    A3 --> D4
+    A4 --> D6
+    A5 --> D7
+    A6 --> D8
+
+    D8 -->|"feedback loop"| D3
+    KL --> D6
+
+    subgraph Eval["Progressive Evaluation (L1-L12)"]
+        EV["pf-eval"]
+    end
+    D8 --> EV
+    EV -->|"fitness signal"| MW
 ```
 
 ## Crates
@@ -59,7 +78,7 @@ graph TB
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
 | `pf-cwe` | CWE knowledge graph and MITRE integration |
-| `pf-terrain` | CWE → Azure resource planning (35 CWEs, identity + infra) |
+| `pf-terrain` | CWE → Azure resource planning (100 CWEs, identity + infra) |
 | `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
 | `pf-catalog` | Content-addressed template catalog |
 | `pf-composer` | Multi-step killchain composition |

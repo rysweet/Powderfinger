@@ -16,3 +16,5 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+pf-terrain = { workspace = true }
+serde_json = { workspace = true }
