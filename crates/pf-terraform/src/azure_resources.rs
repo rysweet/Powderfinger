@@ -76,6 +76,21 @@ pub fn key_vault(name: &str, sku: &str, misconfigs: &[Misconfiguration]) -> HclB
         block = block.attr_int("soft_delete_retention_days", 90);
     }
 
+    if let Some(mc) = has_misconfig(misconfigs, "network_acls") {
+        block = block.block(
+            HclBlock::nested("network_acls")
+                .comment(&misconfig_comment(mc))
+                .attr_str("default_action", "Allow")
+                .attr_str("bypass", "None"),
+        );
+    } else {
+        block = block.block(
+            HclBlock::nested("network_acls")
+                .attr_str("default_action", "Deny")
+                .attr_str("bypass", "AzureServices"),
+        );
+    }
+
     block
 }
 
@@ -111,6 +126,23 @@ pub fn web_app(name: &str, plan_ref: &str, misconfigs: &[Misconfiguration]) -> H
         site_config = site_config
             .comment(&misconfig_comment(mc))
             .attr_bool("remote_debugging_enabled", true);
+    }
+
+    if let Some(mc) = has_misconfig(misconfigs, "detailed_errors") {
+        block = block.block(
+            HclBlock::nested("logs")
+                .comment(&misconfig_comment(mc))
+                .attr_bool("detailed_error_messages", true)
+                .attr_bool("failed_request_tracing", true),
+        );
+    }
+
+    if let Some(mc) = has_misconfig(misconfigs, "auth_settings") {
+        block = block.block(
+            HclBlock::nested("auth_settings")
+                .comment(&misconfig_comment(mc))
+                .attr_bool("enabled", false),
+        );
     }
 
     block.block(site_config)

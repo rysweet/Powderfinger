@@ -1,7 +1,7 @@
 use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
-use crate::hcl::HclBlock;
+use crate::hcl::{HclBlock, HclValue};
 use crate::{azure_identity_resources, azure_resources, azure_resources_ext, hcl, providers};
 
 /// Generates Terraform HCL from resource plans.
@@ -94,7 +94,14 @@ impl TerraformGenerator {
             }
             AzureResourceType::WebApp => {
                 let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
-                vec![azure_resources::web_app(name, &plan_ref, mc)]
+                let mut b = azure_resources::web_app(name, &plan_ref, mc);
+                b = b.attr(
+                    "depends_on",
+                    HclValue::List(vec![HclValue::Reference(
+                        "azurerm_service_plan.plan".into(),
+                    )]),
+                );
+                vec![b]
             }
             AzureResourceType::FunctionApp => {
                 let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
@@ -103,12 +110,14 @@ impl TerraformGenerator {
                     "storage_account_name",
                     "azurerm_storage_account.funcstore.name",
                 );
-                vec![azure_resources::function_app(
-                    name,
-                    &plan_ref,
-                    &storage_ref,
-                    mc,
-                )]
+                let mut b = azure_resources::function_app(name, &plan_ref, &storage_ref, mc);
+                b = b.attr(
+                    "depends_on",
+                    HclValue::List(vec![HclValue::Reference(
+                        "azurerm_service_plan.plan".into(),
+                    )]),
+                );
+                vec![b]
             }
             AzureResourceType::StorageAccount => {
                 let tier = cfg_str(cfg, "account_tier", "Standard");
@@ -266,29 +275,53 @@ impl TerraformGenerator {
 
     fn build_outputs(&self, plan: &ResourcePlan) -> String {
         let mut blocks = Vec::new();
-        for resource in &plan.resources {
-            match resource.resource_type {
-                AzureResourceType::ResourceGroup => {
-                    blocks.push(
-                        HclBlock::output("resource_group_id")
-                            .attr_ref("value", "azurerm_resource_group.killchain.id"),
-                    );
-                }
-                AzureResourceType::KeyVault => {
-                    blocks.push(
-                        HclBlock::output("key_vault_uri")
-                            .attr_ref("value", "azurerm_key_vault.vulnerable.vault_uri"),
-                    );
-                }
-                AzureResourceType::StorageAccount => {
-                    blocks.push(
-                        HclBlock::output("storage_account_id")
-                            .attr_ref("value", "azurerm_storage_account.vulnerable.id"),
-                    );
-                }
-                _ => {}
-            }
+        let has = |t: AzureResourceType| plan.resources.iter().any(|r| r.resource_type == t);
+
+        if has(AzureResourceType::ResourceGroup) {
+            blocks.push(
+                HclBlock::output("resource_group_name")
+                    .attr_ref("value", "azurerm_resource_group.killchain.name"),
+            );
+            blocks.push(
+                HclBlock::output("resource_group_id")
+                    .attr_ref("value", "azurerm_resource_group.killchain.id"),
+            );
         }
+        if has(AzureResourceType::KeyVault) {
+            blocks.push(
+                HclBlock::output("keyvault_uri")
+                    .attr_ref("value", "azurerm_key_vault.vulnerable.vault_uri"),
+            );
+        }
+        if has(AzureResourceType::StorageAccount) {
+            blocks.push(
+                HclBlock::output("storage_account_name")
+                    .attr_ref("value", "azurerm_storage_account.vulnerable.name"),
+            );
+            blocks.push(
+                HclBlock::output("storage_account_id")
+                    .attr_ref("value", "azurerm_storage_account.vulnerable.id"),
+            );
+        }
+        if has(AzureResourceType::WebApp) {
+            blocks.push(HclBlock::output("webapp_url").attr_interpolated(
+                "value",
+                "https://${azurerm_linux_web_app.vulnerable.default_hostname}",
+            ));
+        }
+        if has(AzureResourceType::SqlDatabase) {
+            blocks.push(HclBlock::output("sql_server_fqdn").attr_ref(
+                "value",
+                "azurerm_mssql_server.vulnerable.fully_qualified_domain_name",
+            ));
+        }
+        if has(AzureResourceType::FunctionApp) {
+            blocks.push(HclBlock::output("function_app_url").attr_interpolated(
+                "value",
+                "https://${azurerm_linux_function_app.vulnerable.default_hostname}",
+            ));
+        }
+
         hcl::render_blocks(&blocks)
     }
 }

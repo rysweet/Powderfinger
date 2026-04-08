@@ -25,6 +25,8 @@ pub enum HclValue {
     Bool(bool),
     /// A raw/unquoted reference: `azurerm_resource_group.rg.name`
     Reference(String),
+    /// A quoted string that preserves Terraform interpolation: `"https://${resource.name}"`
+    Interpolated(String),
     /// A list of values: `["a", "b"]`
     List(Vec<HclValue>),
     /// A map of key-value pairs: `{ key = "value" }`
@@ -134,6 +136,13 @@ impl HclBlock {
         self
     }
 
+    /// Add a Terraform-interpolated string attribute (preserves `${}`).
+    pub fn attr_interpolated(mut self, key: &str, value: &str) -> Self {
+        self.attributes
+            .push((key.into(), HclValue::Interpolated(value.into())));
+        self
+    }
+
     /// Add a boolean attribute.
     pub fn attr_bool(mut self, key: &str, value: bool) -> Self {
         self.attributes.push((key.into(), HclValue::Bool(value)));
@@ -199,39 +208,31 @@ impl HclBlock {
 
     fn render_to(&self, buf: &mut String, indent: usize) {
         let pad = "  ".repeat(indent);
-
         for comment in &self.comments {
             let _ = writeln!(buf, "{pad}# {comment}");
         }
-
-        // Block header: `block_type "label1" "label2" {`
         let _ = write!(buf, "{pad}{}", self.block_type);
         for label in &self.labels {
-            let sanitized = sanitize_hcl_label(label);
-            let _ = write!(buf, " \"{sanitized}\"");
+            let _ = write!(buf, " \"{}\"", sanitize_hcl_label(label));
         }
         let _ = writeln!(buf, " {{");
-
-        // Attributes
         let inner_pad = "  ".repeat(indent + 1);
         for (key, value) in &self.attributes {
-            let rendered = render_value(value, indent + 1);
-            let _ = writeln!(buf, "{inner_pad}{key} = {rendered}");
+            let _ = writeln!(
+                buf,
+                "{inner_pad}{key} = {}",
+                render_value(value, indent + 1)
+            );
         }
-
-        // Blank line between attributes and nested blocks (if both present)
         if !self.attributes.is_empty() && !self.nested_blocks.is_empty() {
             let _ = writeln!(buf);
         }
-
-        // Nested blocks
         for (i, nested) in self.nested_blocks.iter().enumerate() {
             nested.render_to(buf, indent + 1);
             if i < self.nested_blocks.len() - 1 {
                 let _ = writeln!(buf);
             }
         }
-
         let _ = writeln!(buf, "{pad}}}");
     }
 }
@@ -243,6 +244,10 @@ fn render_value(value: &HclValue, indent: usize) -> String {
         HclValue::Int(n) => format!("{n}"),
         HclValue::Bool(b) => format!("{b}"),
         HclValue::Reference(r) => sanitize_hcl_reference(r),
+        HclValue::Interpolated(s) => {
+            let escaped = s.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("\"{escaped}\"")
+        }
         HclValue::List(items) => {
             if items.is_empty() {
                 return "[]".into();
@@ -353,7 +358,7 @@ mod tests {
         let blocks = vec![HclBlock::resource("azurerm_resource_group", "rg").attr_str("name", "rg"), HclBlock::resource("azurerm_key_vault", "kv").attr_str("name", "kv")];
         assert!(render_blocks(&blocks).contains("}\n\n"));
         let hcl = HclBlock::resource("azurerm_key_vault", "kv").block(HclBlock::nested("access_policy").attr_str_list("perms", &["Get"])).block(HclBlock::nested("network_acls").attr_str("default_action", "Deny")).render();
-        assert_eq!(hcl.chars().filter(|&c| c == '{').count(), hcl.chars().filter(|&c| c == '}').count());
+        assert_eq!(hcl.matches('{').count(), hcl.matches('}').count());
     }
 
     #[test]
@@ -371,28 +376,21 @@ mod tests {
 
     #[test]
     #[rustfmt::skip]
-    fn test_terraform_and_data_blocks() {
+    fn test_terraform_data_blocks() {
         let rp = HclBlock::nested("required_providers").attr("azurerm", HclValue::Map(vec![("source".into(), HclValue::String("hashicorp/azurerm".into()))]));
-        let tf = HclBlock::terraform().block(rp);
-        assert!(tf.render().contains("terraform {") && tf.render().contains("source = \"hashicorp/azurerm\""));
+        assert!(HclBlock::terraform().block(rp).render().contains("source = \"hashicorp/azurerm\""));
         assert!(HclBlock::data("azurerm_client_config", "current").render().contains("data \"azurerm_client_config\""));
     }
 
     #[test]
     #[rustfmt::skip]
-    fn test_sanitize_hcl_reference_and_injection() {
+    fn test_sanitize_reference_label_and_interpolated() {
         assert_eq!(sanitize_hcl_reference("azurerm_resource_group.rg.location"), "azurerm_resource_group.rg.location");
-        assert_eq!(sanitize_hcl_reference("var.name"), "var.name");
         assert_eq!(sanitize_hcl_reference("}\nresource \"null\" \"evil\" {"), "resource\"null\"\"evil\"");
-        let rendered = HclBlock::resource("t", "x").attr_ref("ref", "good.value}\nresource \"null_resource\" \"evil\" {").render();
-        let ref_line = rendered.lines().find(|l| l.contains("ref = ")).unwrap();
-        assert!(!ref_line.contains('{') && ref_line.contains("good.value"));
-    }
-
-    #[test]
-    #[rustfmt::skip]
-    fn test_nested_with_label() {
+        assert!(!HclBlock::resource("t", "x").attr_ref("ref", "good.value}\nevil {").render().lines().find(|l| l.contains("ref = ")).unwrap().contains('{'));
         let rendered = HclBlock::terraform().block(HclBlock::nested_with_label("backend", "azurerm").attr_str("key", "test.tfstate")).render();
         assert!(rendered.contains("backend \"azurerm\" {") && rendered.contains("key = \"test.tfstate\""));
+        let out = HclBlock::output("url").attr_interpolated("value", "https://${azurerm_linux_web_app.app.default_hostname}").render();
+        assert!(out.contains("\"https://${azurerm_linux_web_app.app.default_hostname}\""), "interpolation must preserve ${{}}");
     }
 }

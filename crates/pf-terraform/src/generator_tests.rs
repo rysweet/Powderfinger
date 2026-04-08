@@ -61,8 +61,13 @@ fn test_outputs_tf_generated() {
     let plan = make_plan();
     let generator = TerraformGenerator::new();
     let template = generator.generate(&plan);
+    assert!(
+        template
+            .outputs_tf
+            .contains("output \"resource_group_name\"")
+    );
     assert!(template.outputs_tf.contains("output \"resource_group_id\""));
-    assert!(template.outputs_tf.contains("output \"key_vault_uri\""));
+    assert!(template.outputs_tf.contains("output \"keyvault_uri\""));
 }
 
 #[test]

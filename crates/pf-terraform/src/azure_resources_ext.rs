@@ -31,6 +31,17 @@ pub fn sql_server(name: &str, admin_login: &str, misconfigs: &[Misconfiguration]
         block = block.attr_bool("public_network_access_enabled", false);
     }
 
+    if let Some(mc) = has_misconfig(misconfigs, "threat_detection") {
+        block = block.comment(&misconfig_comment(mc));
+        // Threat detection deliberately disabled — SQL injection attacks undetected
+    } else {
+        block = block.block(
+            HclBlock::nested("threat_detection_policy")
+                .attr_str("state", "Enabled")
+                .attr_int("retention_days", 30),
+        );
+    }
+
     block
 }
 
@@ -127,8 +138,10 @@ pub fn api_management(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
         .attr_str("publisher_email", "admin@killchain.test")
         .attr_str("sku_name", "Developer_1");
 
-    if let Some(mc) = has_misconfig(misconfigs, "rate_limit_policy") {
-        block = block.comment(&misconfig_comment(mc));
+    if let Some(mc) = has_misconfig(misconfigs, "subscription_required") {
+        block = block
+            .comment(&misconfig_comment(mc))
+            .attr_str("min_api_version", "2019-12-01");
     }
     block
 }
