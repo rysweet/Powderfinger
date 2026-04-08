@@ -11,6 +11,7 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-732" => Some(cwe_732()),
         "CWE-306" => Some(cwe_306()),
         "CWE-502" => Some(cwe_502()),
+        "CWE-287" => Some(cwe_287()),
         _ => None,
     }
 }
@@ -281,5 +282,51 @@ fn cwe_502() -> TerrainRule {
             ),
         ],
         misconfig_descriptions: vec!["App deserializes untrusted data from Redis".into()],
+    }
+}
+
+fn cwe_287() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-287".into(),
+        description: "API endpoint with no authentication".into(),
+        resources: vec![
+            rg("cwe287"),
+            res(
+                AzureResourceType::AppServicePlan,
+                "plan-cwe287",
+                &["rg-287"],
+                vec![],
+                vec![],
+            ),
+            res(
+                AzureResourceType::WebApp,
+                "app-cwe287",
+                &["plan-cwe287"],
+                vec![("auth_enabled", serde_json::json!(false))],
+                vec![mc(
+                    "no_auth",
+                    "Web app has no authentication configured",
+                    "auth_settings.enabled",
+                    serde_json::json!(false),
+                    serde_json::json!(true),
+                    "CWE-287",
+                )],
+            ),
+            res(
+                AzureResourceType::ApiManagement,
+                "apim-cwe287",
+                &["rg-287"],
+                vec![("subscription_required", serde_json::json!(false))],
+                vec![mc(
+                    "no_sub_key",
+                    "APIM does not require subscription key",
+                    "subscription_required",
+                    serde_json::json!(false),
+                    serde_json::json!(true),
+                    "CWE-287",
+                )],
+            ),
+        ],
+        misconfig_descriptions: vec!["API gateway and backend both lack authentication".into()],
     }
 }

@@ -5,6 +5,11 @@ use super::{TerrainRule, mc, res, rg};
 mod ext;
 mod ext2;
 mod ext3;
+mod ext4;
+mod ext5;
+mod ext6;
+mod ext7;
+mod ext8;
 mod identity;
 
 pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
@@ -17,10 +22,14 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-89" => Some(cwe_89()),
         "CWE-200" => Some(cwe_200()),
         "CWE-284" => Some(cwe_284()),
-        "CWE-287" => Some(cwe_287()),
         _ => ext::rule_for_cwe(cwe_id)
             .or_else(|| ext2::rule_for_cwe(cwe_id))
             .or_else(|| ext3::rule_for_cwe(cwe_id))
+            .or_else(|| ext4::rule_for_cwe(cwe_id))
+            .or_else(|| ext5::rule_for_cwe(cwe_id))
+            .or_else(|| ext6::rule_for_cwe(cwe_id))
+            .or_else(|| ext7::rule_for_cwe(cwe_id))
+            .or_else(|| ext8::rule_for_cwe(cwe_id))
             .or_else(|| identity::rule_for_cwe(cwe_id)),
     }
 }
@@ -343,51 +352,5 @@ fn cwe_284() -> TerrainRule {
             ),
         ],
         misconfig_descriptions: vec!["Multiple resources with open network ACLs".into()],
-    }
-}
-
-fn cwe_287() -> TerrainRule {
-    TerrainRule {
-        cwe_id: "CWE-287".into(),
-        description: "API endpoint with no authentication".into(),
-        resources: vec![
-            rg("cwe287"),
-            res(
-                AzureResourceType::AppServicePlan,
-                "plan-cwe287",
-                &["rg-287"],
-                vec![],
-                vec![],
-            ),
-            res(
-                AzureResourceType::WebApp,
-                "app-cwe287",
-                &["plan-cwe287"],
-                vec![("auth_enabled", serde_json::json!(false))],
-                vec![mc(
-                    "no_auth",
-                    "Web app has no authentication configured",
-                    "auth_settings.enabled",
-                    serde_json::json!(false),
-                    serde_json::json!(true),
-                    "CWE-287",
-                )],
-            ),
-            res(
-                AzureResourceType::ApiManagement,
-                "apim-cwe287",
-                &["rg-287"],
-                vec![("subscription_required", serde_json::json!(false))],
-                vec![mc(
-                    "no_sub_key",
-                    "APIM does not require subscription key",
-                    "subscription_required",
-                    serde_json::json!(false),
-                    serde_json::json!(true),
-                    "CWE-287",
-                )],
-            ),
-        ],
-        misconfig_descriptions: vec!["API gateway and backend both lack authentication".into()],
     }
 }

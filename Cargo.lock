@@ -538,6 +538,8 @@ name = "pf-catalog"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "pf-terraform",
+ "pf-terrain",
  "pf-types",
  "serde",
  "serde_json",
@@ -673,7 +675,9 @@ name = "pf-validator"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "pf-catalog",
  "pf-cwe",
+ "pf-terrain",
  "pf-types",
  "serde",
  "serde_json",

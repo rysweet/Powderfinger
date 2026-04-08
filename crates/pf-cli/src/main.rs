@@ -5,6 +5,7 @@ mod chain_defs;
 mod commands;
 mod deploy_cmd;
 mod eval_runner;
+mod flashcard_cmd;
 mod probe_cmd;
 mod recipe_agents;
 pub mod recipe_cmd;
@@ -91,6 +92,23 @@ enum Commands {
         #[command(subcommand)]
         action: RecipeAction,
     },
+    /// Generate or inspect the flashcard template library
+    Flashcard {
+        #[command(subcommand)]
+        action: FlashcardAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum FlashcardAction {
+    /// Generate flashcard templates for all supported CWEs
+    Generate {
+        /// Output directory
+        #[arg(short, long, default_value = "./data/flashcards")]
+        output: String,
+    },
+    /// Show flashcard library statistics
+    Stats,
 }
 
 #[derive(Subcommand)]
@@ -206,6 +224,10 @@ async fn main() -> Result<()> {
                 }
             }
         }
+        Commands::Flashcard { action } => match action {
+            FlashcardAction::Generate { output } => flashcard_cmd::generate_flashcards(&output)?,
+            FlashcardAction::Stats => flashcard_cmd::flashcard_stats()?,
+        },
     }
 
     Ok(())

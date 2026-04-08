@@ -9,7 +9,6 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-352" => Some(cwe_352()),
         "CWE-400" => Some(cwe_400()),
         "CWE-434" => Some(cwe_434()),
-        "CWE-639" => Some(cwe_639()),
         _ => None,
     }
 }
@@ -213,44 +212,5 @@ fn cwe_434() -> TerrainRule {
             ),
         ],
         misconfig_descriptions: vec!["Unrestricted upload to publicly accessible blob".into()],
-    }
-}
-
-fn cwe_639() -> TerrainRule {
-    TerrainRule {
-        cwe_id: "CWE-639".into(),
-        description: "Insecure direct object reference via predictable IDs".into(),
-        resources: vec![
-            rg("cwe639"),
-            res(
-                AzureResourceType::AppServicePlan,
-                "plan-cwe639",
-                &["rg-639"],
-                vec![],
-                vec![],
-            ),
-            res(
-                AzureResourceType::WebApp,
-                "app-cwe639",
-                &["plan-cwe639"],
-                vec![("runtime", serde_json::json!("dotnet8"))],
-                vec![mc(
-                    "idor",
-                    "API uses sequential IDs without ownership check",
-                    "authorization.object_level",
-                    serde_json::json!("none"),
-                    serde_json::json!("owner_check"),
-                    "CWE-639",
-                )],
-            ),
-            res(
-                AzureResourceType::CosmosDb,
-                "cosmos-cwe639",
-                &["rg-639"],
-                vec![("partition_key", serde_json::json!("/id"))],
-                vec![],
-            ),
-        ],
-        misconfig_descriptions: vec!["API endpoint allows access to other users' records".into()],
     }
 }

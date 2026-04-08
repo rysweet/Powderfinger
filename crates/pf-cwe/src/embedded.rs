@@ -6,11 +6,20 @@ use std::sync::LazyLock;
 
 use crate::catalog::CweCatalog;
 use crate::embedded_data;
+use crate::embedded_data_2;
+use crate::embedded_data_3;
 
 /// Global, lazily-initialized embedded catalog.
 static EMBEDDED: LazyLock<CweCatalog> = LazyLock::new(|| {
-    CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON)
-        .expect("embedded CWE JSON must be valid")
+    let mut catalog = CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON_1)
+        .expect("embedded CWE JSON part 1 must be valid");
+    catalog
+        .merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)
+        .expect("embedded CWE JSON part 2 must be valid");
+    catalog
+        .merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)
+        .expect("embedded CWE JSON part 3 must be valid");
+    catalog
 });
 
 /// Returns a reference to the embedded CWE catalog.
@@ -30,8 +39,8 @@ mod tests {
     fn test_embedded_catalog_has_minimum_entries() {
         let catalog = embedded_catalog();
         assert!(
-            catalog.len() >= 34,
-            "expected at least 34 entries, got {}",
+            catalog.len() >= 150,
+            "expected at least 150 entries, got {}",
             catalog.len()
         );
     }

@@ -22,6 +22,15 @@ impl CweCatalog {
         Ok(catalog)
     }
 
+    /// Merge additional CWE entries from a JSON array string.
+    pub fn merge_json(&mut self, json_data: &str) -> Result<(), serde_json::Error> {
+        let entries: Vec<CweEntry> = serde_json::from_str(json_data)?;
+        for entry in entries {
+            self.entries.insert(entry.id.clone(), entry);
+        }
+        Ok(())
+    }
+
     pub fn get(&self, cwe_id: &str) -> Option<&CweEntry> {
         self.entries.get(cwe_id)
     }
@@ -71,10 +80,17 @@ fn categorize_entry(entry: &CweEntry) -> String {
         || text.contains("formula element")
         || text.contains("code generation")
         || text.contains("deserializ")
+        || text.contains("neutralization")
+        || text.contains("eval")
     {
         return "injection".into();
     }
-    if text.contains("authentication") || text.contains("credential") || text.contains("session") {
+    if text.contains("authentication")
+        || text.contains("credential")
+        || text.contains("session")
+        || text.contains("password")
+        || text.contains("single-factor")
+    {
         return "authentication".into();
     }
     if text.contains("access control")
@@ -84,17 +100,30 @@ fn categorize_entry(entry: &CweEntry) -> String {
     {
         return "access-control".into();
     }
-    if text.contains("encrypt") || text.contains("cryptograph") || text.contains("cleartext") {
+    if text.contains("encrypt")
+        || text.contains("cryptograph")
+        || text.contains("cleartext")
+        || text.contains("hash")
+        || text.contains("random")
+        || text.contains("entropy")
+        || text.contains("signature")
+    {
         return "crypto".into();
     }
     if text.contains("information")
         || text.contains("exposure")
         || text.contains("log")
         || text.contains("sensitive")
+        || text.contains("debug")
     {
         return "info-exposure".into();
     }
-    if text.contains("resource") || text.contains("allocation") || text.contains("consumption") {
+    if text.contains("resource")
+        || text.contains("allocation")
+        || text.contains("consumption")
+        || text.contains("denial of service")
+        || text.contains("rate")
+    {
         return "resource-management".into();
     }
     if text.contains("request forgery")
@@ -102,8 +131,44 @@ fn categorize_entry(entry: &CweEntry) -> String {
         || text.contains("clickjack")
         || text.contains("rendered ui")
         || text.contains("upload")
+        || text.contains("cors")
+        || text.contains("cookie")
+        || text.contains("csrf")
     {
         return "web-security".into();
+    }
+    if text.contains("buffer")
+        || text.contains("overflow")
+        || text.contains("memory")
+        || text.contains("pointer")
+        || text.contains("bounds")
+        || text.contains("integer")
+    {
+        return "memory-safety".into();
+    }
+    if text.contains("path traversal")
+        || text.contains("directory")
+        || text.contains("file name")
+        || text.contains("file path")
+    {
+        return "file-handling".into();
+    }
+    if text.contains("race condition") || text.contains("concurrent") || text.contains("toctou") {
+        return "concurrency".into();
+    }
+    if text.contains("certificate")
+        || text.contains("tls")
+        || text.contains("transport")
+        || text.contains("origin")
+    {
+        return "network".into();
+    }
+    if text.contains("component")
+        || text.contains("dependency")
+        || text.contains("third-party")
+        || text.contains("supply chain")
+    {
+        return "supply-chain".into();
     }
     "other".into()
 }

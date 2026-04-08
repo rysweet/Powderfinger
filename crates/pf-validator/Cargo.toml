@@ -9,6 +9,8 @@ repository.workspace = true
 [dependencies]
 pf-types = { workspace = true }
 pf-cwe = { workspace = true }
+pf-catalog = { workspace = true }
+pf-terrain = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

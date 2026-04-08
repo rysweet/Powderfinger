@@ -11,6 +11,26 @@ pub enum CatalogEntryKind {
     Killchain,
 }
 
+/// Metadata for a flashcard template
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FlashcardMetadata {
+    pub difficulty: Difficulty,
+    pub attack_surface: Vec<String>,
+    pub validation_hints: Vec<String>,
+    pub mitre_attack_ids: Vec<String>,
+    pub azure_services: Vec<String>,
+    pub category: String,
+}
+
+/// Template difficulty level
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Difficulty {
+    Basic,
+    Intermediate,
+    Advanced,
+}
+
 /// A single entry in the template catalog
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CatalogEntry {
@@ -22,6 +42,8 @@ pub struct CatalogEntry {
     pub tags: Vec<String>,
     pub template: TerraformTemplate,
     pub version: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flashcard: Option<FlashcardMetadata>,
 }
 
 impl CatalogEntry {
@@ -43,6 +65,7 @@ impl CatalogEntry {
             tags: Vec::new(),
             template,
             version: 1,
+            flashcard: None,
         }
     }
 
@@ -53,6 +76,11 @@ impl CatalogEntry {
 
     pub fn with_tags(mut self, tags: Vec<String>) -> Self {
         self.tags = tags;
+        self
+    }
+
+    pub fn with_flashcard(mut self, meta: FlashcardMetadata) -> Self {
+        self.flashcard = Some(meta);
         self
     }
 
