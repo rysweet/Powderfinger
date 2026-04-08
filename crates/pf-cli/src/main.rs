@@ -6,6 +6,7 @@ mod commands;
 mod deploy_cmd;
 mod eval_runner;
 mod flashcard_cmd;
+mod multi_chain_cmd;
 mod probe_cmd;
 mod recipe_agents;
 pub mod recipe_cmd;
@@ -97,6 +98,11 @@ enum Commands {
         #[command(subcommand)]
         action: FlashcardAction,
     },
+    /// Manage and deploy killchain library templates
+    Library {
+        #[command(subcommand)]
+        action: LibraryAction,
+    },
 }
 
 #[derive(Subcommand)]
@@ -130,6 +136,27 @@ enum RecipeAction {
         /// Actually execute (without this flag, dry-run only)
         #[arg(long)]
         execute: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum LibraryAction {
+    /// List all killchain library templates
+    List,
+    /// Deploy one or more library chains (dry-run by default)
+    Deploy {
+        /// Chain IDs, category names, or "all"
+        #[arg(required = true)]
+        chain_ids: Vec<String>,
+        /// Output directory for terraform files
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        /// Action: dry-run, plan, apply, destroy, validate
+        #[arg(short, long, default_value = "dry-run")]
+        action: String,
+        /// Unique run ID for repeatable/parallel deployments
+        #[arg(long)]
+        run_id: Option<String>,
     },
 }
 
@@ -227,6 +254,20 @@ async fn main() -> Result<()> {
         Commands::Flashcard { action } => match action {
             FlashcardAction::Generate { output } => flashcard_cmd::generate_flashcards(&output)?,
             FlashcardAction::Stats => flashcard_cmd::flashcard_stats()?,
+        },
+        Commands::Library { action } => match action {
+            LibraryAction::List => multi_chain_cmd::list_chains()?,
+            LibraryAction::Deploy {
+                chain_ids,
+                output_dir,
+                action,
+                run_id,
+            } => multi_chain_cmd::deploy_library_chains(
+                &chain_ids,
+                &output_dir,
+                &action,
+                run_id.as_deref(),
+            )?,
         },
     }
 
