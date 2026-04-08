@@ -1,6 +1,11 @@
 use thiserror::Error;
 
+/// Global error type for Powderfinger operations.
+///
+/// Currently unused — individual crates define their own error types.
+/// Retained for future cross-crate error unification.
 #[derive(Error, Debug)]
+#[allow(dead_code)]
 pub enum PfError {
     #[error("CWE not found: {0}")]
     CweNotFound(String),
@@ -22,4 +27,5 @@ pub enum PfError {
     IoError(#[from] std::io::Error),
 }
 
+#[allow(dead_code)]
 pub type PfResult<T> = Result<T, PfError>;

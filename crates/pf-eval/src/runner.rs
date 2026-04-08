@@ -15,6 +15,7 @@ pub struct EvalResult {
 }
 
 /// Runs evaluations at specified levels
+#[derive(Debug, Clone)]
 pub struct EvalRunner {
     results: Vec<EvalResult>,
 }

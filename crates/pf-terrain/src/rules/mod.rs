@@ -216,4 +216,78 @@ mod tests {
         // Identity module provides richer EntraIdGroup-based rule
         assert!(types.contains(&&AzureResourceType::RoleAssignment));
     }
+
+    // --- P3-terrain-tests: Comprehensive catalog rule validation ---
+
+    #[test]
+    fn test_every_rule_returns_nonempty_resource_plan() {
+        for cwe_id in supported_cwes() {
+            let rule = rule_for_cwe(cwe_id).expect(&format!("rule missing for {cwe_id}"));
+            assert!(
+                !rule.resources.is_empty(),
+                "{cwe_id} rule returned empty resources"
+            );
+        }
+    }
+
+    #[test]
+    fn test_every_rule_has_valid_cwe_id_format() {
+        for cwe_id in supported_cwes() {
+            assert!(
+                cwe_id.starts_with("CWE-"),
+                "CWE id '{cwe_id}' does not start with CWE-"
+            );
+            let num_part = &cwe_id[4..];
+            assert!(
+                num_part.parse::<u32>().is_ok(),
+                "CWE id '{cwe_id}' has non-numeric suffix"
+            );
+        }
+    }
+
+    #[test]
+    fn test_every_rule_cwe_id_matches_key() {
+        for cwe_id in supported_cwes() {
+            let rule = rule_for_cwe(cwe_id).unwrap();
+            assert_eq!(
+                rule.cwe_id, cwe_id,
+                "Rule cwe_id '{}' doesn't match lookup key '{}'",
+                rule.cwe_id, cwe_id
+            );
+        }
+    }
+
+    #[test]
+    fn test_every_rule_has_resource_group() {
+        for cwe_id in supported_cwes() {
+            let rule = rule_for_cwe(cwe_id).unwrap();
+            let has_rg = rule
+                .resources
+                .iter()
+                .any(|r| r.resource_type == AzureResourceType::ResourceGroup);
+            assert!(has_rg, "{cwe_id} rule is missing a ResourceGroup");
+        }
+    }
+
+    #[test]
+    fn test_supported_cwes_no_duplicates() {
+        let cwes = supported_cwes();
+        let unique: std::collections::HashSet<&str> = cwes.iter().copied().collect();
+        assert_eq!(
+            cwes.len(),
+            unique.len(),
+            "supported_cwes contains duplicates"
+        );
+    }
+
+    #[test]
+    fn test_every_rule_description_nonempty() {
+        for cwe_id in supported_cwes() {
+            let rule = rule_for_cwe(cwe_id).unwrap();
+            assert!(
+                !rule.description.is_empty(),
+                "{cwe_id} rule has empty description"
+            );
+        }
+    }
 }

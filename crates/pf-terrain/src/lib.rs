@@ -9,7 +9,9 @@ pub use planner::TerrainPlanner;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn test_crate_loads() {
-        assert!(true);
+    fn test_crate_modules_accessible() {
+        // Verify key re-exports are accessible
+        let _planner = crate::TerrainPlanner::new();
+        assert!(!crate::rules::supported_cwes().is_empty());
     }
 }

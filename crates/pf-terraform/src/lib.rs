@@ -14,7 +14,10 @@ pub use providers::{providers_tf, providers_tf_with_identity};
 #[cfg(test)]
 mod tests {
     #[test]
-    fn test_crate_loads() {
-        assert!(true);
+    fn test_crate_modules_accessible() {
+        // Verify key re-exports are accessible
+        let _gen = crate::TerraformGenerator::new();
+        let block = crate::HclBlock::resource("azurerm_resource_group", "test");
+        assert!(!crate::hcl::render_blocks(&[block]).is_empty());
     }
 }

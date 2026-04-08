@@ -2,6 +2,7 @@ use crate::types::CweEntry;
 use std::collections::HashMap;
 
 /// In-memory CWE catalog loaded from the knowledge graph JSON
+#[derive(Debug, Clone)]
 pub struct CweCatalog {
     entries: HashMap<String, CweEntry>,
 }
@@ -197,5 +198,81 @@ mod tests {
         let json = r#"[{"id":"CWE-79","name":"XSS","description":"test","severity":null,"related_cwes":[],"capec_ids":[],"mitre_techniques":[],"detection_methods":[],"mitigations":[]}]"#;
         let catalog = CweCatalog::load_from_json(json).unwrap();
         assert_eq!(catalog.len(), 1);
+    }
+
+    #[test]
+    fn test_catalog_from_invalid_json() {
+        let result = CweCatalog::load_from_json("not valid json");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_catalog_empty_json_array() {
+        let catalog = CweCatalog::load_from_json("[]").unwrap();
+        assert!(catalog.is_empty());
+        assert_eq!(catalog.len(), 0);
+    }
+
+    #[test]
+    fn test_insert_same_id_keeps_last_value() {
+        let mut catalog = CweCatalog::new();
+        catalog.insert(CweEntry::new("CWE-79", "XSS", "Original"));
+        catalog.insert(CweEntry::new("CWE-79", "XSS", "Updated"));
+        assert_eq!(catalog.len(), 1, "duplicate ID should not increase count");
+        assert_eq!(
+            catalog.get("CWE-79").unwrap().description,
+            "Updated",
+            "last insert should win for duplicate IDs"
+        );
+    }
+
+    #[test]
+    fn test_catalog_merge_json() {
+        let json1 = r#"[{"id":"CWE-79","name":"XSS","description":"a","severity":null,"related_cwes":[],"capec_ids":[],"mitre_techniques":[],"detection_methods":[],"mitigations":[]}]"#;
+        let json2 = r#"[{"id":"CWE-89","name":"SQLi","description":"b","severity":null,"related_cwes":[],"capec_ids":[],"mitre_techniques":[],"detection_methods":[],"mitigations":[]}]"#;
+        let mut catalog = CweCatalog::load_from_json(json1).unwrap();
+        catalog.merge_json(json2).unwrap();
+        assert_eq!(catalog.len(), 2);
+        assert!(catalog.get("CWE-79").is_some());
+        assert!(catalog.get("CWE-89").is_some());
+    }
+
+    #[test]
+    fn test_catalog_all_ids_and_entries() {
+        let mut catalog = CweCatalog::new();
+        catalog.insert(CweEntry::new("CWE-79", "XSS", "xss"));
+        catalog.insert(CweEntry::new("CWE-89", "SQLi", "sqli"));
+        let ids = catalog.all_ids();
+        assert_eq!(ids.len(), 2);
+        assert_eq!(catalog.all_entries().count(), 2);
+    }
+
+    #[test]
+    fn test_catalog_categories() {
+        let mut catalog = CweCatalog::new();
+        catalog.insert(CweEntry::new("CWE-79", "Cross-site Scripting", "injection"));
+        catalog.insert(CweEntry::new(
+            "CWE-287",
+            "Improper Authentication",
+            "authentication bypass",
+        ));
+        let cats = catalog.categories();
+        assert!(cats.contains_key("injection"));
+        assert!(cats.contains_key("authentication"));
+    }
+
+    #[test]
+    fn test_catalog_nonexistent_cwe() {
+        let catalog = CweCatalog::new();
+        assert!(catalog.get("CWE-0").is_none());
+        assert!(catalog.get("").is_none());
+        assert!(catalog.get("not-a-cwe").is_none());
+    }
+
+    #[test]
+    fn test_catalog_debug_impl() {
+        let catalog = CweCatalog::new();
+        let debug = format!("{:?}", catalog);
+        assert!(debug.contains("CweCatalog"));
     }
 }

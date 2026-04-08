@@ -4,6 +4,7 @@ use pf_types::resource::{MisconfigSpec, ResourcePlan};
 ///
 /// The planner applies rule-based CWE→resource mapping, infers
 /// inter-resource relationships, and extracts misconfiguration specs.
+#[derive(Debug, Clone)]
 pub struct TerrainPlanner;
 
 impl TerrainPlanner {

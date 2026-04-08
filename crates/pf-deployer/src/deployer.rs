@@ -7,6 +7,8 @@ use crate::terraform_cli::TerraformCli;
 
 #[derive(Error, Debug)]
 pub enum DeployError {
+    /// Terraform CLI not found — reserved for future pre-flight checks
+    #[allow(dead_code)]
     #[error("Terraform not found. Install terraform CLI.")]
     TerraformNotFound,
     #[error("Terraform init failed: {0}")]
@@ -58,6 +60,7 @@ pub struct DeployStepManifest {
 }
 
 /// Deploys terraform templates to Azure
+#[derive(Debug, Clone)]
 pub struct Deployer {
     cli: TerraformCli,
     work_dir: std::path::PathBuf,
@@ -313,11 +316,48 @@ data "azurerm_client_config" "current" {}"#;
                 resource_count: 4,
             }],
             total_resources: 4,
-            work_dir: "/tmp/test".to_string(),
+            work_dir: "/var/deploy/test".to_string(),
         };
         let json = serde_json::to_string_pretty(&manifest).unwrap();
         assert!(json.contains("CWE-532"));
         let parsed: DeployManifest = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.steps.len(), 1);
+    }
+
+    // --- P3-error-paths: Error handling tests ---
+
+    #[test]
+    fn test_deployer_debug_clone() {
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer::new(dir.path());
+        let deployer2 = deployer.clone();
+        assert!(format!("{:?}", deployer).contains("Deployer"));
+        assert!(format!("{:?}", deployer2).contains("Deployer"));
+    }
+
+    #[test]
+    fn test_deploy_status_all_variants() {
+        for status in [
+            DeployStatus::Planned,
+            DeployStatus::Applied,
+            DeployStatus::Failed("err".into()),
+            DeployStatus::Destroyed,
+            DeployStatus::DryRun,
+        ] {
+            let json = serde_json::to_string(&status).unwrap();
+            let parsed: DeployStatus = serde_json::from_str(&json).unwrap();
+            assert_eq!(parsed, status);
+        }
+    }
+
+    #[test]
+    fn test_count_resources_empty() {
+        let res = count_resources("");
+        assert!(res.is_empty());
+    }
+
+    #[test]
+    fn test_extract_rg_missing() {
+        assert!(extract_rg("no resource group here").is_empty());
     }
 }

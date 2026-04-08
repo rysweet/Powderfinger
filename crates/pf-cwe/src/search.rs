@@ -2,6 +2,7 @@ use crate::catalog::CweCatalog;
 use crate::types::CweEntry;
 
 /// Search interface over the CWE catalog
+#[derive(Debug, Clone)]
 pub struct CweSearch<'a> {
     catalog: &'a CweCatalog,
 }

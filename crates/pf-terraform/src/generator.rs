@@ -5,6 +5,7 @@ use crate::hcl::HclBlock;
 use crate::{azure_identity_resources, azure_resources, azure_resources_ext, hcl, providers};
 
 /// Generates Terraform HCL from resource plans.
+#[derive(Debug, Clone)]
 pub struct TerraformGenerator {
     azurerm_version: String,
 }

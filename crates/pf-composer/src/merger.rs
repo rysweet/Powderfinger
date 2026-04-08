@@ -9,6 +9,7 @@ pub enum MergeError {
 }
 
 /// Merges multiple TerraformTemplates into a single combined template
+#[derive(Debug, Clone)]
 pub struct TemplateMerger {
     killchain_name: String,
 }
@@ -125,7 +126,7 @@ fn extract_block_name(block: &str, keyword: &str) -> Option<String> {
             return Some(rest[..end].to_string());
         }
     }
-    Some(block.to_string()) // fallback: use entire block as key
+    None // malformed block: no valid name found
 }
 
 #[cfg(test)]
@@ -212,5 +213,48 @@ mod tests {
             !merged.providers_tf.is_empty(),
             "Merged providers_tf should not discard non-empty providers"
         );
+    }
+
+    // --- P3-error-paths: Merger edge case tests ---
+
+    #[test]
+    fn test_merger_debug_clone() {
+        let merger = TemplateMerger::new("test");
+        let merger2 = merger.clone();
+        assert!(format!("{:?}", merger).contains("TemplateMerger"));
+        assert!(format!("{:?}", merger2).contains("TemplateMerger"));
+    }
+
+    #[test]
+    fn test_scope_resource_names_step1_unchanged() {
+        let hcl = "\"killchain\" \"vulnerable\" \"plan\"";
+        let scoped = scope_resource_names(hcl, 1);
+        assert_eq!(scoped, hcl, "Step 1 should not be scoped");
+    }
+
+    #[test]
+    fn test_scope_resource_names_step2_scoped() {
+        let hcl = "resource \"azurerm_rg\" \"killchain\" {\n  name = azurerm_rg.killchain.name\n}";
+        let scoped = scope_resource_names(hcl, 2);
+        assert!(scoped.contains("\"killchain_s2\""));
+        assert!(scoped.contains(".killchain_s2."));
+    }
+
+    #[test]
+    fn test_extract_block_name_valid() {
+        let block = "variable \"location\" {\n  type = string\n}";
+        let name = extract_block_name(block, "variable");
+        assert_eq!(name, Some("location".to_string()));
+    }
+
+    #[test]
+    fn test_dedup_variables_removes_duplicates() {
+        let t1 = TerraformTemplate::new("a")
+            .with_variables("variable \"x\" {\n  type = string\n}\n\nvariable \"y\" {}");
+        let t2 = TerraformTemplate::new("b").with_variables("variable \"x\" {\n  type = string\n}");
+        let result = dedup_variables(&[&t1, &t2]);
+        let count = result.matches("variable \"x\"").count();
+        assert_eq!(count, 1);
+        assert!(result.contains("variable \"y\""));
     }
 }

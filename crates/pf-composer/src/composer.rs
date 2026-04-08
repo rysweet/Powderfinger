@@ -306,4 +306,55 @@ mod tests {
         let err = result.unwrap_err().to_string();
         assert!(err.contains("cycle"), "Expected cycle error, got: {err}");
     }
+
+    // --- P3-error-paths: Error handling tests ---
+
+    #[test]
+    fn test_merge_templates_missing_template_errors() {
+        let composer = KillchainComposer::new();
+        // Create a weakness WITHOUT a terraform template
+        let w = Weakness::new("No Template", "Missing TF").with_cwe("CWE-532");
+        let kc = composer
+            .compose("missing", "test", vec![(w, KillchainPhase::InitialAccess)])
+            .unwrap();
+        let result = composer.merge_templates(&kc);
+        assert!(result.is_err());
+        let err = result.unwrap_err().to_string();
+        assert!(err.contains("missing") || err.contains("Missing"));
+    }
+
+    #[test]
+    fn test_default_and_new_produce_equivalent_composer() {
+        let c1 = KillchainComposer::new();
+        let c2 = KillchainComposer::default();
+        // Both should error identically on empty steps
+        let r1 = c1.compose("x", "y", vec![]);
+        let r2 = c2.compose("x", "y", vec![]);
+        assert!(
+            r1.is_err() && r2.is_err(),
+            "default() and new() should behave identically"
+        );
+    }
+
+    #[test]
+    fn test_validate_ordering_valid_chain() {
+        let composer = KillchainComposer::new();
+        let kc = composer
+            .compose(
+                "valid",
+                "ok",
+                vec![
+                    (
+                        make_weakness("CWE-532", "Log"),
+                        KillchainPhase::InitialAccess,
+                    ),
+                    (
+                        make_weakness("CWE-522", "Cred"),
+                        KillchainPhase::CredentialAccess,
+                    ),
+                ],
+            )
+            .unwrap();
+        assert!(composer.validate_ordering(&kc).is_ok());
+    }
 }

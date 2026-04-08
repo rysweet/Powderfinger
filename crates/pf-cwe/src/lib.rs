@@ -16,7 +16,11 @@ pub use types::CweEntry;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn test_crate_loads() {
-        assert!(true);
+    fn test_crate_modules_accessible() {
+        // Verify key re-exports are accessible
+        let catalog = crate::CweCatalog::new();
+        assert!(catalog.is_empty());
+        let embedded = crate::embedded_catalog();
+        assert!(!embedded.is_empty());
     }
 }

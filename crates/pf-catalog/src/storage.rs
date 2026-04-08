@@ -12,6 +12,7 @@ pub enum StorageError {
 }
 
 /// File-system backed storage for the template catalog
+#[derive(Debug, Clone)]
 pub struct FileStorage {
     root: PathBuf,
 }

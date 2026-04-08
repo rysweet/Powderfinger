@@ -13,7 +13,8 @@ pub mod recipe_cmd;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn test_crate_loads() {
-        assert!(true);
+    fn test_generate_known_cwe_succeeds() {
+        let result = crate::commands::generate("CWE-79");
+        assert!(result.is_ok(), "generate should succeed for known CWE-79");
     }
 }

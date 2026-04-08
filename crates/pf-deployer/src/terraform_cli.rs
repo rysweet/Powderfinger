@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process::Command;
 
 /// Wrapper around the Terraform CLI
+#[derive(Debug, Clone)]
 pub struct TerraformCli {
     binary: String,
 }

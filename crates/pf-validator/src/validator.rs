@@ -9,11 +9,14 @@ use crate::probes::{Probe, ProbeResult, probes_for_cwe};
 pub enum ValidationError {
     #[error("No CWEs to validate")]
     NoCwes,
+    /// Reserved for future live probe execution failures
+    #[allow(dead_code)]
     #[error("Probe execution failed: {0}")]
     ProbeFailed(String),
 }
 
 /// Validates deployed killchains against their CWE criteria
+#[derive(Debug, Clone)]
 pub struct Validator;
 
 impl Validator {
@@ -178,5 +181,53 @@ mod tests {
         let report = validator.dry_run(&kc).unwrap();
         assert_eq!(report.overall_status, ValidationStatus::Fail);
         assert!(report.fail_count() > 0);
+    }
+
+    // --- P3-error-paths: Error handling tests ---
+
+    #[test]
+    fn test_empty_killchain_errors() {
+        let kc = Killchain::new("Empty", "no steps");
+        let validator = Validator::new();
+        let result = validator.dry_run(&kc);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(matches!(err, ValidationError::NoCwes));
+    }
+
+    #[test]
+    fn test_evaluate_no_results_defaults_to_fail() {
+        let kc = test_killchain();
+        let validator = Validator::new();
+        let report = validator.evaluate(&kc, &[]).unwrap();
+        assert_eq!(
+            report.overall_status,
+            ValidationStatus::Fail,
+            "no validation results should default to Fail"
+        );
+    }
+
+    #[test]
+    fn test_validator_debug_clone() {
+        let v = Validator::new();
+        let v2 = v.clone();
+        assert!(format!("{:?}", v).contains("Validator"));
+        assert!(format!("{:?}", v2).contains("Validator"));
+    }
+
+    #[test]
+    fn test_plan_probes_unknown_cwe() {
+        let mut kc = Killchain::new("Unknown", "unknown CWE");
+        kc.add_step(KillchainStep {
+            id: "s1".into(),
+            weakness: Weakness::new("Unknown", "test").with_cwe("CWE-99999"),
+            phase: KillchainPhase::InitialAccess,
+            prerequisites: vec![],
+            outputs: vec![],
+            order: 1,
+        });
+        let validator = Validator::new();
+        // Should not panic — just returns empty or generic probes
+        let _probes = validator.plan_probes(&kc);
     }
 }

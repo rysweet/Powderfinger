@@ -9,7 +9,10 @@ pub use runner::EvalRunner;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn test_crate_loads() {
-        assert!(true);
+    fn test_crate_modules_accessible() {
+        // Verify key re-exports are accessible
+        let _level = crate::EvalLevel::L1CweLookup;
+        let runner = crate::EvalRunner::new();
+        assert!(format!("{:?}", runner).contains("EvalRunner"));
     }
 }
