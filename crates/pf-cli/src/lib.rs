@@ -4,6 +4,7 @@ pub mod chain_defs;
 pub mod commands;
 pub mod deploy_cmd;
 pub mod eval_runner;
+pub mod feedback_cmd;
 pub mod flashcard_cmd;
 pub mod multi_chain_cmd;
 pub mod probe_cmd;

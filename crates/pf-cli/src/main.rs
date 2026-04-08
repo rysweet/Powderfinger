@@ -5,6 +5,7 @@ mod chain_defs;
 mod commands;
 mod deploy_cmd;
 mod eval_runner;
+mod feedback_cmd;
 mod flashcard_cmd;
 mod multi_chain_cmd;
 mod probe_cmd;
@@ -102,6 +103,11 @@ enum Commands {
     Library {
         #[command(subcommand)]
         action: LibraryAction,
+    },
+    /// Show validation feedback for templates
+    Feedback {
+        /// Specific CWE ID (if omitted, shows all)
+        cwe_id: Option<String>,
     },
 }
 
@@ -269,6 +275,13 @@ async fn main() -> Result<()> {
                 run_id.as_deref(),
             )?,
         },
+        Commands::Feedback { cwe_id } => {
+            if let Some(id) = cwe_id {
+                feedback_cmd::feedback_for_cwe(&id)?
+            } else {
+                feedback_cmd::feedback_all()?
+            }
+        }
     }
 
     Ok(())

@@ -2,7 +2,10 @@ use pf_types::resource::{AzureResourceType, Resource, ResourcePlan};
 use pf_types::terraform::TerraformTemplate;
 
 use crate::hcl::{HclBlock, HclValue};
-use crate::{azure_identity_resources, azure_resources, azure_resources_ext, hcl, providers};
+use crate::{
+    azure_identity_resources, azure_resources, azure_resources_ext, azure_resources_infra, hcl,
+    providers,
+};
 
 /// Generates Terraform HCL from resource plans.
 #[derive(Debug, Clone)]
@@ -222,12 +225,51 @@ impl TerraformGenerator {
                 );
                 vec![azure_resources_ext::blob_container(name, &storage_ref, mc)]
             }
-            _ => {
-                eprintln!(
-                    "WARNING: No terraform mapping for resource type {:?}",
-                    resource.resource_type
-                );
-                vec![]
+            AzureResourceType::CosmosDb => {
+                vec![azure_resources_infra::cosmos_db(name, mc)]
+            }
+            AzureResourceType::VirtualMachine => {
+                vec![azure_resources_infra::virtual_machine(name, mc)]
+            }
+            AzureResourceType::ContainerInstance => {
+                vec![azure_resources_infra::container_instance(name, mc)]
+            }
+            AzureResourceType::ServiceBus => {
+                vec![azure_resources_infra::service_bus(name, mc)]
+            }
+            AzureResourceType::EventHub => {
+                vec![azure_resources_infra::event_hub(name, mc)]
+            }
+            AzureResourceType::AppInsights => {
+                vec![azure_resources_infra::app_insights(name, mc)]
+            }
+            AzureResourceType::ServicePrincipal => {
+                azure_resources_infra::service_principal_with_app(name, mc)
+            }
+            AzureResourceType::NetworkSecurityGroup => {
+                vec![azure_resources_infra::network_security_group(name, mc)]
+            }
+            AzureResourceType::RedisCache => {
+                vec![azure_resources_infra::redis_cache(name, mc)]
+            }
+            AzureResourceType::ContainerRegistry => {
+                vec![azure_resources_infra::container_registry(name, mc)]
+            }
+            AzureResourceType::KubernetesCluster => {
+                vec![azure_resources_infra::kubernetes_cluster(name, mc)]
+            }
+            AzureResourceType::PrivateEndpoint => {
+                let target = cfg_str(cfg, "target_resource_id", "azurerm_key_vault.vulnerable.id");
+                let sub = cfg_str(cfg, "subresource_name", "vault");
+                vec![azure_resources_infra::private_endpoint(name, &target, &sub)]
+            }
+            AzureResourceType::AppServicePlan => {
+                let sku = cfg_str(cfg, "sku_name", "B1");
+                vec![azure_resources_infra::app_service_plan(name, &sku)]
+            }
+            AzureResourceType::DiagnosticSetting => {
+                let target = cfg_str(cfg, "target_resource_id", "azurerm_key_vault.vulnerable.id");
+                vec![azure_resources_infra::diagnostic_setting(name, &target)]
             }
         }
     }

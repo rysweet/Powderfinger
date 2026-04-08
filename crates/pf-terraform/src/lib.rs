@@ -3,6 +3,8 @@
 pub mod azure_identity_resources;
 pub mod azure_resources;
 pub mod azure_resources_ext;
+pub mod azure_resources_infra;
+pub mod azure_resources_infra2;
 pub mod generator;
 pub mod hcl;
 pub mod providers;
