@@ -44,10 +44,7 @@ pub fn azurerm_backend(
     key: &str,
 ) -> HclBlock {
     HclBlock::terraform().block(
-        HclBlock::nested("backend")
-            // backend label is really `backend "azurerm"`, but HCL nested doesn't take labels.
-            // We'll model this as a nested block with a special render. For simplicity we use
-            // `backend` block with attributes and let the generator wrap it.
+        HclBlock::nested_with_label("backend", "azurerm")
             .attr_str("resource_group_name", resource_group)
             .attr_str("storage_account_name", storage_account)
             .attr_str("container_name", container)
@@ -161,6 +158,7 @@ mod tests {
     #[test]
     fn test_backend_config() {
         let hcl = azurerm_backend("rg-state", "ststate", "tfstate", "killchain.tfstate").render();
+        assert!(hcl.contains("backend \"azurerm\" {"));
         assert!(hcl.contains("resource_group_name = \"rg-state\""));
         assert!(hcl.contains("key = \"killchain.tfstate\""));
     }

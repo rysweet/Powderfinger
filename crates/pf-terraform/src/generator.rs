@@ -37,7 +37,7 @@ impl TerraformGenerator {
         TerraformTemplate::new(main_tf)
             .with_variables(variables_tf)
             .with_outputs(outputs_tf)
-            .with_var("providers_tf", serde_json::Value::String(providers_tf))
+            .with_providers(providers_tf)
     }
 
     /// Returns true if any resource in the plan requires the azuread provider.
@@ -59,6 +59,7 @@ impl TerraformGenerator {
 
     fn build_main_blocks(&self, plan: &ResourcePlan) -> Vec<HclBlock> {
         let mut blocks = Vec::new();
+        blocks.push(providers::random_string("suffix", 6));
         let has = |t: AzureResourceType| plan.resources.iter().any(|r| r.resource_type == t);
         let needs_plan = has(AzureResourceType::WebApp)
             || has(AzureResourceType::FunctionApp)
@@ -96,7 +97,17 @@ impl TerraformGenerator {
             }
             AzureResourceType::FunctionApp => {
                 let plan_ref = cfg_str(cfg, "service_plan_id", "azurerm_service_plan.plan.id");
-                vec![azure_resources::function_app(name, &plan_ref, "", mc)]
+                let storage_ref = cfg_str(
+                    cfg,
+                    "storage_account_name",
+                    "azurerm_storage_account.funcstore.name",
+                );
+                vec![azure_resources::function_app(
+                    name,
+                    &plan_ref,
+                    &storage_ref,
+                    mc,
+                )]
             }
             AzureResourceType::StorageAccount => {
                 let tier = cfg_str(cfg, "account_tier", "Standard");
@@ -201,7 +212,13 @@ impl TerraformGenerator {
                 );
                 vec![azure_resources_ext::blob_container(name, &storage_ref, mc)]
             }
-            _ => vec![],
+            _ => {
+                eprintln!(
+                    "WARNING: No terraform mapping for resource type {:?}",
+                    resource.resource_type
+                );
+                vec![]
+            }
         }
     }
 

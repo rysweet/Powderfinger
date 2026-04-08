@@ -145,12 +145,7 @@ fn test_identity_plan_gets_azuread_provider() {
     });
     let generator = TerraformGenerator::new();
     let template = generator.generate(&plan);
-    let providers = template
-        .tfvars
-        .get("providers_tf")
-        .unwrap()
-        .as_str()
-        .unwrap();
+    let providers = &template.providers_tf;
     assert!(
         providers.contains("azuread"),
         "Identity plan should include azuread provider"
@@ -162,12 +157,7 @@ fn test_non_identity_plan_no_azuread_provider() {
     let plan = make_plan();
     let generator = TerraformGenerator::new();
     let template = generator.generate(&plan);
-    let providers = template
-        .tfvars
-        .get("providers_tf")
-        .unwrap()
-        .as_str()
-        .unwrap();
+    let providers = &template.providers_tf;
     assert!(
         !providers.contains("azuread"),
         "Non-identity plan should not include azuread provider"

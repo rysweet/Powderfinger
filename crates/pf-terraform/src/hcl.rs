@@ -109,6 +109,17 @@ impl HclBlock {
         }
     }
 
+    /// Create a nested block with a label (e.g., `backend "azurerm" { }`).
+    pub fn nested_with_label(block_type: &str, label: &str) -> Self {
+        Self {
+            block_type: block_type.into(),
+            labels: vec![label.into()],
+            attributes: Vec::new(),
+            nested_blocks: Vec::new(),
+            comments: Vec::new(),
+        }
+    }
+
     /// Add a string attribute.
     pub fn attr_str(mut self, key: &str, value: &str) -> Self {
         self.attributes
@@ -270,16 +281,18 @@ fn escape_hcl_string(s: &str) -> String {
 pub fn sanitize_hcl_label(label: &str) -> String {
     label
         .chars()
-        .map(|c| match c {
-            _ if c.is_ascii_alphanumeric() || c == '_' || c == '-' => c,
-            _ => '_',
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
         })
         .collect()
 }
 
 /// Sanitize an HCL reference — allows alphanumeric, dots, underscores, hyphens,
-/// brackets, and parentheses (for function calls like `format()`).
-/// Strips anything else to prevent injection of arbitrary HCL blocks.
+/// brackets, and parentheses. Strips anything else to prevent injection.
 fn sanitize_hcl_reference(r: &str) -> String {
     r.chars()
         .filter(|c| {
@@ -325,28 +338,22 @@ mod tests {
 
     #[test]
     #[rustfmt::skip]
-    fn test_variable_output_comment_blocks() {
+    fn test_variable_output_comment_map_blocks() {
         assert!(HclBlock::variable("location").attr_str("default", "eastus").render().contains("variable \"location\" {"));
         let out = HclBlock::output("rg_id").attr_ref("value", "rg.id").render();
         assert!(out.contains("output \"rg_id\" {") && out.contains("value = rg.id"));
         assert!(HclBlock::resource("azurerm_key_vault", "kv").comment("INTENTIONAL MISCONFIGURATION").attr_str("name", "kv-test").render().contains("# INTENTIONAL MISCONFIGURATION"));
+        let r = HclBlock::resource("azurerm_linux_web_app", "app").attr_map("app_settings", vec![("KEY", "value")]).render();
+        assert!(r.contains("app_settings = {") && r.contains("KEY = \"value\""));
     }
 
     #[test]
+    #[rustfmt::skip]
     fn test_render_blocks_and_braces() {
-        let blocks = vec![
-            HclBlock::resource("azurerm_resource_group", "rg").attr_str("name", "rg"),
-            HclBlock::resource("azurerm_key_vault", "kv").attr_str("name", "kv"),
-        ];
+        let blocks = vec![HclBlock::resource("azurerm_resource_group", "rg").attr_str("name", "rg"), HclBlock::resource("azurerm_key_vault", "kv").attr_str("name", "kv")];
         assert!(render_blocks(&blocks).contains("}\n\n"));
-        let block = HclBlock::resource("azurerm_key_vault", "kv")
-            .block(HclBlock::nested("access_policy").attr_str_list("perms", &["Get"]))
-            .block(HclBlock::nested("network_acls").attr_str("default_action", "Deny"));
-        let hcl = block.render();
-        assert_eq!(
-            hcl.chars().filter(|&c| c == '{').count(),
-            hcl.chars().filter(|&c| c == '}').count()
-        );
+        let hcl = HclBlock::resource("azurerm_key_vault", "kv").block(HclBlock::nested("access_policy").attr_str_list("perms", &["Get"])).block(HclBlock::nested("network_acls").attr_str("default_action", "Deny")).render();
+        assert_eq!(hcl.chars().filter(|&c| c == '{').count(), hcl.chars().filter(|&c| c == '}').count());
     }
 
     #[test]
@@ -364,13 +371,6 @@ mod tests {
 
     #[test]
     #[rustfmt::skip]
-    fn test_map_attribute() {
-        let r = HclBlock::resource("azurerm_linux_web_app", "app").attr_map("app_settings", vec![("KEY", "value")]).render();
-        assert!(r.contains("app_settings = {") && r.contains("KEY = \"value\""));
-    }
-
-    #[test]
-    #[rustfmt::skip]
     fn test_terraform_and_data_blocks() {
         let rp = HclBlock::nested("required_providers").attr("azurerm", HclValue::Map(vec![("source".into(), HclValue::String("hashicorp/azurerm".into()))]));
         let tf = HclBlock::terraform().block(rp);
@@ -380,19 +380,19 @@ mod tests {
 
     #[test]
     #[rustfmt::skip]
-    fn test_sanitize_hcl_reference() {
+    fn test_sanitize_hcl_reference_and_injection() {
         assert_eq!(sanitize_hcl_reference("azurerm_resource_group.rg.location"), "azurerm_resource_group.rg.location");
         assert_eq!(sanitize_hcl_reference("var.name"), "var.name");
         assert_eq!(sanitize_hcl_reference("}\nresource \"null\" \"evil\" {"), "resource\"null\"\"evil\"");
+        let rendered = HclBlock::resource("t", "x").attr_ref("ref", "good.value}\nresource \"null_resource\" \"evil\" {").render();
+        let ref_line = rendered.lines().find(|l| l.contains("ref = ")).unwrap();
+        assert!(!ref_line.contains('{') && ref_line.contains("good.value"));
     }
 
     #[test]
-    fn test_reference_injection_stripped() {
-        let block = HclBlock::resource("t", "x")
-            .attr_ref("ref", "good.value}\nresource \"null_resource\" \"evil\" {");
-        let rendered = block.render();
-        let lines: Vec<&str> = rendered.lines().collect();
-        let ref_line = lines.iter().find(|l| l.contains("ref = ")).unwrap();
-        assert!(!ref_line.contains('{') && ref_line.contains("good.value"));
+    #[rustfmt::skip]
+    fn test_nested_with_label() {
+        let rendered = HclBlock::terraform().block(HclBlock::nested_with_label("backend", "azurerm").attr_str("key", "test.tfstate")).render();
+        assert!(rendered.contains("backend \"azurerm\" {") && rendered.contains("key = \"test.tfstate\""));
     }
 }

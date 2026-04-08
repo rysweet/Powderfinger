@@ -59,10 +59,19 @@ impl TemplateMerger {
             }
         }
 
+        // Use the longest providers_tf (the one with azuread is always longer)
+        let providers_tf = templates
+            .iter()
+            .map(|t| &t.providers_tf)
+            .max_by_key(|p| p.len())
+            .cloned()
+            .unwrap_or_default();
+
         Ok(TerraformTemplate {
             main_tf,
             variables_tf,
             outputs_tf,
+            providers_tf,
             tfvars: combined_vars,
             provider_version: "~> 4.0".to_string(),
         })
@@ -79,10 +88,12 @@ fn scope_resource_names(hcl: &str, step: usize) -> String {
         .replace("\"vulnerable\"", &format!("\"vulnerable{suffix}\""))
         .replace("\"plan\"", &format!("\"plan{suffix}\""))
         .replace("\"funcstore\"", &format!("\"funcstore{suffix}\""))
+        .replace("\"suffix\"", &format!("\"suffix{suffix}\""))
         .replace(".killchain.", &format!(".killchain{suffix}."))
         .replace(".vulnerable.", &format!(".vulnerable{suffix}."))
         .replace(".plan.", &format!(".plan{suffix}."))
         .replace(".funcstore.", &format!(".funcstore{suffix}."))
+        .replace(".suffix.", &format!(".suffix{suffix}."))
 }
 
 /// Deduplicate variable blocks — keep first definition of each variable name.
@@ -176,5 +187,30 @@ mod tests {
         let merged = merger.merge(&[&t1, &t2]).unwrap();
         assert!(merged.main_tf.contains("\"killchain\""));
         assert!(merged.main_tf.contains("\"killchain_s2\""));
+    }
+
+    #[test]
+    fn test_merge_picks_longest_providers_tf() {
+        let t1 = TerraformTemplate::new("a").with_providers("provider azurerm {}");
+        let t2 =
+            TerraformTemplate::new("b").with_providers("provider azurerm {}\nprovider azuread {}");
+        let merger = TemplateMerger::new("providers");
+        let merged = merger.merge(&[&t1, &t2]).unwrap();
+        assert!(
+            merged.providers_tf.contains("azuread"),
+            "Merged template should use the most complete providers_tf"
+        );
+    }
+
+    #[test]
+    fn test_merge_providers_tf_not_empty() {
+        let t1 = TerraformTemplate::new("a").with_providers("provider azurerm {}");
+        let t2 = TerraformTemplate::new("b");
+        let merger = TemplateMerger::new("prov");
+        let merged = merger.merge(&[&t1, &t2]).unwrap();
+        assert!(
+            !merged.providers_tf.is_empty(),
+            "Merged providers_tf should not discard non-empty providers"
+        );
     }
 }

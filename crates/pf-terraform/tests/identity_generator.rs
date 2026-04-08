@@ -205,11 +205,6 @@ fn test_provider_version_override() {
     let template = TerraformGenerator::new()
         .with_version("~> 3.0")
         .generate(&plan);
-    let providers = template
-        .tfvars
-        .get("providers_tf")
-        .unwrap()
-        .as_str()
-        .unwrap();
+    let providers = &template.providers_tf;
     assert!(providers.contains("~> 3.0"));
 }

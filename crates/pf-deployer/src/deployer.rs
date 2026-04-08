@@ -84,6 +84,9 @@ impl Deployer {
         if !template.outputs_tf.is_empty() {
             std::fs::write(self.work_dir.join("outputs.tf"), &template.outputs_tf)?;
         }
+        if !template.providers_tf.is_empty() {
+            std::fs::write(self.work_dir.join("providers.tf"), &template.providers_tf)?;
+        }
         Ok(())
     }
 
@@ -121,11 +124,12 @@ impl Deployer {
         self.cli.init(&self.work_dir)?;
         self.cli.apply(&self.work_dir)?;
         let resources = count_resources(&template.main_tf);
+        let outputs = self.cli.output(&self.work_dir).unwrap_or_default();
         Ok(DeployResult {
             deployment_id: uuid::Uuid::new_v4().to_string(),
             resource_group: extract_rg(&template.main_tf),
             status: DeployStatus::Applied,
-            outputs: std::collections::HashMap::new(),
+            outputs,
             resources_created: resources,
         })
     }
@@ -226,6 +230,28 @@ mod tests {
         deployer.write_template(&template).unwrap();
         assert!(dir.path().join("main.tf").exists());
         assert!(dir.path().join("variables.tf").exists());
+    }
+
+    #[test]
+    fn test_write_template_with_providers() {
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer::new(dir.path());
+        let template =
+            TerraformTemplate::new("resource {}").with_providers("provider \"azurerm\" {}");
+        deployer.write_template(&template).unwrap();
+        assert!(dir.path().join("main.tf").exists());
+        assert!(dir.path().join("providers.tf").exists());
+        let content = std::fs::read_to_string(dir.path().join("providers.tf")).unwrap();
+        assert!(content.contains("azurerm"));
+    }
+
+    #[test]
+    fn test_write_template_no_providers_when_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let deployer = Deployer::new(dir.path());
+        let template = TerraformTemplate::new("resource {}");
+        deployer.write_template(&template).unwrap();
+        assert!(!dir.path().join("providers.tf").exists());
     }
 
     #[test]
