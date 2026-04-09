@@ -277,6 +277,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore] // Runs terraform validate on 100+ CWEs (~5min). Use: cargo test -- --ignored
     fn test_validate_all_flashcards() {
         let cards = flashcard_gen::generate_all_flashcards();
         let results = validate_all(&cards);

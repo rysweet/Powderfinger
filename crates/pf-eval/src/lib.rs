@@ -1,6 +1,7 @@
 //! L1-L12 progressive evaluation framework for Powderfinger.
 
 pub mod levels;
+pub mod owasp;
 pub mod runner;
 
 pub use levels::EvalLevel;

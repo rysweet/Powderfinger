@@ -90,8 +90,9 @@ pub fn supported_cwes() -> Vec<&'static str> {
         // ext7: Supply Chain & Misc (15 CWEs)
         "CWE-74", "CWE-80", "CWE-117", "CWE-201", "CWE-261", "CWE-271", "CWE-272", "CWE-347",
         "CWE-425", "CWE-470", "CWE-494", "CWE-501", "CWE-799", "CWE-829", "CWE-915",
-        // ext8: Overflow (8 CWEs)
+        // ext8: Storage, Logging & OWASP (11 CWEs)
         "CWE-552", "CWE-668", "CWE-779", "CWE-937", "CWE-1004", "CWE-1220", "CWE-1270", "CWE-1275",
+        "CWE-22", "CWE-90", "CWE-643",
     ]
 }
 
@@ -203,10 +204,10 @@ mod tests {
     }
 
     #[test]
-    fn test_cwe_552_ext8_has_blobcontainer() {
+    fn test_cwe_552_ext8_has_storage() {
         let rule = rule_for_cwe("CWE-552").unwrap();
         let types: Vec<_> = rule.resources.iter().map(|r| &r.resource_type).collect();
-        assert!(types.contains(&&AzureResourceType::BlobContainer));
+        assert!(types.contains(&&AzureResourceType::StorageAccount));
     }
 
     #[test]

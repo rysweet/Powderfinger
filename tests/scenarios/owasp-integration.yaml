@@ -1,0 +1,78 @@
+name: OWASP Benchmark Integration
+description: |
+  End-to-end scenarios for OWASP Benchmark integration: list categories,
+  check coverage, generate templates, and deploy (infra + vulnerable app).
+app_type: cli
+binary: powderfinger
+
+scenarios:
+  - name: OWASP list shows all 11 categories
+    steps:
+      - run: cargo run --bin powderfinger -- owasp list
+        expect_exit: 0
+        expect_stdout_contains:
+          - "CWE-22"
+          - "CWE-78"
+          - "CWE-79"
+          - "CWE-89"
+          - "CWE-90"
+          - "CWE-327"
+          - "CWE-328"
+          - "CWE-330"
+          - "CWE-501"
+          - "CWE-614"
+          - "CWE-643"
+
+  - name: OWASP coverage reports 100% deployable
+    steps:
+      - run: cargo run --bin powderfinger -- owasp coverage
+        expect_exit: 0
+        expect_stdout_contains:
+          - "11/11"
+          - "deployable"
+
+  - name: OWASP stats shows benchmark summary
+    steps:
+      - run: cargo run --bin powderfinger -- owasp stats
+        expect_exit: 0
+        expect_stdout_contains:
+          - "2740"
+          - "CWE-79"
+
+  - name: OWASP generate creates terraform for SQL injection
+    steps:
+      - run: cargo run --bin powderfinger -- owasp generate "sql injection" --output-dir /tmp/pf-owasp-test
+        expect_exit: 0
+        expect_stdout_contains:
+          - "CWE-89"
+          - "main.tf"
+
+  - name: OWASP deploy generates infra + app for XSS
+    steps:
+      - run: cargo run --bin powderfinger -- owasp deploy "cross-site scripting" -o /tmp/pf-owasp-deploy
+        expect_exit: 0
+        expect_stdout_contains:
+          - "CWE-79"
+          - "app"
+
+  - name: OWASP deploy generates infra + app for path traversal
+    steps:
+      - run: cargo run --bin powderfinger -- owasp deploy "path traversal" -o /tmp/pf-owasp-deploy
+        expect_exit: 0
+        expect_stdout_contains:
+          - "CWE-22"
+          - "app"
+
+  - name: Generated OWASP template passes terraform validate
+    steps:
+      - run: |
+          cargo run --bin powderfinger -- owasp generate "command injection" --output-dir /tmp/pf-owasp-validate
+        expect_exit: 0
+      - run: |
+          cd /tmp/pf-owasp-validate/owasp-cwe-78 && ~/.local/bin/terraform init -backend=false -no-color 2>&1
+        expect_exit: 0
+      - run: |
+          cd /tmp/pf-owasp-validate/owasp-cwe-78 && ~/.local/bin/terraform validate -no-color 2>&1
+        expect_exit: 0
+        expect_stdout_contains:
+          - "Success"

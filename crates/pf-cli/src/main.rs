@@ -8,6 +8,7 @@ mod eval_runner;
 mod feedback_cmd;
 mod flashcard_cmd;
 mod multi_chain_cmd;
+mod owasp_cmd;
 mod probe_cmd;
 mod recipe_agents;
 pub mod recipe_cmd;
@@ -109,6 +110,11 @@ enum Commands {
         /// Specific CWE ID (if omitted, shows all)
         cwe_id: Option<String>,
     },
+    /// OWASP Benchmark integration — deploy vulnerable infra for OWASP+CWE combos
+    Owasp {
+        #[command(subcommand)]
+        action: OwaspAction,
+    },
 }
 
 #[derive(Subcommand)]
@@ -163,6 +169,35 @@ enum LibraryAction {
         /// Unique run ID for repeatable/parallel deployments
         #[arg(long)]
         run_id: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum OwaspAction {
+    /// Show OWASP Benchmark coverage analysis
+    Coverage,
+    /// Show OWASP Benchmark ground truth statistics
+    Stats,
+    /// Generate deployable template for an OWASP+CWE combination
+    Generate {
+        /// OWASP category name or CWE ID (e.g., "sql injection", "CWE-89", "89")
+        query: String,
+        /// Output directory for terraform files
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+    },
+    /// List all OWASP Benchmark categories
+    List,
+    /// Generate template + vulnerable app for an OWASP+CWE combo (end-to-end)
+    Deploy {
+        /// OWASP category name or CWE ID
+        query: String,
+        /// Output directory
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        /// Action: generate (default), plan, apply, destroy
+        #[arg(short, long, default_value = "generate")]
+        action: String,
     },
 }
 
@@ -282,6 +317,7 @@ async fn main() -> Result<()> {
                 feedback_cmd::feedback_all()?
             }
         }
+        Commands::Owasp { action } => owasp_cmd::run(action)?,
     }
 
     Ok(())

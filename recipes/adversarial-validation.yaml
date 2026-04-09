@@ -1,0 +1,98 @@
+name: adversarial-validation
+description: Multi-agent adversarial validation of deployed killchain (Loop 5)
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: load-exploit-probes
+    type: bash
+    command: |
+      echo '{"cwe_id": "{{cwe_id}}", "probes": "loaded"}'
+    output: probe_config
+    parse_json: true
+
+  - id: red-team-attack
+    type: agent
+    agent: red-team-agent
+    prompt: |
+      Execute exploit probes against the deployed infrastructure for {{cwe_id}}.
+
+      Deployment outputs: {{deployment_outputs}}
+      Exploit probe definition: {{exploit_probe}}
+
+      Follow the probe lifecycle:
+      1. Setup: Gather endpoints and credentials from terraform output
+      2. Execute: Run the exploit steps
+      3. Verify: Confirm whether the weakness was demonstrated
+      4. Cleanup: Remove any test artifacts
+
+      Report your findings as structured JSON with evidence.
+    output: red_team_results
+    parse_json: true
+
+  - id: blue-team-verify
+    type: agent
+    agent: blue-team-agent
+    prompt: |
+      Verify the red team's exploitation results for {{cwe_id}}.
+
+      Red team results: {{red_team_results}}
+      Deployment outputs: {{deployment_outputs}}
+      Expected CWE behavior: {{cwe_description}}
+
+      Independently verify each claim:
+      1. Confirm the exploited resource matches the target
+      2. Verify evidence aligns with the CWE definition
+      3. Check for false positives
+      4. Note any unintended security issues
+
+      Report your verification as structured JSON.
+    output: blue_team_results
+    parse_json: true
+
+  - id: arbiter-ruling
+    type: agent
+    agent: arbiter-agent
+    prompt: |
+      Judge the adversarial validation results for {{cwe_id}}.
+
+      Red team results: {{red_team_results}}
+      Blue team verification: {{blue_team_results}}
+      CWE description: {{cwe_description}}
+
+      Evaluate evidence from both teams and produce a final ruling:
+      - confirmed: Both agree with strong evidence
+      - likely: Red demonstrated, blue partially confirmed
+      - disputed: Teams disagree, weigh evidence quality
+      - not_demonstrated: Insufficient exploitation evidence
+      - inconclusive: Cannot determine
+
+      Include confidence score and reasoning.
+    output: arbiter_ruling
+    parse_json: true
+
+  - id: compute-adversarial-score
+    type: bash
+    command: |
+      cat << 'SCORE_EOF'
+      {
+        "cwe_id": "{{cwe_id}}",
+        "ruling": "{{arbiter_ruling.ruling}}",
+        "confidence": {{arbiter_ruling.confidence}},
+        "adversarial_score": {{arbiter_ruling.confidence}},
+        "red_team_exploitable": {{red_team_results.exploitable}},
+        "blue_team_verdict": "{{blue_team_results.blue_team_verdict}}",
+        "evidence_quality": "{{arbiter_ruling.evidence_quality}}"
+      }
+      SCORE_EOF
+    output: adversarial_score
+    parse_json: true
+
+  - id: final-report
+    type: bash
+    command: |
+      echo "Adversarial validation complete for {{cwe_id}}"
+      echo "Ruling: {{arbiter_ruling.ruling}} (confidence: {{arbiter_ruling.confidence}})"
+      echo "Red team: exploitable={{red_team_results.exploitable}}"
+      echo "Blue team: {{blue_team_results.blue_team_verdict}}"
+    output: summary

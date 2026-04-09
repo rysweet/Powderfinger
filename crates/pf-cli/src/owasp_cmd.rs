@@ -1,0 +1,220 @@
+//! CLI handler for `powderfinger owasp` subcommands.
+
+use anyhow::Result;
+use pf_eval::owasp;
+
+use crate::OwaspAction;
+
+pub fn run(action: OwaspAction) -> Result<()> {
+    match action {
+        OwaspAction::Coverage => show_coverage(),
+        OwaspAction::Stats => show_stats(),
+        OwaspAction::Generate { query, output_dir } => generate_template(&query, &output_dir),
+        OwaspAction::List => list_categories(),
+        OwaspAction::Deploy {
+            query,
+            output_dir,
+            action,
+        } => deploy_owasp(&query, &output_dir, &action),
+    }
+}
+
+fn show_coverage() -> Result<()> {
+    let cov = owasp::analyze_coverage();
+    println!(
+        "OWASP Benchmark Coverage: {}/{} categories ({:.0}%)\n",
+        cov.covered_categories, cov.total_categories, cov.coverage_pct
+    );
+    let header = format!(
+        "{:<25} {:<10} {:<8} {:<8} {:<8} Deploy?",
+        "Category", "CWE", "Terrain", "Probe", "CWE DB"
+    );
+    println!("{header}");
+    println!("{}", "-".repeat(75));
+    for d in &cov.details {
+        let check = |b: bool| if b { "✓" } else { "✗" };
+        println!(
+            "{:<25} {:<10} {:<8} {:<8} {:<8} {}",
+            d.category,
+            d.cwe_id,
+            check(d.has_terrain_rule),
+            check(d.has_exploit_probe),
+            check(d.has_cwe_entry),
+            if d.deployable { "YES" } else { "NO" }
+        );
+    }
+    Ok(())
+}
+
+fn show_stats() -> Result<()> {
+    let gt = owasp::ground_truth();
+    println!(
+        "OWASP Benchmark v{} — {} total test cases\n",
+        gt.version, gt.total_cases
+    );
+    println!("{:<15} {:>8} {:>8} {:>8}", "Category", "Total", "TP", "FP");
+    println!("{}", "-".repeat(45));
+    let mut keys: Vec<_> = gt.category_counts.keys().collect();
+    keys.sort();
+    for key in keys {
+        let s = &gt.category_counts[key];
+        println!(
+            "{:<15} {:>8} {:>8} {:>8}",
+            key, s.total, s.true_positive, s.false_positive
+        );
+    }
+    Ok(())
+}
+
+fn generate_template(query: &str, output_dir: &str) -> Result<()> {
+    let cat = owasp::resolve_query(query).ok_or_else(|| {
+        anyhow::anyhow!(
+            "Unknown OWASP category: '{query}'. Try 'powderfinger owasp list' to see options."
+        )
+    })?;
+
+    println!("Generating template for: {} ({})", cat.name(), cat.cwe_id());
+
+    let entry = owasp::generate_owasp_template(&cat).map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let dir = format!("{}/owasp-{}", output_dir, cat.cwe_id().to_lowercase());
+    std::fs::create_dir_all(&dir)?;
+
+    let tf_path = format!("{dir}/main.tf");
+    std::fs::write(&tf_path, &entry.template.main_tf)?;
+    println!(
+        "  Wrote: {tf_path} ({} bytes)",
+        entry.template.main_tf.len()
+    );
+
+    if !entry.template.variables_tf.is_empty() {
+        let var_path = format!("{dir}/variables.tf");
+        std::fs::write(&var_path, &entry.template.variables_tf)?;
+        println!("  Wrote: {var_path}");
+    }
+    if !entry.template.outputs_tf.is_empty() {
+        let out_path = format!("{dir}/outputs.tf");
+        std::fs::write(&out_path, &entry.template.outputs_tf)?;
+        println!("  Wrote: {out_path}");
+    }
+    if !entry.template.providers_tf.is_empty() {
+        let prov_path = format!("{dir}/provider.tf");
+        std::fs::write(&prov_path, &entry.template.providers_tf)?;
+        println!("  Wrote: {prov_path}");
+    }
+
+    println!("\nTo deploy: cd {dir} && terraform init && terraform plan");
+    Ok(())
+}
+
+fn list_categories() -> Result<()> {
+    println!("OWASP Benchmark v1.2 Categories:\n");
+    let header = format!("{:<25} {:<10} Description", "Category", "CWE");
+    println!("{header}");
+    println!("{}", "-".repeat(65));
+    for cat in owasp::OwaspCategory::all() {
+        let desc = match cat {
+            owasp::OwaspCategory::PathTraversal => "File path manipulation",
+            owasp::OwaspCategory::CommandInjection => "OS command injection",
+            owasp::OwaspCategory::CrossSiteScripting => "Reflected/stored XSS",
+            owasp::OwaspCategory::SqlInjection => "SQL query injection",
+            owasp::OwaspCategory::LdapInjection => "LDAP filter injection",
+            owasp::OwaspCategory::WeakCrypto => "Weak cryptographic algorithms",
+            owasp::OwaspCategory::WeakHash => "Weak hashing algorithms",
+            owasp::OwaspCategory::WeakRandom => "Predictable random values",
+            owasp::OwaspCategory::TrustBoundary => "Trust boundary violation",
+            owasp::OwaspCategory::SecureCookie => "Missing cookie security flags",
+            owasp::OwaspCategory::XPathInjection => "XPath query injection",
+        };
+        println!("{:<25} {:<10} {}", cat.name(), cat.cwe_id(), desc);
+    }
+    println!("\nUse: powderfinger owasp generate <category-or-cwe>");
+    Ok(())
+}
+
+fn deploy_owasp(query: &str, output_dir: &str, action: &str) -> Result<()> {
+    let cat = owasp::resolve_query(query).ok_or_else(|| {
+        anyhow::anyhow!(
+            "Unknown OWASP category: '{query}'. Try 'powderfinger owasp list' to see options."
+        )
+    })?;
+
+    let cwe_id = cat.cwe_id();
+    println!("OWASP Deploy: {} ({})", cat.name(), cwe_id);
+
+    // Step 1: Generate infrastructure template
+    let entry = owasp::generate_owasp_template(&cat).map_err(|e| anyhow::anyhow!("{e}"))?;
+
+    let dir = format!("{output_dir}/owasp-{}", cwe_id.to_lowercase());
+    std::fs::create_dir_all(&dir)?;
+
+    std::fs::write(format!("{dir}/main.tf"), &entry.template.main_tf)?;
+    if !entry.template.variables_tf.is_empty() {
+        std::fs::write(format!("{dir}/variables.tf"), &entry.template.variables_tf)?;
+    }
+    if !entry.template.outputs_tf.is_empty() {
+        std::fs::write(format!("{dir}/outputs.tf"), &entry.template.outputs_tf)?;
+    }
+    if !entry.template.providers_tf.is_empty() {
+        std::fs::write(format!("{dir}/provider.tf"), &entry.template.providers_tf)?;
+    }
+    println!("  Infrastructure template written to {dir}/");
+
+    // Step 2: Generate vulnerable app code (if applicable)
+    if let Some(app) = pf_terraform::vuln_apps::vuln_app_for_cwe(cwe_id) {
+        let app_dir = format!("{dir}/app");
+        std::fs::create_dir_all(&app_dir)?;
+        for (path, content) in &app.files {
+            let full_path = format!("{app_dir}/{path}");
+            if let Some(parent) = std::path::Path::new(&full_path).parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&full_path, content)?;
+        }
+        println!(
+            "  Vulnerable app ({}) written to {app_dir}/ ({} files)",
+            app.name,
+            app.files.len()
+        );
+    } else {
+        println!("  No application-layer code needed (infrastructure-only vulnerability)");
+    }
+
+    // Step 3: Execute action
+    match action {
+        "generate" => {
+            println!("\nGenerated. To deploy:");
+            println!("  cd {dir} && terraform init && terraform plan");
+        }
+        "plan" | "apply" | "destroy" => {
+            println!("\nRunning terraform {action}...");
+            let init = std::process::Command::new("terraform")
+                .args(["init", "-no-color", "-input=false"])
+                .current_dir(&dir)
+                .status()?;
+            if !init.success() {
+                return Err(anyhow::anyhow!("terraform init failed"));
+            }
+            let mut tf_args = vec![action];
+            if action == "apply" || action == "destroy" {
+                tf_args.push("-auto-approve");
+            }
+            tf_args.push("-no-color");
+            let status = std::process::Command::new("terraform")
+                .args(&tf_args)
+                .current_dir(&dir)
+                .status()?;
+            if !status.success() {
+                return Err(anyhow::anyhow!("terraform {action} failed"));
+            }
+            println!("\nterraform {action} complete.");
+        }
+        _ => {
+            return Err(anyhow::anyhow!(
+                "Unknown action '{action}'. Use: generate, plan, apply, destroy"
+            ));
+        }
+    }
+
+    Ok(())
+}

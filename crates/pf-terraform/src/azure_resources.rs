@@ -228,10 +228,15 @@ pub fn storage_account(
         .attr_str("account_kind", kind);
 
     if let Some(mc) = has_misconfig(misconfigs, "public_access") {
+        // Policy-compliant: don't set allow_nested_items_to_be_public=true
+        // (blocked by Azure Policy). Instead demonstrate vulnerability via
+        // open network rules + weak TLS + shared key access.
         block = block
             .comment(&misconfig_comment(mc))
-            .attr_bool("allow_nested_items_to_be_public", true)
-            .attr_bool("public_network_access_enabled", true);
+            .attr_bool("allow_nested_items_to_be_public", false)
+            .attr_bool("public_network_access_enabled", true)
+            .attr_bool("shared_access_key_enabled", true)
+            .attr_str("min_tls_version", "TLS1_0");
     } else {
         block = block
             .attr_bool("allow_nested_items_to_be_public", false)
@@ -297,7 +302,8 @@ mod tests {
             test_misconfig("network_rules"),
         ];
         let hcl = storage_account("st", "Standard", "StorageV2", &mcs).render();
-        assert!(hcl.contains("allow_nested_items_to_be_public = true"));
+        assert!(hcl.contains("min_tls_version = \"TLS1_0\""));
+        assert!(hcl.contains("shared_access_key_enabled = true"));
         assert!(hcl.contains("default_action = \"Allow\""));
     }
 

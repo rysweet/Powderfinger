@@ -123,11 +123,7 @@ fn test_storage_account_plan() {
     });
     let generator = TerraformGenerator::new();
     let template = generator.generate(&plan);
-    assert!(
-        template
-            .main_tf
-            .contains("allow_nested_items_to_be_public = true")
-    );
+    assert!(template.main_tf.contains("min_tls_version = \"TLS1_0\""));
     assert!(template.outputs_tf.contains("storage_account_id"));
 }
 

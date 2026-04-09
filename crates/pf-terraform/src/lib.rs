@@ -8,6 +8,7 @@ pub mod azure_resources_infra2;
 pub mod generator;
 pub mod hcl;
 pub mod providers;
+pub mod vuln_apps;
 
 pub use generator::TerraformGenerator;
 pub use hcl::{HclBlock, HclValue};

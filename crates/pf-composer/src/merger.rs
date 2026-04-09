@@ -43,7 +43,8 @@ impl TemplateMerger {
             })
             .collect();
 
-        let main_tf = format!("{}{}", header, main_sections.join("\n"));
+        let raw_main = format!("{}{}", header, main_sections.join("\n"));
+        let main_tf = dedup_resources(&raw_main);
 
         // Deduplicate variables
         let variables_tf = dedup_variables(templates);
@@ -127,6 +128,73 @@ fn extract_block_name(block: &str, keyword: &str) -> Option<String> {
         }
     }
     None // malformed block: no valid name found
+}
+
+/// Deduplicate resource blocks in merged HCL. Keeps the first occurrence of each
+/// `resource "type" "name"` pair. This prevents duplicates when multiple killchain
+/// steps share the same CWE and generate identical shared resources (e.g., service plans).
+fn dedup_resources(hcl: &str) -> String {
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    let mut current_block = String::new();
+    let mut brace_depth: i32 = 0;
+    let mut in_resource_block = false;
+    let mut resource_key: Option<String> = None;
+
+    for line in hcl.lines() {
+        let trimmed = line.trim();
+
+        // Detect start of a resource block at top level
+        if brace_depth == 0 && trimmed.starts_with("resource ") {
+            in_resource_block = true;
+            current_block.clear();
+            // Extract resource key: `resource "type" "name"` → "type/name"
+            resource_key = extract_resource_key(trimmed);
+        }
+
+        if in_resource_block {
+            current_block.push_str(line);
+            current_block.push('\n');
+            brace_depth += trimmed.chars().filter(|c| *c == '{').count() as i32;
+            brace_depth -= trimmed.chars().filter(|c| *c == '}').count() as i32;
+
+            if brace_depth == 0 {
+                // Block complete — check for duplicates
+                if let Some(ref key) = resource_key {
+                    if seen.insert(key.clone()) {
+                        result.push(current_block.clone());
+                    }
+                    // else: duplicate, skip it
+                } else {
+                    // Can't parse key, keep it
+                    result.push(current_block.clone());
+                }
+                in_resource_block = false;
+                current_block.clear();
+                resource_key = None;
+            }
+        } else {
+            result.push(format!("{line}\n"));
+        }
+    }
+
+    // Flush any remaining partial block
+    if !current_block.is_empty() {
+        result.push(current_block);
+    }
+
+    result.join("")
+}
+
+/// Extract a dedup key from a resource declaration line.
+/// `resource "azurerm_service_plan" "plan-cwe287" {` → "azurerm_service_plan/plan-cwe287"
+fn extract_resource_key(line: &str) -> Option<String> {
+    let parts: Vec<&str> = line.split('"').collect();
+    if parts.len() >= 4 {
+        Some(format!("{}/{}", parts[1], parts[3]))
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -215,8 +283,6 @@ mod tests {
         );
     }
 
-    // --- P3-error-paths: Merger edge case tests ---
-
     #[test]
     fn test_merger_debug_clone() {
         let merger = TemplateMerger::new("test");
@@ -256,5 +322,78 @@ mod tests {
         let count = result.matches("variable \"x\"").count();
         assert_eq!(count, 1);
         assert!(result.contains("variable \"y\""));
+    }
+
+    #[test]
+    fn test_dedup_resources_removes_duplicates() {
+        let hcl = r#"resource "azurerm_service_plan" "plan-cwe287" {
+  name = "plan-cwe287"
+  location = "eastus"
+}
+
+resource "azurerm_service_plan" "plan-cwe287" {
+  name = "plan-cwe287"
+  location = "eastus"
+}
+
+resource "azurerm_web_app" "app1" {
+  name = "app1"
+}
+"#;
+        let result = dedup_resources(hcl);
+        let count = result.matches("\"plan-cwe287\"").count();
+        // Should appear once in the resource block, not twice
+        assert_eq!(
+            count, 2,
+            "Should keep one resource block (type+name = 2 occurrences)"
+        );
+        assert!(result.contains("\"app1\""));
+    }
+
+    #[test]
+    fn test_dedup_resources_keeps_different_names() {
+        let hcl = r#"resource "azurerm_service_plan" "plan-cwe287" {
+  name = "plan1"
+}
+
+resource "azurerm_service_plan" "plan-cwe522" {
+  name = "plan2"
+}
+"#;
+        let result = dedup_resources(hcl);
+        assert!(result.contains("plan-cwe287"));
+        assert!(result.contains("plan-cwe522"));
+    }
+
+    #[test]
+    fn test_extract_resource_key() {
+        let line = r#"resource "azurerm_service_plan" "plan-cwe287" {"#;
+        let key = extract_resource_key(line);
+        assert_eq!(key, Some("azurerm_service_plan/plan-cwe287".to_string()));
+    }
+
+    #[test]
+    fn test_merge_dedup_shared_cwe_resources() {
+        // Simulate two steps sharing the same CWE — both produce plan-cwe287
+        let step = r#"resource "azurerm_service_plan" "plan-cwe287" {
+  name = "plan-cwe287"
+  location = "eastus"
+}
+
+resource "azurerm_linux_web_app" "app-cwe287" {
+  name = "app-step"
+}"#;
+        let t1 = TerraformTemplate::new(step);
+        let t2 = TerraformTemplate::new(step);
+        let merger = TemplateMerger::new("dedup-test");
+        let merged = merger.merge(&[&t1, &t2]).unwrap();
+        let plan_count = merged
+            .main_tf
+            .matches("resource \"azurerm_service_plan\" \"plan-cwe287\"")
+            .count();
+        assert_eq!(
+            plan_count, 1,
+            "Duplicate CWE-specific resources should be deduplicated"
+        );
     }
 }

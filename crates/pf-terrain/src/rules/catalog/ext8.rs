@@ -13,6 +13,9 @@ pub(crate) fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
         "CWE-779" => Some(cwe_779()),
         "CWE-668" => Some(cwe_668()),
         "CWE-552" => Some(cwe_552()),
+        "CWE-22" => Some(cwe_22()),
+        "CWE-90" => Some(cwe_90()),
+        "CWE-643" => Some(cwe_643()),
         _ => None,
     }
 }
@@ -198,24 +201,138 @@ fn cwe_668() -> TerrainRule {
 fn cwe_552() -> TerrainRule {
     TerrainRule {
         cwe_id: "CWE-552".into(),
-        description: "BlobContainer with unrestricted public access".into(),
+        description: "Storage with overly permissive access and weak TLS".into(),
         resources: vec![
             rg("CWE-552"),
             res(
-                AzureResourceType::BlobContainer,
-                "blob-cwe552",
+                AzureResourceType::StorageAccount,
+                "stcwe552",
                 &["rg-552"],
-                vec![("container_access_type", json!("container"))],
+                vec![("public_access", json!("open_network"))],
                 vec![mc(
-                    "public_container",
-                    "Blob container allows unrestricted access",
-                    "container_access_type",
-                    json!("container"),
-                    json!("private"),
+                    "public_access",
+                    "Storage account has open network rules and weak TLS",
+                    "network_rules.default_action",
+                    json!("Allow"),
+                    json!("Deny"),
                     "CWE-552",
                 )],
             ),
         ],
-        misconfig_descriptions: vec!["BlobContainer allows unrestricted anonymous access".into()],
+        misconfig_descriptions: vec![
+            "Storage account allows unrestricted network access with weak TLS".into(),
+        ],
+    }
+}
+
+fn cwe_22() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-22".into(),
+        description: "WebApp vulnerable to path traversal via file API".into(),
+        resources: vec![
+            rg("CWE-22"),
+            res(
+                AzureResourceType::WebApp,
+                "app-cwe22",
+                &["rg-22"],
+                vec![
+                    ("file_api_enabled", json!(true)),
+                    ("path_validation", json!("none")),
+                ],
+                vec![mc(
+                    "path_traversal",
+                    "File API accepts unvalidated paths",
+                    "site_config.path_validation",
+                    json!("none"),
+                    json!("strict"),
+                    "CWE-22",
+                )],
+            ),
+            res(
+                AzureResourceType::StorageAccount,
+                "stcwe22",
+                &["rg-22"],
+                vec![("public_access", json!("open_network"))],
+                vec![mc(
+                    "public_access",
+                    "Storage has open network rules for data exfiltration",
+                    "network_rules.default_action",
+                    json!("Allow"),
+                    json!("Deny"),
+                    "CWE-22",
+                )],
+            ),
+        ],
+        misconfig_descriptions: vec![
+            "WebApp file API accepts unvalidated path input".into(),
+            "Storage exposed for path traversal data exfiltration".into(),
+        ],
+    }
+}
+
+fn cwe_90() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-90".into(),
+        description: "WebApp with LDAP integration vulnerable to injection".into(),
+        resources: vec![
+            rg("CWE-90"),
+            res(
+                AzureResourceType::WebApp,
+                "app-cwe90",
+                &["rg-90"],
+                vec![
+                    ("ldap_endpoint", json!("ldap://dc.internal:389")),
+                    ("ldap_query_sanitization", json!("none")),
+                ],
+                vec![mc(
+                    "ldap_injection",
+                    "LDAP queries constructed from unsanitized input",
+                    "ldap.query_sanitization",
+                    json!("none"),
+                    json!("parameterized"),
+                    "CWE-90",
+                )],
+            ),
+            res(
+                AzureResourceType::VirtualNetwork,
+                "vnet-cwe90",
+                &["rg-90"],
+                vec![("address_space", json!(["10.0.0.0/16"]))],
+                Vec::new(),
+            ),
+        ],
+        misconfig_descriptions: vec![
+            "WebApp constructs LDAP queries from unsanitized user input".into(),
+        ],
+    }
+}
+
+fn cwe_643() -> TerrainRule {
+    TerrainRule {
+        cwe_id: "CWE-643".into(),
+        description: "WebApp vulnerable to XPath injection via XML API".into(),
+        resources: vec![
+            rg("CWE-643"),
+            res(
+                AzureResourceType::WebApp,
+                "app-cwe643",
+                &["rg-643"],
+                vec![
+                    ("xml_api_enabled", json!(true)),
+                    ("xpath_sanitization", json!("none")),
+                ],
+                vec![mc(
+                    "xpath_injection",
+                    "XPath queries constructed from unsanitized input",
+                    "xml.xpath_sanitization",
+                    json!("none"),
+                    json!("parameterized"),
+                    "CWE-643",
+                )],
+            ),
+        ],
+        misconfig_descriptions: vec![
+            "WebApp constructs XPath queries from unsanitized user input".into(),
+        ],
     }
 }

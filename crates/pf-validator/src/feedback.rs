@@ -1,7 +1,8 @@
-//! P6-3: Validation feedback summary.
+//! Validation feedback for template quality assessment.
 //!
-//! Collects results from template validation (P6-1) and reference matching (P6-2)
-//! into a single `ValidationFeedback` with an overall confidence score.
+//! Collects results from template validation (Loop 1) and reference matching
+//! into feedback with an overall confidence score. For hierarchical loop-gated
+//! scoring, see the `scoring` module.
 
 use pf_catalog::CatalogEntry;
 use serde::{Deserialize, Serialize};
@@ -79,7 +80,7 @@ impl ValidationFeedback {
 }
 
 /// Compute overall confidence as weighted average of category scores.
-/// Each category contributes equally (25% each) regardless of check count.
+/// Each category contributes equally (20% each) regardless of check count.
 fn compute_confidence(tv: &TemplateValidation, rm: &ReferenceMatchResult) -> f64 {
     let viewpoint_score = |v: &ViewpointResult| -> f64 {
         if v.checks_total == 0 {
@@ -144,6 +145,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore] // Runs terraform validate on 100+ CWEs (~5min). Use: cargo test -- --ignored
     fn test_feedback_all_flashcards() {
         let cards = flashcard_gen::generate_all_flashcards();
         let feedbacks = generate_feedback_all(&cards);
