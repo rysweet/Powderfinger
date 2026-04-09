@@ -2,6 +2,7 @@
 
 pub mod levels;
 pub mod owasp;
+pub mod owasp_top10;
 pub mod runner;
 
 pub use levels::EvalLevel;

@@ -3,6 +3,11 @@ use pf_types::resource::AzureResourceType;
 use super::{TerrainRule, mc, res, rg};
 
 mod ext;
+mod ext10;
+mod ext10b;
+mod ext11;
+mod ext11b;
+mod ext11c;
 mod ext2;
 mod ext3;
 mod ext4;
@@ -10,6 +15,7 @@ mod ext5;
 mod ext6;
 mod ext7;
 mod ext8;
+mod ext9;
 mod identity;
 
 pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
@@ -30,6 +36,12 @@ pub fn rule_for_cwe(cwe_id: &str) -> Option<TerrainRule> {
             .or_else(|| ext6::rule_for_cwe(cwe_id))
             .or_else(|| ext7::rule_for_cwe(cwe_id))
             .or_else(|| ext8::rule_for_cwe(cwe_id))
+            .or_else(|| ext9::rule_for_cwe(cwe_id))
+            .or_else(|| ext10::rule_for_cwe(cwe_id))
+            .or_else(|| ext10b::rule_for_cwe(cwe_id))
+            .or_else(|| ext11::rule_for_cwe(cwe_id))
+            .or_else(|| ext11b::rule_for_cwe(cwe_id))
+            .or_else(|| ext11c::rule_for_cwe(cwe_id))
             .or_else(|| identity::rule_for_cwe(cwe_id)),
     }
 }

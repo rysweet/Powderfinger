@@ -33,6 +33,49 @@ pub fn run_live_validation(chain_id: &str, chain_dir: &str) -> Result<()> {
     Ok(())
 }
 
+/// Run exploit probes (rich lifecycle) against deployed infrastructure.
+pub fn run_exploit_probes(chain_id: &str, chain_dir: &str) -> Result<()> {
+    println!("=== Exploit probe execution: {chain_id} ===");
+
+    let killchain = rebuild_killchain_for_chain(chain_id)?;
+    let cwe_ids = killchain.cwe_ids();
+    println!("  CWEs in chain: {}", cwe_ids.join(", "));
+
+    let probes: Vec<_> = cwe_ids
+        .iter()
+        .flat_map(|cwe| pf_validator::exploit_probes_for_cwe(cwe))
+        .collect();
+    println!("  Loaded {} exploit probes", probes.len());
+
+    let azure_cfg = std::env::var("AZURE_CONFIG_DIR").ok();
+    let mut ctx = pf_validator::ExploitContext::new(chain_dir);
+    if let Some(cfg) = azure_cfg {
+        ctx = ctx.with_azure_config(cfg);
+    }
+
+    let results = pf_validator::execute_exploit_probes(&probes, &mut ctx);
+
+    let exploitable = results.iter().filter(|r| r.exploitable).count();
+    let total = results.len();
+    println!("\n=== Exploit Results ===");
+    for r in &results {
+        let icon = if r.exploitable { "💥" } else { "🛡" };
+        println!("  {icon} {} — {}", r.cwe_id, r.summary);
+        for ev in &r.evidence {
+            println!("    Evidence: {}", truncate(ev, 120));
+        }
+    }
+    println!(
+        "\n  Exploitable: {exploitable}/{total} ({:.0}%)",
+        if total > 0 {
+            exploitable as f64 / total as f64 * 100.0
+        } else {
+            0.0
+        }
+    );
+    Ok(())
+}
+
 /// Print a validation report to stdout.
 fn print_report(report: &pf_types::validation::ValidationReport) {
     println!("\n=== Validation Report ===");

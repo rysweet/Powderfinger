@@ -188,6 +188,11 @@ enum OwaspAction {
     },
     /// List all OWASP Benchmark categories
     List,
+    /// Show full OWASP Top 10:2025 coverage (all CWE families)
+    Top10 {
+        /// Optional: filter to a specific category (e.g., "A01", "injection")
+        category: Option<String>,
+    },
     /// Generate template + vulnerable app for an OWASP+CWE combo (end-to-end)
     Deploy {
         /// OWASP category name or CWE ID

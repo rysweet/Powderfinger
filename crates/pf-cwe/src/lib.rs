@@ -5,6 +5,7 @@ pub mod embedded;
 pub(crate) mod embedded_data;
 pub(crate) mod embedded_data_2;
 pub(crate) mod embedded_data_3;
+pub(crate) mod embedded_data_4;
 pub mod search;
 pub mod types;
 

@@ -28,7 +28,9 @@ pub fn required_providers(azurerm_version: &str) -> HclBlock {
 
 /// Generate the `provider "azurerm" { features {} }` block.
 pub fn azurerm_provider() -> HclBlock {
-    HclBlock::provider("azurerm").block(HclBlock::nested("features"))
+    HclBlock::provider("azurerm")
+        .attr_str("resource_provider_registrations", "none")
+        .block(HclBlock::nested("features"))
 }
 
 /// Generate the `provider "random" {}` block.

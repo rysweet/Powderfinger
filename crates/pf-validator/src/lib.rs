@@ -2,7 +2,9 @@
 
 mod checkers;
 mod executor;
+pub mod exploit_executor;
 pub mod exploit_probes;
+pub(crate) mod exploit_steps;
 pub mod feedback;
 pub mod plan_analysis;
 mod plan_parsing;
@@ -14,6 +16,7 @@ pub(crate) mod terraform_check;
 mod validator;
 
 pub use executor::{ExecutionContext, execute_probes};
+pub use exploit_executor::{ExploitContext, execute_exploit_probes};
 pub use exploit_probes::{ExploitProbe, ExploitResult, exploit_probes_for_cwe};
 pub use feedback::{ValidationFeedback, generate_feedback, generate_feedback_all};
 pub use plan_analysis::{PlanAnalysisResult, PlanMethod, analyze_plan, analyze_plans};

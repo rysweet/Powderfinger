@@ -9,6 +9,8 @@ pub mod generator;
 pub mod hcl;
 pub mod providers;
 pub mod vuln_apps;
+pub mod vuln_apps_ext;
+pub mod vuln_apps_ext2;
 
 pub use generator::TerraformGenerator;
 pub use hcl::{HclBlock, HclValue};

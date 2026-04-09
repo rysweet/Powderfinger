@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 use pf_eval::owasp;
+use pf_eval::owasp_top10;
 
 use crate::OwaspAction;
 
@@ -11,6 +12,7 @@ pub fn run(action: OwaspAction) -> Result<()> {
         OwaspAction::Stats => show_stats(),
         OwaspAction::Generate { query, output_dir } => generate_template(&query, &output_dir),
         OwaspAction::List => list_categories(),
+        OwaspAction::Top10 { category } => show_top10(category.as_deref()),
         OwaspAction::Deploy {
             query,
             output_dir,
@@ -216,5 +218,59 @@ fn deploy_owasp(query: &str, output_dir: &str, action: &str) -> Result<()> {
         }
     }
 
+    Ok(())
+}
+
+fn show_top10(filter: Option<&str>) -> Result<()> {
+    let cov = owasp_top10::analyze_top10_coverage();
+
+    if let Some(query) = filter {
+        let cat = owasp_top10::OwaspTop10::from_query(query).ok_or_else(|| {
+            anyhow::anyhow!("Unknown OWASP Top 10 category: '{query}'. Use A01-A10.")
+        })?;
+        let detail = cov
+            .categories
+            .iter()
+            .find(|c| c.code == cat.code())
+            .unwrap();
+        println!(
+            "{} — {} ({} CWEs)\n",
+            detail.code, detail.name, detail.total_cwes
+        );
+        println!(
+            "Deployable: {}/{} ({:.0}%)\n",
+            detail.deployable_cwes, detail.total_cwes, detail.coverage_pct
+        );
+        if !detail.deployable_list.is_empty() {
+            println!("✓ Deployable CWEs:");
+            for cwe in &detail.deployable_list {
+                println!("  {cwe}");
+            }
+        }
+        if !detail.missing_list.is_empty() {
+            println!("\n✗ Missing CWEs (need terrain rules):");
+            for cwe in &detail.missing_list {
+                println!("  {cwe}");
+            }
+        }
+        return Ok(());
+    }
+
+    println!(
+        "OWASP Top 10:2025 Coverage — {}/{} CWEs deployable ({:.0}%)\n",
+        cov.deployable_cwes, cov.total_cwes, cov.coverage_pct
+    );
+    println!(
+        "{:<6} {:<40} {:>6} {:>8} {:>7}",
+        "Code", "Category", "CWEs", "Deploy", "Pct"
+    );
+    println!("{}", "-".repeat(72));
+    for cat in &cov.categories {
+        println!(
+            "{:<6} {:<40} {:>6} {:>8} {:>6.0}%",
+            cat.code, cat.name, cat.total_cwes, cat.deployable_cwes, cat.coverage_pct
+        );
+    }
+    println!("\nUse: powderfinger owasp top10 <category> for details");
     Ok(())
 }

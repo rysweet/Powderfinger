@@ -18,7 +18,7 @@ pub struct VulnApp {
 }
 
 impl VulnApp {
-    fn new(cwe_id: &str, name: &str, desc: &str) -> Self {
+    pub(crate) fn new(cwe_id: &str, name: &str, desc: &str) -> Self {
         let mut app = Self {
             cwe_id: cwe_id.into(),
             name: name.into(),
@@ -40,7 +40,7 @@ impl VulnApp {
         app
     }
 
-    fn add_function(&mut self, name: &str, code: &str) {
+    pub(crate) fn add_function(&mut self, name: &str, code: &str) {
         let path = format!("src/functions/{name}.js");
         self.files.insert(path, code.into());
     }
@@ -60,16 +60,19 @@ pub fn vuln_app_for_cwe(cwe_id: &str) -> Option<VulnApp> {
         "CWE-330" => Some(weak_random_app()),
         "CWE-614" => Some(insecure_cookie_app()),
         "CWE-501" => Some(trust_boundary_app()),
-        _ => None,
+        _ => crate::vuln_apps_ext::vuln_app_ext_for_cwe(cwe_id),
     }
 }
 
 /// All CWEs that have vulnerable app code.
 pub fn supported_app_cwes() -> Vec<&'static str> {
-    vec![
+    let mut cwes = vec![
         "CWE-89", "CWE-79", "CWE-78", "CWE-22", "CWE-90", "CWE-643", "CWE-327", "CWE-330",
         "CWE-614", "CWE-501",
-    ]
+    ];
+    cwes.extend(crate::vuln_apps_ext::supported_ext_app_cwes());
+    cwes.extend(crate::vuln_apps_ext2::supported_ext2_app_cwes());
+    cwes
 }
 
 fn sql_injection_app() -> VulnApp {

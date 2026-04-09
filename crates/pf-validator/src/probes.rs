@@ -197,6 +197,120 @@ pub fn probes_for_cwe(cwe_id: &str) -> Vec<Probe> {
             "key_vault_access_policies",
             "Resources accessible without proper authorization",
         )],
+        // A01: Broken Access Control
+        "CWE-639" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "IDOR: access resource with altered ID",
+            "web_app_url",
+            "Resource returned for unauthorized user ID",
+        )],
+        "CWE-352" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "CSRF: submit state-changing request without token",
+            "web_app_url",
+            "State change accepted without CSRF token",
+        )],
+        // A02: Security Misconfiguration
+        "CWE-16" => vec![Probe::new(
+            ProbeKind::AzureSdkQuery,
+            cwe_id,
+            "Check for insecure default configuration",
+            "webapp_settings",
+            "Default/insecure settings detected",
+        )],
+        "CWE-209" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Trigger error to check for stack trace leak",
+            "web_app_url",
+            "Stack trace or internal error details in response",
+        )],
+        // A04: Cryptographic Failures
+        "CWE-327" | "CWE-328" => vec![Probe::new(
+            ProbeKind::AzureSdkQuery,
+            cwe_id,
+            "Check TLS/crypto config on storage or key vault",
+            "storage_account",
+            "Weak cryptographic algorithm or TLS version",
+        )],
+        "CWE-330" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Check for predictable random values in tokens",
+            "web_app_url",
+            "Sequential or predictable token values",
+        )],
+        // A05: Injection
+        "CWE-79" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Inject script tag in input parameter",
+            "web_app_url",
+            "Reflected script tag in response body",
+        )],
+        "CWE-89" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "SQL injection via tautology in query param",
+            "web_app_url",
+            "Database error or all-records returned",
+        )],
+        "CWE-78" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "OS command injection via user input",
+            "web_app_url",
+            "Command output in HTTP response",
+        )],
+        // A06: Insecure Design
+        "CWE-362" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Race condition via concurrent requests",
+            "web_app_url",
+            "Inconsistent state from concurrent updates",
+        )],
+        "CWE-400" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Send oversized payload to test resource limits",
+            "web_app_url",
+            "No rejection of excessive payload",
+        )],
+        // A07: Auth Failures
+        "CWE-307" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Rapid login attempts without lockout",
+            "web_app_url",
+            "No rate limiting or account lockout",
+        )],
+        // A08: Integrity
+        "CWE-502" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Send malicious serialized payload",
+            "web_app_url",
+            "Deserialized object executed",
+        )],
+        // A09: Logging
+        "CWE-778" => vec![Probe::new(
+            ProbeKind::LogQuery,
+            cwe_id,
+            "Check audit logging for security events",
+            "log_analytics_workspace",
+            "Missing audit trail for security-relevant actions",
+        )],
+        // A10: Exceptional Conditions
+        "CWE-754" => vec![Probe::new(
+            ProbeKind::HttpProbe,
+            cwe_id,
+            "Send malformed input to test error handling",
+            "web_app_url",
+            "Unhandled exception or crash",
+        )],
         _ => vec![Probe::new(
             ProbeKind::CustomScript,
             cwe_id,

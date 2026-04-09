@@ -92,7 +92,30 @@ pub fn supported_cwes() -> Vec<&'static str> {
         "CWE-425", "CWE-470", "CWE-494", "CWE-501", "CWE-799", "CWE-829", "CWE-915",
         // ext8: Storage, Logging & OWASP (11 CWEs)
         "CWE-552", "CWE-668", "CWE-779", "CWE-937", "CWE-1004", "CWE-1220", "CWE-1270", "CWE-1275",
-        "CWE-22", "CWE-90", "CWE-643",
+        "CWE-22", "CWE-90", "CWE-643", // ext9: A01 Broken Access Control (16 CWEs)
+        "CWE-23", "CWE-35", "CWE-59", "CWE-219", "CWE-264", "CWE-275", "CWE-359", "CWE-377",
+        "CWE-402", "CWE-497", "CWE-540", "CWE-548", "CWE-566", "CWE-651", "CWE-913", "CWE-922",
+        // ext9: A02 Security Misconfiguration (14 CWEs)
+        "CWE-2", "CWE-11", "CWE-13", "CWE-15", "CWE-260", "CWE-315", "CWE-520", "CWE-526",
+        "CWE-537", "CWE-541", "CWE-547", "CWE-776", "CWE-1032", "CWE-1174",
+        // ext10: A03 Supply Chain (2), A04 Crypto (19), A05 Injection (21)
+        "CWE-1035", "CWE-1104", "CWE-296", "CWE-310", "CWE-322", "CWE-323", "CWE-324", "CWE-325",
+        "CWE-329", "CWE-331", "CWE-335", "CWE-336", "CWE-337", "CWE-338", "CWE-339", "CWE-340",
+        "CWE-720", "CWE-759", "CWE-760", "CWE-780", "CWE-818", "CWE-75", "CWE-83", "CWE-87",
+        "CWE-88", "CWE-91", "CWE-93", "CWE-95", "CWE-96", "CWE-97", "CWE-98", "CWE-99", "CWE-100",
+        "CWE-113", "CWE-116", "CWE-138", "CWE-184", "CWE-471", "CWE-564", "CWE-644", "CWE-652",
+        "CWE-917", // ext11: A06 Insecure Design (26 CWEs)
+        "CWE-73", "CWE-183", "CWE-213", "CWE-235", "CWE-257", "CWE-280", "CWE-313", "CWE-316",
+        "CWE-419", "CWE-430", "CWE-444", "CWE-451", "CWE-472", "CWE-525", "CWE-579", "CWE-598",
+        "CWE-642", "CWE-646", "CWE-650", "CWE-656", "CWE-657", "CWE-807", "CWE-840", "CWE-841",
+        "CWE-927", "CWE-1173", // ext11: A07 Authentication Failures (7 CWEs)
+        "CWE-255", "CWE-288", "CWE-300", "CWE-302", "CWE-304", "CWE-940", "CWE-1216",
+        // ext11: A08 Integrity Failures (4 CWEs)
+        "CWE-353", "CWE-426", "CWE-784", "CWE-830",
+        // ext11: A10 Exceptional Conditions (10 CWEs)
+        "CWE-248", "CWE-252", "CWE-391", "CWE-395", "CWE-396", "CWE-397", "CWE-754", "CWE-755",
+        "CWE-756", "CWE-789", // ext11c: A09 Logging Failures (1 CWE)
+        "CWE-223",
     ]
 }
 

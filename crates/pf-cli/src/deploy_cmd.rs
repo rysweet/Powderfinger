@@ -1,4 +1,4 @@
-//! Deploy-related CLI commands.
+//! Deploy CLI commands.
 
 use anyhow::Result;
 use pf_composer::KillchainComposer;
@@ -83,10 +83,7 @@ fn validate_chain_id(cid: &str) -> Result<()> {
     Ok(())
 }
 
-/// Deploy a reference killchain to Azure (plan, apply, or destroy).
-///
-/// When `run_id` is `Some`, a unique suffix is added to the output directory
-/// and terraform is forced to regenerate, enabling parallel/repeatable runs.
+/// Deploy a reference killchain to Azure (plan, apply, destroy, probe, exploit).
 pub fn deploy_pipeline(
     chain_id: &str,
     output_dir: &str,
@@ -116,6 +113,10 @@ pub fn deploy_pipeline(
 
     if action == "probe" {
         return crate::probe_cmd::run_live_validation(chain_id, &chain_dir);
+    }
+
+    if action == "exploit" {
+        return crate::probe_cmd::run_exploit_probes(chain_id, &chain_dir);
     }
 
     run_terraform_action(&tf, chain_path, chain_id, &chain_dir, action)

@@ -8,6 +8,7 @@ use crate::catalog::CweCatalog;
 use crate::embedded_data;
 use crate::embedded_data_2;
 use crate::embedded_data_3;
+use crate::embedded_data_4;
 
 /// Global, lazily-initialized embedded catalog.
 /// The expect() calls are acceptable here because the JSON is compile-time
@@ -22,6 +23,7 @@ pub fn try_init_catalog() -> Result<CweCatalog, serde_json::Error> {
     let mut catalog = CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON_1)?;
     catalog.merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)?;
     catalog.merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)?;
+    catalog.merge_json(embedded_data_4::EMBEDDED_CWE_JSON_4)?;
     Ok(catalog)
 }
 
