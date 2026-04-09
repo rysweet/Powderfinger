@@ -234,8 +234,8 @@ enum GymAction {
     },
     /// Run all D-levels up to max
     All {
-        /// Max level to run (default: 5)
-        #[arg(short, long, default_value = "5")]
+        /// Max level to run (default: 12)
+        #[arg(short, long, default_value = "12")]
         max: u32,
     },
     /// Run gym against the eval-c secret chain

@@ -43,13 +43,13 @@ pub fn eval_detection_level(level: DetectionLevel) -> DetectionLevelResult {
         DetectionLevel::D3 => eval_d3(),
         DetectionLevel::D4 => eval_d4(),
         DetectionLevel::D5 => eval_d5(),
-        _ => DetectionLevelResult {
-            level,
-            passed: false,
-            score: empty_score(),
-            target: "not yet implemented".into(),
-            actual: "skipped".into(),
-        },
+        DetectionLevel::D6 => crate::levels_advanced::eval_d6(),
+        DetectionLevel::D7 => crate::levels_advanced::eval_d7(),
+        DetectionLevel::D8 => crate::levels_advanced::eval_d8(),
+        DetectionLevel::D9 => crate::levels_advanced::eval_d9(),
+        DetectionLevel::D10 => crate::levels_advanced::eval_d10(),
+        DetectionLevel::D11 => crate::levels_advanced::eval_d11(),
+        DetectionLevel::D12 => crate::levels_advanced::eval_d12(),
     }
 }
 
@@ -246,7 +246,7 @@ fn two_step_chain() -> Killchain {
 }
 
 /// The eval-c secret chain: CWE-532 → CWE-522 → CWE-269 → CWE-94
-fn secret_chain() -> Killchain {
+pub fn secret_chain() -> Killchain {
     let mut kc = Killchain::new("secret-chain", "4-step secret chain");
     let steps = [
         (
@@ -357,12 +357,5 @@ mod tests {
     fn test_d5_full_chain() {
         let result = eval_detection_level(DetectionLevel::D5);
         assert!(result.passed, "D5 should pass: {}", result.actual);
-    }
-
-    #[test]
-    fn test_unimplemented_levels() {
-        let result = eval_detection_level(DetectionLevel::D6);
-        assert!(!result.passed);
-        assert_eq!(result.target, "not yet implemented");
     }
 }

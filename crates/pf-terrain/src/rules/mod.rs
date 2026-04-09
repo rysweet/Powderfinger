@@ -13,6 +13,23 @@ pub struct TerrainRule {
     pub misconfig_descriptions: Vec<String>,
 }
 
+impl TerrainRule {
+    /// Returns a hardened copy where all misconfigs use secure_value.
+    /// Produces a structurally identical but secure resource set for negative testing.
+    pub fn harden(&self) -> Vec<Resource> {
+        self.resources
+            .iter()
+            .map(|r| {
+                let mut hardened = r.clone();
+                for m in &mut hardened.intentional_misconfigs {
+                    m.vulnerable_value = m.secure_value.clone();
+                }
+                hardened
+            })
+            .collect()
+    }
+}
+
 /// Build a resource with optional config and misconfigs in one call.
 pub(crate) fn res(
     rtype: AzureResourceType,

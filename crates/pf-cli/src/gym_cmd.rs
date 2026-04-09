@@ -58,6 +58,13 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
             3 => DetectionLevel::D3,
             4 => DetectionLevel::D4,
             5 => DetectionLevel::D5,
+            6 => DetectionLevel::D6,
+            7 => DetectionLevel::D7,
+            8 => DetectionLevel::D8,
+            9 => DetectionLevel::D9,
+            10 => DetectionLevel::D10,
+            11 => DetectionLevel::D11,
+            12 => DetectionLevel::D12,
             _ => break,
         };
         let result = eval_detection_level(dl);

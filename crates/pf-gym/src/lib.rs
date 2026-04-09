@@ -10,9 +10,12 @@
 //!
 //! D-series levels (D1–D12) parallel L-series generation levels in pf-eval.
 
+pub mod benchmark;
 pub mod case;
 pub mod history;
+pub mod improve;
 pub mod levels;
+pub mod levels_advanced;
 pub mod negative;
 pub mod runner;
 pub mod scorer;
@@ -20,6 +23,7 @@ pub mod scorer;
 // Re-export key types for convenience
 pub use case::{CaseManifest, GymCase, KillchainCaseBuilder};
 pub use history::{GymRunRecord, RunHistory, ScoreDelta};
+pub use improve::{AgentPromptProposal, FailurePattern, analyze_failures, generate_proposals};
 pub use levels::{DetectionLevel, DetectionLevelResult, eval_detection_level};
 pub use negative::{HardenedCase, generate_hardened_cases};
 pub use runner::{DetectorType, GymConfig, GymRunResult, GymRunner};

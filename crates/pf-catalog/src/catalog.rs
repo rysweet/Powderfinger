@@ -90,6 +90,32 @@ impl CatalogEntry {
         hasher.update(input.as_bytes());
         hex::encode(hasher.finalize())
     }
+
+    /// Export this catalog entry as a KillchainStep for detection evaluation.
+    /// The step includes the template, CWE mapping, and resource plan if available.
+    pub fn to_killchain_step(
+        &self,
+        step_id: impl Into<String>,
+        phase: pf_types::killchain::KillchainPhase,
+        order: u32,
+    ) -> pf_types::killchain::KillchainStep {
+        let cwe_id = self.cwe_ids.first().cloned();
+        let mut weakness = pf_types::weakness::Weakness::new(&self.name, &self.description);
+        if let Some(ref cwe) = cwe_id {
+            weakness = weakness.with_cwe(cwe);
+        }
+        weakness.terraform_template = Some(self.template.clone());
+
+        pf_types::killchain::KillchainStep {
+            id: step_id.into(),
+            weakness,
+            phase,
+            prerequisites: vec![],
+            outputs: vec![],
+            order,
+            expected_resources: vec![],
+        }
+    }
 }
 
 /// Content-addressed template catalog
