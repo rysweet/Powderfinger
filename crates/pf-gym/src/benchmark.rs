@@ -24,6 +24,11 @@ pub fn ridgeline_manifest(json: &str) -> Result<CaseManifest, String> {
     load_msecadapt_manifest("ridgeline", json)
 }
 
+/// Generic MSecADAPT JSON loader (public, for CLI benchmark command).
+pub fn load_msec_manifest(json: &str) -> Result<CaseManifest, String> {
+    load_msecadapt_manifest("msec", json)
+}
+
 /// Build a pf-catalog snapshot manifest from all supported CWEs.
 pub fn catalog_snapshot_manifest() -> CaseManifest {
     let cwes = pf_terrain::rules::supported_cwes();

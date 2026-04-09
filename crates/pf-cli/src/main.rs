@@ -242,6 +242,14 @@ enum GymAction {
     SecretChain,
     /// Show negative corpus statistics
     Negatives,
+    /// Run benchmark suite (catalog, nationfirst, ridgeline, secret-chain)
+    Benchmark {
+        /// Suite name: catalog, nationfirst, ridgeline, secret-chain, or all
+        #[arg(default_value = "all")]
+        suite: String,
+    },
+    /// Analyze gym failures and generate improvement proposals
+    Improve,
 }
 
 #[tokio::main]
@@ -371,6 +379,8 @@ async fn main() -> Result<()> {
             GymAction::All { max } => gym_cmd::run_all_levels(max)?,
             GymAction::SecretChain => gym_cmd::run_secret_chain()?,
             GymAction::Negatives => gym_cmd::show_negative_corpus()?,
+            GymAction::Benchmark { suite } => gym_cmd::run_benchmark(&suite)?,
+            GymAction::Improve => gym_cmd::run_improve()?,
         },
     }
 

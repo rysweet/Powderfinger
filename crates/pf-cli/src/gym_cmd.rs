@@ -140,6 +140,128 @@ pub fn show_negative_corpus() -> Result<()> {
     Ok(())
 }
 
+/// Run a benchmark suite and display results.
+pub fn run_benchmark(suite: &str) -> Result<()> {
+    use pf_gym::benchmark;
+
+    println!("╔══ pf-gym Benchmark ══╗");
+    let suites: Vec<&str> = match suite {
+        "all" => vec!["catalog", "nationfirst", "ridgeline", "secret-chain"],
+        s => vec![s],
+    };
+
+    for name in &suites {
+        let manifest = match *name {
+            "catalog" => benchmark::catalog_snapshot_manifest(),
+            "secret-chain" => benchmark::secret_chain_manifest(),
+            "nationfirst" | "ridgeline" => {
+                let path = format!(
+                    "data/eval/eval-{}-{name}.json",
+                    if *name == "nationfirst" { "a" } else { "b" }
+                );
+                let json = std::fs::read_to_string(&path).unwrap_or_default();
+                if json.is_empty() {
+                    println!("║ {name}: skipped (file not found: {path})");
+                    continue;
+                }
+                benchmark::load_msec_manifest(&json).map_err(|e| anyhow::anyhow!(e))?
+            }
+            _ => anyhow::bail!(
+                "Unknown suite: {name}. Use: catalog, nationfirst, ridgeline, secret-chain, all"
+            ),
+        };
+        println!("║ Suite: {name}");
+        println!("║   Cases: {}", manifest.cases.len());
+        println!("║   CWEs:  {}", {
+            let mut cwes: Vec<_> = manifest
+                .cases
+                .iter()
+                .map(|c| c.expected_cwe.as_str())
+                .collect();
+            cwes.sort();
+            cwes.dedup();
+            cwes.len()
+        });
+    }
+    println!("╚═══════════════════════╝");
+    Ok(())
+}
+
+/// Analyze gym failures and generate improvement proposals.
+pub fn run_improve() -> Result<()> {
+    use pf_gym::improve;
+    use pf_gym::levels::{DetectionLevel, eval_detection_level};
+
+    println!("╔══ pf-gym Self-Improvement Analysis ══╗");
+
+    // Collect failures from D1-D10
+    let mut failed_levels = Vec::new();
+    for level in 1..=10u32 {
+        let dl = match level {
+            1 => DetectionLevel::D1,
+            2 => DetectionLevel::D2,
+            3 => DetectionLevel::D3,
+            4 => DetectionLevel::D4,
+            5 => DetectionLevel::D5,
+            6 => DetectionLevel::D6,
+            7 => DetectionLevel::D7,
+            8 => DetectionLevel::D8,
+            9 => DetectionLevel::D9,
+            10 => DetectionLevel::D10,
+            _ => unreachable!(),
+        };
+        let result = eval_detection_level(dl);
+        if !result.passed {
+            failed_levels.push((level, result));
+        }
+    }
+
+    if failed_levels.is_empty() {
+        println!("║ All D1-D10 levels pass — no failures to analyze.");
+        println!("╚══════════════════════════════════════╝");
+        return Ok(());
+    }
+
+    println!("║ Failed levels: {}", failed_levels.len());
+    for (level, result) in &failed_levels {
+        println!("║   D{level}: {}", result.actual);
+    }
+
+    // Build mock case results for failure analysis
+    let case_results: Vec<pf_gym::runner::CaseResult> = failed_levels
+        .iter()
+        .map(|(level, result)| pf_gym::runner::CaseResult {
+            case_id: format!("D{level}"),
+            expected_cwe: result.target.clone(),
+            findings: vec![],
+            passed: false,
+            is_negative: false,
+        })
+        .collect();
+
+    let patterns = improve::analyze_failures(&case_results);
+    let proposals = improve::generate_proposals(&patterns);
+
+    println!("╠══ Failure Patterns ═══════════════════╣");
+    for p in &patterns {
+        println!(
+            "║ {:?}: {} occurrence(s) — CWEs: {}",
+            p.category,
+            p.count,
+            p.cwe_ids.join(", ")
+        );
+    }
+
+    println!("╠══ Improvement Proposals ══════════════╣");
+    for prop in &proposals {
+        println!("║ Agent: {}", prop.agent_name);
+        println!("║   {}", prop.suggested_change);
+    }
+    println!("╚══════════════════════════════════════╝");
+
+    Ok(())
+}
+
 fn secret_chain() -> Killchain {
     let mut kc = Killchain::new(
         "eval-c-secret-chain",

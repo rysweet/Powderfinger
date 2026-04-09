@@ -1,75 +1,75 @@
 # Powderfinger
 
-> Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE
+> Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE, OWASP, and Azure
 
 ## Overview
 
-Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs) or killchains and:
+Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs), OWASP categories, or narrative attack scenarios and:
 
-1. **Analyzes** the weakness via a CWE knowledge graph (151 CWEs, ATT&CK technique mapping)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (100 CWEs with terrain rules)
+1. **Analyzes** the weakness via a CWE knowledge graph (215 CWEs, ATT&CK technique mapping, 100% OWASP Top 10:2025)
+2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (100+ CWEs with terrain rules)
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
-5. **Deploys** composed killchains to Azure
-6. **Validates** that deployed infrastructure actually demonstrates the weakness
-7. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
+5. **Deploys** composed killchains to Azure with exploit probes and validation
+6. **Evaluates** detection quality via the pf-gym D1-D12 progressive harness
+7. **Improves** agent prompts via self-improvement loop with failure analysis
+8. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
 
 ## Architecture
 
 ```mermaid
 graph TD
+    subgraph Input["Input Layer"]
+        I1["CWE IDs"] --> SC
+        I2["OWASP Categories"] --> SC
+        I3["Narrative Description"] --> SC
+        SC["Scenario Resolver<br/>(96 concept keywords)"]
+    end
+
     subgraph Recipes["Recipe Orchestration"]
         MW["Master Workflow<br/>(amplihack-recipe-runner)"]
-        SR1["cwe-analysis<br/>sub-recipe"]
-        SR2["terrain-plan<br/>sub-recipe"]
-        SR3["terraform-gen<br/>sub-recipe"]
-        SR4["compose-deploy<br/>sub-recipe"]
+        SR1["cwe-analysis"]
+        SR2["terrain-plan"]
+        SR3["terraform-gen"]
+        SR4["compose-deploy"]
         MW --> SR1 & SR2 & SR3 & SR4
     end
 
-    subgraph Agents["RustyClawd Agents"]
-        A1["CWE Analyst"]
-        A2["Terrain Planner"]
-        A3["Terraform Expert"]
-        A4["Composer"]
-        A5["Deploy Agent"]
-        A6["Validation Agent"]
-    end
-    SR1 --> A1
-    SR2 --> A2
-    SR3 --> A3
-    SR4 --> A4 & A5
-
-    subgraph Data["Data Flow Pipeline"]
+    subgraph Pipeline["Data Flow Pipeline"]
         direction LR
-        D1["CWE Input"] --> D2["pf-cwe<br/>Knowledge Graph<br/>(100 CWEs)"]
-        D2 --> D3["pf-terrain<br/>Resource Planning"]
-        D3 --> D4["pf-terraform<br/>HCL Generation"]
-        D4 --> D5[("pf-catalog<br/>Flashcard Store")]
-        D5 --> D6["pf-composer<br/>Killchain Compose"]
-        D6 --> D7["pf-deployer<br/>Azure Deploy"]
-        D7 --> D8["pf-validator<br/>Validation Probes"]
+        D2["pf-cwe<br/>Knowledge Graph<br/>(215 CWEs)"]
+        D3["pf-terrain<br/>Resource Planning"]
+        D4["pf-terraform<br/>HCL Generation"]
+        D5[("pf-catalog<br/>Flashcard Store")]
+        D6["pf-composer<br/>Killchain Compose"]
+        D7["pf-deployer<br/>Azure Deploy"]
+        D8["pf-validator<br/>Exploit Probes"]
+        D2 --> D3 --> D4 --> D5 --> D6 --> D7 --> D8
     end
 
-    subgraph Lib["Killchain Library"]
-        KL["31 Attack Patterns<br/>9 Categories<br/>(CT · PE · LM · DE · RW · IT · AA · SC · CI)"]
+    SC --> D2
+
+    subgraph Gym["Detection Gym (pf-gym)"]
+        G1["D1-D5: Offline Detection"]
+        G2["D6-D7: Reference Scenarios"]
+        G3["D8-D10: Cross-Evaluation"]
+        G4["D11-D12: Regression Tracking"]
+        G5["Self-Improvement Loop"]
+        G1 --> G2 --> G3 --> G4
+        G4 --> G5
     end
 
-    A1 --> D2
-    A2 --> D3
-    A3 --> D4
-    A4 --> D6
-    A5 --> D7
-    A6 --> D8
+    D8 --> Gym
+    G5 -->|"prompt proposals"| MW
 
-    D8 -->|"feedback loop"| D3
-    KL --> D6
-
-    subgraph Eval["Progressive Evaluation (L1-L12)"]
-        EV["pf-eval"]
+    subgraph Agents["Detection Agents"]
+        A1["Posture Mapper"]
+        A2["IAM Path Analyst"]
+        A3["Credential Chain Analyst"]
+        A4["Misconfig Auditor"]
+        A5["Attack Path Synthesizer"]
     end
-    D8 --> EV
-    EV -->|"fitness signal"| MW
+    Gym --> Agents
 ```
 
 ## Crates
@@ -77,14 +77,15 @@ graph TD
 | Crate | Purpose |
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
-| `pf-cwe` | CWE knowledge graph and MITRE integration |
-| `pf-terrain` | CWE → Azure resource planning (100 CWEs, identity + infra) |
+| `pf-cwe` | CWE knowledge graph — 215 CWEs, OWASP Top 10:2025 complete |
+| `pf-terrain` | CWE → Azure resource planning (100+ CWEs, identity + infra) |
 | `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
-| `pf-catalog` | Content-addressed template catalog |
+| `pf-catalog` | Content-addressed template catalog with flashcards |
 | `pf-composer` | Multi-step killchain composition |
 | `pf-deployer` | Azure deployment via Terraform |
-| `pf-validator` | Deployment validation probes |
+| `pf-validator` | Deployment validation and exploit probes |
 | `pf-eval` | L1-L12 progressive evaluation framework |
+| `pf-gym` | D1-D12 detection evaluation harness with benchmarks |
 | `pf-cli` | CLI binary (`powderfinger`) |
 
 ## Quick Start
@@ -93,67 +94,130 @@ graph TD
 # Build
 cargo build
 
-# Run tests (281 tests, ~87% coverage)
+# Run tests (530+ tests)
 cargo test
 
-# CLI
+# Analyze a CWE
 cargo run --bin powderfinger -- analyze "CWE-532"
+
+# Generate Terraform for a CWE
 cargo run --bin powderfinger -- generate CWE-287
+
+# Compose a killchain
 cargo run --bin powderfinger -- compose CWE-287 CWE-200 CWE-284 CWE-522
+
+# Deploy to Azure
 cargo run --bin powderfinger -- deploy CWE-287 CWE-200 --output-dir ./deploy
+
+# Narrative scenario (natural language → Terraform)
+cargo run --bin powderfinger -- scenario "credential theft via exposed storage keys" -a generate
+
+# Generate + deploy in one command
+cargo run --bin powderfinger -- scenario "SQL injection to privilege escalation" -a deploy
+
+# Eval framework
 cargo run --bin powderfinger -- eval --level 12
+
+# Detection gym
+cargo run --bin powderfinger -- gym all
+cargo run --bin powderfinger -- gym level 8
+cargo run --bin powderfinger -- gym benchmark all
+cargo run --bin powderfinger -- gym improve
 
 # Generate all reference killchains
 cargo run --bin powderfinger -- pipeline all --output-dir ./deploy
 
 # Validate generated Terraform
 cargo run --bin powderfinger -- validate ./deploy --all
-
-# Recipe runner (YAML workflow execution)
-cargo run --bin powderfinger -- recipe list
-cargo run --bin powderfinger -- recipe show cwe-analysis
-cargo run --bin powderfinger -- recipe run cwe-analysis --var input=CWE-532 --execute
 ```
+
+## Scenario Command
+
+The `scenario` command resolves natural language descriptions to CWE-backed Terraform:
+
+```bash
+# 4-pass resolution: direct CWE → OWASP category → concept keywords → fuzzy search
+powderfinger scenario "buffer overflow leading to remote code execution"
+powderfinger scenario "OWASP A01 broken access control"
+powderfinger scenario "credential stuffing attack chain" -a generate
+powderfinger scenario "data exfiltration via misconfigured storage" -a deploy
+```
+
+Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, SSTI, prototype pollution, buffer overflow, and more.
+
+## Detection Gym (pf-gym)
+
+Progressive detection evaluation with 12 D-levels:
+
+| Level | Test | Threshold |
+|-------|------|-----------|
+| D1 | CWE classification | ≥80% F1 |
+| D2 | Resource localization | ≥70% accuracy |
+| D3 | Phase assignment | ≥60% coverage |
+| D4 | Connection detection | ≥50% recall |
+| D5 | Full chain detection | ≥70% all metrics |
+| D6 | Nationfirst reference scenarios | ≥60% phase coverage |
+| D7 | Ridgeline reference scenarios | ≥60% phase coverage |
+| D8 | Negative-case specificity | ≤5% FP rate |
+| D9 | Severity calibration | ≥75% accuracy |
+| D10 | Cross-evaluation (both scenarios) | ≥50% both |
+| D11 | Regression detection | No score regression |
+| D12 | Stability over 5+ runs | Consistent results |
 
 ## Reference Killchains
 
-Powderfinger includes real reference killchains from MSecADAPT:
+Real reference killchains from MSecADAPT:
 
-- **Nationfirst (Eval A)**: 6 kill chains (S1-EX-01/02, S1-PA-01/02, S1-KV-01/02) — mailbox access, app registration abuse, role escalation, Key Vault exfiltration
-- **Ridgeline (Eval B)**: 6 kill chains (S2-EX-01/02, S2-PA-01/02, S2-KV-01/02) — PIM abuse, group ownership takeover, VM managed identity abuse
+- **Nationfirst (Eval A)**: 6 chains — mailbox access, app registration abuse, role escalation, Key Vault exfiltration
+- **Ridgeline (Eval B)**: 6 chains — PIM abuse, group ownership takeover, VM managed identity abuse
 
-Each chain maps ATT&CK techniques to CWEs, plans terrain, generates Terraform, and composes into deployable killchains.
+All 12 chains pass `terraform validate`.
 
-## Supported Resources
+## OWASP Coverage
 
-**Infrastructure**: ResourceGroup, KeyVault, WebApp, FunctionApp, StorageAccount, SqlDatabase, LogAnalytics, VirtualNetwork, Subnet, ManagedIdentity, RoleAssignment
+**215/215 CWEs** across all OWASP Top 10:2025 categories:
 
-**Identity (Entra ID)**: EntraIdUser, EntraIdGroup, AppRegistration, EntraIdDirectoryRole, ExchangeOnlineMailbox, LogicApp, PimRoleAssignment, AccessPolicy
+| Category | CWEs |
+|----------|------|
+| A01 Broken Access Control | 34 |
+| A02 Cryptographic Failures | 18 |
+| A03 Injection | 33 |
+| A04 Insecure Design | 13 |
+| A05 Security Misconfiguration | 12 |
+| A06 Vulnerable Components | 5 |
+| A07 Auth Failures | 14 |
+| A08 Data Integrity Failures | 12 |
+| A09 Logging Failures | 4 |
+| A10 SSRF | 1 |
+| Cross-cutting | 69 |
 
-## Evaluation Framework
-
-Progressive evaluation levels (L1-L12) measure system fitness:
+## Evaluation Framework (pf-eval)
 
 | Level | Test | Target |
 |-------|------|--------|
-| L1 | CWE Lookup | 100% accuracy |
-| L2 | CWE Analysis from NL | ≥80% accuracy |
-| L3 | Resource Planning | Correct resource types |
-| L4 | Misconfig Reasoning | Correct vulnerability config |
-| L5 | Terraform Generation | Valid HCL output |
-| L6 | Template Validation | `terraform validate` passes (12/12 chains ✅) |
-| L7-L8 | Single Weakness Deploy+Verify | Deploys and is exploitable |
-| L9 | Killchain Composition | Multi-step template merges |
-| L10 | Nationfirst Killchain | All 6 chains generate correctly |
-| L11 | Ridgeline Killchain | All 6 chains generate correctly |
-| L12 | Cross-Killchain Validation | All 12 chains, dedup, HCL valid |
+| L1-L2 | CWE Lookup + NL Analysis | 100%/≥80% |
+| L3-L4 | Resource Planning + Misconfig | Correct types + vulns |
+| L5-L6 | Terraform Generation + Validation | Valid HCL, 12/12 ✅ |
+| L7-L8 | Deploy + Verify | Exploitable weakness |
+| L9-L12 | Killchain Composition + Cross-Validation | All 12 chains |
+
+## Detection Agents
+
+| Agent | Role |
+|-------|------|
+| Posture Mapper | Map security posture of generated templates |
+| IAM Path Analyst | Trace privilege escalation and lateral movement |
+| Credential Chain Analyst | Track secret lifecycle and exposure |
+| Misconfig Auditor | Compare configs against CIS/OWASP baselines |
+| Attack Path Synthesizer | Compose findings into ordered attack paths |
 
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: ~87%)
+- Test coverage ≥ 70% (current: 530+ tests)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
+- Never push to main — feature branch → PR → squash merge
 
 ## Dependencies
 
@@ -162,8 +226,6 @@ Built on the [amplihack](https://github.com/rysweet) ecosystem:
 - **amplihack-recipe-runner** — YAML workflow orchestration
 - **skwaq** — CWE knowledge graph (900+ CWEs)
 - **agent-kgpacks** — Knowledge graph packs
-- **amplihack-memory-lib** — Agent memory system
-- **amplihack-rs** — Rust crate ecosystem (security, safety, fleet, hive, remote)
 
 ## License
 
