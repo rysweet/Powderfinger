@@ -12,6 +12,8 @@ mod owasp_cmd;
 mod probe_cmd;
 mod recipe_agents;
 pub mod recipe_cmd;
+mod scenario_cmd;
+mod scenario_resolver;
 mod validate_cmd;
 
 #[derive(Parser)]
@@ -114,6 +116,17 @@ enum Commands {
     Owasp {
         #[command(subcommand)]
         action: OwaspAction,
+    },
+    /// Generate killchain from a natural language attack scenario
+    Scenario {
+        /// Attack description, vulnerability keywords, or OWASP categories
+        description: String,
+        /// Output directory for terraform files
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        /// Action: resolve (show plan), generate (write terraform), deploy (apply to Azure)
+        #[arg(short, long, default_value = "resolve")]
+        action: String,
     },
 }
 
@@ -323,6 +336,11 @@ async fn main() -> Result<()> {
             }
         }
         Commands::Owasp { action } => owasp_cmd::run(action)?,
+        Commands::Scenario {
+            description,
+            output_dir,
+            action,
+        } => scenario_cmd::run(&description, &output_dir, &action)?,
     }
 
     Ok(())
