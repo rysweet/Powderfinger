@@ -28,13 +28,8 @@ pub fn run(description: &str, output_dir: &str, action: &str) -> Result<()> {
         "generate" => generate_scenario(&scenario, output_dir),
         "deploy" => {
             generate_scenario(&scenario, output_dir)?;
-            let chain_dir = format!("{output_dir}/{}", scenario.name);
-            println!(
-                "\n  To deploy: powderfinger deploy-pipeline {} -a apply",
-                scenario.name
-            );
-            println!("  Chain dir: {chain_dir}");
-            Ok(())
+            println!("\n=== Deploying to Azure ===");
+            crate::deploy_cmd::deploy_pipeline(&scenario.name, output_dir, "apply", None)
         }
         _ => anyhow::bail!("Unknown action: {action}. Use: resolve, generate, deploy"),
     }
@@ -136,6 +131,16 @@ fn generate_scenario(scenario: &ResolvedScenario, output_dir: &str) -> Result<()
         killchain.step_count(),
         killchain.connections.len()
     );
+
+    // Validate terraform if available
+    let tf = pf_deployer::TerraformCli::new();
+    if tf.is_available() {
+        let chain_path = std::path::Path::new(&chain_dir);
+        match tf.init(chain_path).and_then(|_| tf.validate(chain_path)) {
+            Ok(output) => println!("  Terraform:  ✓ valid\n{output}"),
+            Err(e) => println!("  Terraform:  ⚠ validation failed: {e}"),
+        }
+    }
 
     Ok(())
 }
