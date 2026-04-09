@@ -48,6 +48,7 @@ impl KillchainComposer {
                 prerequisites: prev_step_id.iter().cloned().collect(),
                 outputs: vec![format!("{}_output", step_id)],
                 order: (order + 1) as u32,
+                expected_resources: vec![],
             };
 
             // Auto-generate connections between sequential steps
@@ -57,6 +58,7 @@ impl KillchainComposer {
                     to_step: step_id.clone(),
                     data_flow: format!("{}_output", prev_id),
                     description: format!("{:?} feeds into {:?}", phase_short_name(&phase), step_id),
+                    alternatives: vec![],
                 };
                 killchain.add_connection(connection);
             }
@@ -292,6 +294,7 @@ mod tests {
             prerequisites: vec!["B".into()],
             outputs: vec![],
             order: 1,
+            expected_resources: vec![],
         });
         kc.add_step(KillchainStep {
             id: "B".into(),
@@ -300,6 +303,7 @@ mod tests {
             prerequisites: vec!["A".into()],
             outputs: vec![],
             order: 2,
+            expected_resources: vec![],
         });
         let result = composer.validate_ordering(&kc);
         assert!(result.is_err());

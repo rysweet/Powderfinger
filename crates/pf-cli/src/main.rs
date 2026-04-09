@@ -7,6 +7,7 @@ mod deploy_cmd;
 mod eval_runner;
 mod feedback_cmd;
 mod flashcard_cmd;
+mod gym_cmd;
 mod multi_chain_cmd;
 mod owasp_cmd;
 mod probe_cmd;
@@ -128,6 +129,11 @@ enum Commands {
         #[arg(short, long, default_value = "resolve")]
         action: String,
     },
+    /// Detection evaluation gym — D-series levels
+    Gym {
+        #[command(subcommand)]
+        action: GymAction,
+    },
 }
 
 #[derive(Subcommand)]
@@ -217,6 +223,25 @@ enum OwaspAction {
         #[arg(short, long, default_value = "generate")]
         action: String,
     },
+}
+
+#[derive(Subcommand)]
+enum GymAction {
+    /// Run D-series detection eval at a specific level
+    Level {
+        /// Detection level (1-12)
+        level: u32,
+    },
+    /// Run all D-levels up to max
+    All {
+        /// Max level to run (default: 5)
+        #[arg(short, long, default_value = "5")]
+        max: u32,
+    },
+    /// Run gym against the eval-c secret chain
+    SecretChain,
+    /// Show negative corpus statistics
+    Negatives,
 }
 
 #[tokio::main]
@@ -341,6 +366,12 @@ async fn main() -> Result<()> {
             output_dir,
             action,
         } => scenario_cmd::run(&description, &output_dir, &action)?,
+        Commands::Gym { action } => match action {
+            GymAction::Level { level } => gym_cmd::run_level(level)?,
+            GymAction::All { max } => gym_cmd::run_all_levels(max)?,
+            GymAction::SecretChain => gym_cmd::run_secret_chain()?,
+            GymAction::Negatives => gym_cmd::show_negative_corpus()?,
+        },
     }
 
     Ok(())

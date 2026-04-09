@@ -1,0 +1,26 @@
+//! pf-gym — Detection evaluation harness for Powderfinger killchains.
+//!
+//! Scores detection fitness against killchain ground truth using:
+//! - Per-CWE precision/recall/F1
+//! - Phase coverage (fraction of KillchainPhases detected)
+//! - Connection recall (fraction of StepConnections identified)
+//! - Resource localization accuracy
+//! - Severity calibration
+//! - False-positive rate on hardened negative cases
+//!
+//! D-series levels (D1–D12) parallel L-series generation levels in pf-eval.
+
+pub mod case;
+pub mod history;
+pub mod levels;
+pub mod negative;
+pub mod runner;
+pub mod scorer;
+
+// Re-export key types for convenience
+pub use case::{CaseManifest, GymCase, KillchainCaseBuilder};
+pub use history::{GymRunRecord, RunHistory, ScoreDelta};
+pub use levels::{DetectionLevel, DetectionLevelResult, eval_detection_level};
+pub use negative::{HardenedCase, generate_hardened_cases};
+pub use runner::{DetectorType, GymConfig, GymRunResult, GymRunner};
+pub use scorer::{DetectionFinding, GymScore, GymScorer};

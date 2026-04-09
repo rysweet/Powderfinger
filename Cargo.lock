@@ -562,6 +562,7 @@ dependencies = [
  "pf-cwe",
  "pf-deployer",
  "pf-eval",
+ "pf-gym",
  "pf-terraform",
  "pf-terrain",
  "pf-types",
@@ -634,6 +635,28 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tracing",
+]
+
+[[package]]
+name = "pf-gym"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "hex",
+ "pf-catalog",
+ "pf-composer",
+ "pf-cwe",
+ "pf-deployer",
+ "pf-eval",
+ "pf-terraform",
+ "pf-terrain",
+ "pf-types",
+ "pf-validator",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
 ]
 
 [[package]]

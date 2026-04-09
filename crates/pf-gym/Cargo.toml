@@ -1,0 +1,27 @@
+[package]
+name = "pf-gym"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Detection evaluation harness — scores detection fitness against Powderfinger killchain ground truth"
+
+[dependencies]
+pf-types = { workspace = true }
+pf-cwe = { workspace = true }
+pf-terrain = { workspace = true }
+pf-terraform = { workspace = true }
+pf-composer = { workspace = true }
+pf-deployer = { workspace = true }
+pf-validator = { workspace = true }
+pf-catalog = { workspace = true }
+pf-eval = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

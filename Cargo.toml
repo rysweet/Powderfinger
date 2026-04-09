@@ -10,6 +10,7 @@ members = [
     "crates/pf-validator",
     "crates/pf-catalog",
     "crates/pf-eval",
+    "crates/pf-gym",
     "crates/pf-cli",
 ]
 
@@ -47,3 +48,4 @@ pf-deployer = { path = "crates/pf-deployer" }
 pf-validator = { path = "crates/pf-validator" }
 pf-catalog = { path = "crates/pf-catalog" }
 pf-eval = { path = "crates/pf-eval" }
+pf-gym = { path = "crates/pf-gym" }

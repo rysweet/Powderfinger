@@ -127,6 +127,7 @@ mod tests {
             prerequisites: vec![],
             outputs: vec![],
             order: 1,
+            expected_resources: vec![],
         });
         kc.add_step(KillchainStep {
             id: "s2".into(),
@@ -135,6 +136,7 @@ mod tests {
             prerequisites: vec!["s1".into()],
             outputs: vec![],
             order: 2,
+            expected_resources: vec![],
         });
         kc
     }
@@ -225,6 +227,7 @@ mod tests {
             prerequisites: vec![],
             outputs: vec![],
             order: 1,
+            expected_resources: vec![],
         });
         let validator = Validator::new();
         // Should not panic — just returns empty or generic probes

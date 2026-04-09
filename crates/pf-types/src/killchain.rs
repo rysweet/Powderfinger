@@ -28,6 +28,9 @@ pub struct StepConnection {
     pub to_step: String,
     pub data_flow: String,
     pub description: String,
+    /// Alternative valid paths for the same transition (for scoring flexibility)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternatives: Vec<StepConnection>,
 }
 
 /// A single step in a killchain
@@ -39,6 +42,9 @@ pub struct KillchainStep {
     pub prerequisites: Vec<String>,
     pub outputs: Vec<String>,
     pub order: u32,
+    /// Azure resource names expected from the terrain planner
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expected_resources: Vec<String>,
 }
 
 /// A composed killchain — one or more weaknesses arranged as an attack sequence
@@ -110,6 +116,7 @@ mod tests {
             prerequisites: vec![],
             outputs: vec![],
             order,
+            expected_resources: vec![],
         }
     }
 
@@ -159,6 +166,7 @@ mod tests {
             to_step: "s2".into(),
             data_flow: "extracted_secret".into(),
             description: "Secret from logs feeds credential access".into(),
+            alternatives: vec![],
         };
         let json = serde_json::to_string(&conn).unwrap();
         let parsed: StepConnection = serde_json::from_str(&json).unwrap();
