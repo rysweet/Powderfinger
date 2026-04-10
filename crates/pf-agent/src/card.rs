@@ -1,0 +1,188 @@
+//! AgentCard — agent definition loaded from markdown files in agents/.
+
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// An agent's definition, parsed from its markdown card.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentCard {
+    pub name: String,
+    pub role: String,
+    pub system_prompt: String,
+    pub model: String,
+    pub tools: Vec<String>,
+    pub team: Option<String>,
+    pub max_tokens: u32,
+    pub temperature: f32,
+}
+
+impl AgentCard {
+    /// Load an agent card from a markdown file.
+    ///
+    /// Parses YAML frontmatter (between `---` delimiters) for structured fields,
+    /// and uses the remaining content as the system prompt.
+    pub fn from_file(path: &Path) -> Result<Self, String> {
+        let content = std::fs::read_to_string(path)
+            .map_err(|e| format!("Cannot read {}: {e}", path.display()))?;
+        Self::parse(&content, path)
+    }
+
+    /// Parse agent card from markdown content.
+    pub fn parse(content: &str, source: &Path) -> Result<Self, String> {
+        let name = source
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+
+        // Try to extract YAML frontmatter
+        let (frontmatter, body) = extract_frontmatter(content);
+
+        let mut card = if let Some(fm) = frontmatter {
+            serde_yaml::from_str::<PartialCard>(&fm)
+                .map_err(|e| format!("Bad frontmatter in {}: {e}", source.display()))?
+                .into_card(name.clone())
+        } else {
+            AgentCard {
+                name: name.clone(),
+                role: extract_heading(content).unwrap_or_else(|| name.clone()),
+                system_prompt: String::new(),
+                model: "gpt-4o".into(),
+                tools: vec![],
+                team: None,
+                max_tokens: 4096,
+                temperature: 0.3,
+            }
+        };
+
+        card.system_prompt = body.trim().to_string();
+        if card.system_prompt.is_empty() {
+            card.system_prompt = content.trim().to_string();
+        }
+
+        Ok(card)
+    }
+
+    /// Load all agent cards from a directory.
+    pub fn load_all(agents_dir: &Path) -> Result<Vec<Self>, String> {
+        let mut cards = Vec::new();
+        let entries = std::fs::read_dir(agents_dir)
+            .map_err(|e| format!("Cannot read {}: {e}", agents_dir.display()))?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "md") {
+                match Self::from_file(&path) {
+                    Ok(card) => cards.push(card),
+                    Err(e) => tracing::warn!("Skipping {}: {e}", path.display()),
+                }
+            }
+        }
+        cards.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(cards)
+    }
+}
+
+/// Partial card from YAML frontmatter.
+#[derive(Deserialize)]
+struct PartialCard {
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
+    tools: Vec<String>,
+    #[serde(default)]
+    team: Option<String>,
+    #[serde(default)]
+    max_tokens: Option<u32>,
+    #[serde(default)]
+    temperature: Option<f32>,
+}
+
+impl PartialCard {
+    fn into_card(self, name: String) -> AgentCard {
+        AgentCard {
+            role: self.role.unwrap_or_else(|| name.clone()),
+            name,
+            system_prompt: String::new(),
+            model: self.model.unwrap_or_else(|| "gpt-4o".into()),
+            tools: self.tools,
+            team: self.team,
+            max_tokens: self.max_tokens.unwrap_or(4096),
+            temperature: self.temperature.unwrap_or(0.3),
+        }
+    }
+}
+
+fn extract_frontmatter(content: &str) -> (Option<String>, String) {
+    if !content.starts_with("---") {
+        return (None, content.to_string());
+    }
+    if let Some(end) = content[3..].find("---") {
+        let fm = content[3..3 + end].trim().to_string();
+        let body = content[3 + end + 3..].to_string();
+        (Some(fm), body)
+    } else {
+        (None, content.to_string())
+    }
+}
+
+fn extract_heading(content: &str) -> Option<String> {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some(heading) = trimmed.strip_prefix("# ") {
+            return Some(heading.trim().to_string());
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_without_frontmatter() {
+        let md = "# Vulnerability Hunter\n\nYou are a vuln hunter agent.";
+        let card = AgentCard::parse(md, Path::new("vuln-hunter.md")).unwrap();
+        assert_eq!(card.name, "vuln-hunter");
+        assert_eq!(card.role, "Vulnerability Hunter");
+        assert!(card.system_prompt.contains("vuln hunter agent"));
+        assert_eq!(card.model, "gpt-4o");
+    }
+
+    #[test]
+    fn test_parse_with_frontmatter() {
+        let md = "---\nrole: Scanner\nmodel: gpt-4o-mini\ntools:\n  - azure\n  - terraform\ntemperature: 0.1\n---\n# Tenant Scanner\n\nScan Azure tenants.";
+        let card = AgentCard::parse(md, Path::new("tenant-scanner.md")).unwrap();
+        assert_eq!(card.name, "tenant-scanner");
+        assert_eq!(card.role, "Scanner");
+        assert_eq!(card.model, "gpt-4o-mini");
+        assert_eq!(card.tools, vec!["azure", "terraform"]);
+        assert!((card.temperature - 0.1).abs() < 0.01);
+        assert!(card.system_prompt.contains("Scan Azure"));
+    }
+
+    #[test]
+    fn test_extract_frontmatter() {
+        let (fm, body) = extract_frontmatter("---\nkey: val\n---\nbody text");
+        assert_eq!(fm.unwrap(), "key: val");
+        assert!(body.contains("body text"));
+    }
+
+    #[test]
+    fn test_extract_frontmatter_none() {
+        let (fm, body) = extract_frontmatter("no frontmatter here");
+        assert!(fm.is_none());
+        assert_eq!(body, "no frontmatter here");
+    }
+
+    #[test]
+    fn test_extract_heading() {
+        assert_eq!(
+            extract_heading("# My Agent\nstuff"),
+            Some("My Agent".into())
+        );
+        assert_eq!(extract_heading("no heading"), None);
+    }
+}

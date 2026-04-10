@@ -10,3 +10,7 @@
 *.tfstate.backup
 .terraform.lock.hcl
 .pf-gym-history.json
+logs/
+outputs/
+.claude/runtime/
+*.bak

@@ -1,0 +1,74 @@
+//! pf-investigate — Cloud weakness investigation orchestrator.
+//!
+//! Coordinates multi-agent workflows to investigate Azure tenants for
+//! security weaknesses, producing structured findings with CWE mappings
+//! and remediation recommendations.
+
+pub mod orchestrator;
+pub mod report;
+
+use pf_workflow::WorkflowPattern;
+use serde::{Deserialize, Serialize};
+
+/// Configuration for a tenant investigation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InvestigationConfig {
+    pub tenant_id: String,
+    pub subscription_filter: Option<Vec<String>>,
+    pub resource_group_filter: Option<Vec<String>>,
+    pub pattern: WorkflowPattern,
+    pub agents_dir: String,
+    pub max_depth: u32,
+}
+
+impl InvestigationConfig {
+    pub fn new(tenant_id: &str) -> Self {
+        Self {
+            tenant_id: tenant_id.into(),
+            subscription_filter: None,
+            resource_group_filter: None,
+            pattern: WorkflowPattern::Pipeline,
+            agents_dir: "agents".into(),
+            max_depth: 3,
+        }
+    }
+
+    pub fn with_pattern(mut self, pattern: WorkflowPattern) -> Self {
+        self.pattern = pattern;
+        self
+    }
+}
+
+/// Summary of an investigation run.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InvestigationSummary {
+    pub tenant_id: String,
+    pub pattern: WorkflowPattern,
+    pub resources_scanned: usize,
+    pub findings_count: usize,
+    pub critical_count: usize,
+    pub high_count: usize,
+    pub medium_count: usize,
+    pub low_count: usize,
+    pub total_cost_usd: f64,
+    pub duration_ms: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_defaults() {
+        let cfg = InvestigationConfig::new("tenant-abc");
+        assert_eq!(cfg.tenant_id, "tenant-abc");
+        assert_eq!(cfg.pattern, WorkflowPattern::Pipeline);
+        assert_eq!(cfg.max_depth, 3);
+    }
+
+    #[test]
+    fn test_config_with_pattern() {
+        let cfg = InvestigationConfig::new("t1").with_pattern(WorkflowPattern::Debate);
+        assert_eq!(cfg.pattern, WorkflowPattern::Debate);
+    }
+}

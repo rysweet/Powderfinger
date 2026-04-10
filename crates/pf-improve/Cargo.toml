@@ -1,0 +1,24 @@
+[package]
+name = "pf-improve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pf-types = { path = "../pf-types" }
+pf-agent = { path = "../pf-agent" }
+pf-workflow = { path = "../pf-workflow" }
+pf-gym = { path = "../pf-gym" }
+pf-investigate = { path = "../pf-investigate" }
+pf-otel = { path = "../pf-otel" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

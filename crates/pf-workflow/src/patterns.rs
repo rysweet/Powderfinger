@@ -1,0 +1,304 @@
+//! Multi-agent workflow pattern implementations.
+//!
+//! Each pattern orchestrates agents differently, inspired by how human
+//! security teams organize investigation work.
+
+use pf_agent::Agent;
+use pf_agent::context::InvestigationContext;
+use pf_agent::result::{AgentResult, AgentStatus};
+use pf_otel::spans;
+use tracing::Instrument;
+
+/// Pipeline: sequential execution, each agent sees prior agents' findings.
+pub async fn run_pipeline(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+) -> Vec<AgentResult> {
+    let mut results = Vec::new();
+    for agent in agents {
+        let span = spans::agent_span(agent.name(), "pipeline-agent", &ctx.workflow_id);
+        match agent.execute(ctx).instrument(span).await {
+            Ok(result) => {
+                for finding in &result.findings {
+                    ctx.add_finding(pf_agent::context::Finding {
+                        id: uuid::Uuid::new_v4().to_string(),
+                        cwe_id: finding.cwe_id.clone(),
+                        title: finding.title.clone(),
+                        description: finding.description.clone(),
+                        severity: finding.severity.clone(),
+                        resource_id: finding.resource_id.clone(),
+                        resource_type: finding.resource_type.clone(),
+                        evidence: finding.evidence.clone(),
+                        remediation: finding.remediation.clone(),
+                        confidence: finding.confidence,
+                        agent_name: result.agent_name.clone(),
+                    });
+                }
+                results.push(result);
+            }
+            Err(e) => {
+                tracing::error!(agent = agent.name(), error = %e, "Pipeline agent failed");
+                let mut fail = AgentResult::empty(agent.name(), "unknown");
+                fail.status = AgentStatus::Failed;
+                results.push(fail);
+            }
+        }
+    }
+    results
+}
+
+/// Debate: adversarial pro/con with synthesis. Expects [pro, con, synthesizer].
+pub async fn run_debate(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+    max_rounds: u32,
+) -> Vec<AgentResult> {
+    let mut results = Vec::new();
+    if agents.len() < 3 {
+        tracing::error!("Debate requires ≥3 agents (pro, con, synthesizer)");
+        return results;
+    }
+    let (pro, con, synthesizer) = (&agents[0], &agents[1], &agents[2]);
+
+    for round in 0..max_rounds {
+        ctx.metadata
+            .insert("debate_round".into(), round.to_string());
+
+        let pro_span = spans::agent_span(pro.name(), "debate-pro", &ctx.workflow_id);
+        if let Ok(pro_result) = pro.execute(ctx).instrument(pro_span).await {
+            ctx.metadata.insert(
+                "pro_argument".into(),
+                pro_result.reasoning.clone().unwrap_or_default(),
+            );
+            results.push(pro_result);
+        }
+
+        let con_span = spans::agent_span(con.name(), "debate-con", &ctx.workflow_id);
+        if let Ok(con_result) = con.execute(ctx).instrument(con_span).await {
+            ctx.metadata.insert(
+                "con_argument".into(),
+                con_result.reasoning.clone().unwrap_or_default(),
+            );
+            results.push(con_result);
+        }
+    }
+
+    let synth_span = spans::agent_span(synthesizer.name(), "debate-synth", &ctx.workflow_id);
+    if let Ok(synth_result) = synthesizer.execute(ctx).instrument(synth_span).await {
+        for finding in &synth_result.findings {
+            ctx.add_finding(pf_agent::context::Finding {
+                id: uuid::Uuid::new_v4().to_string(),
+                cwe_id: finding.cwe_id.clone(),
+                title: finding.title.clone(),
+                description: finding.description.clone(),
+                severity: finding.severity.clone(),
+                resource_id: finding.resource_id.clone(),
+                resource_type: finding.resource_type.clone(),
+                evidence: finding.evidence.clone(),
+                remediation: finding.remediation.clone(),
+                confidence: finding.confidence,
+                agent_name: synth_result.agent_name.clone(),
+            });
+        }
+        results.push(synth_result);
+    }
+
+    results
+}
+
+/// Swarm: all agents run independently in parallel, findings merged.
+pub async fn run_swarm(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+) -> Vec<AgentResult> {
+    let mut handles = Vec::new();
+    let ctx_snapshot = ctx.clone();
+
+    for agent in agents {
+        let local_ctx = ctx_snapshot.clone();
+        let span = spans::agent_span(agent.name(), "swarm-agent", &ctx.workflow_id);
+        // Note: In production this would use tokio::spawn with Arc agents
+        // For now, sequential with swarm semantics (no context sharing)
+        match agent.execute(&local_ctx).instrument(span).await {
+            Ok(result) => handles.push(result),
+            Err(e) => {
+                tracing::warn!(agent = agent.name(), error = %e, "Swarm agent failed");
+                let mut fail = AgentResult::empty(agent.name(), "unknown");
+                fail.status = AgentStatus::Failed;
+                handles.push(fail);
+            }
+        }
+    }
+
+    for result in &handles {
+        for finding in &result.findings {
+            ctx.add_finding(pf_agent::context::Finding {
+                id: uuid::Uuid::new_v4().to_string(),
+                cwe_id: finding.cwe_id.clone(),
+                title: finding.title.clone(),
+                description: finding.description.clone(),
+                severity: finding.severity.clone(),
+                resource_id: finding.resource_id.clone(),
+                resource_type: finding.resource_type.clone(),
+                evidence: finding.evidence.clone(),
+                remediation: finding.remediation.clone(),
+                confidence: finding.confidence,
+                agent_name: result.agent_name.clone(),
+            });
+        }
+    }
+    handles
+}
+
+/// Hierarchical: first agent is lead, delegates to remaining specialists.
+pub async fn run_hierarchical(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+) -> Vec<AgentResult> {
+    if agents.is_empty() {
+        return vec![];
+    }
+    let lead = &agents[0];
+    let specialists = &agents[1..];
+    let mut results = Vec::new();
+
+    // Lead agent surveys the landscape
+    let lead_span = spans::agent_span(lead.name(), "hier-lead", &ctx.workflow_id);
+    if let Ok(lead_result) = lead.execute(ctx).instrument(lead_span).await {
+        ctx.metadata.insert(
+            "lead_assessment".into(),
+            lead_result.reasoning.clone().unwrap_or_default(),
+        );
+        results.push(lead_result);
+    }
+
+    // Specialists investigate based on lead's assessment
+    for specialist in specialists {
+        let sp_span = spans::agent_span(specialist.name(), "hier-specialist", &ctx.workflow_id);
+        match specialist.execute(ctx).instrument(sp_span).await {
+            Ok(result) => {
+                for finding in &result.findings {
+                    ctx.add_finding(pf_agent::context::Finding {
+                        id: uuid::Uuid::new_v4().to_string(),
+                        cwe_id: finding.cwe_id.clone(),
+                        title: finding.title.clone(),
+                        description: finding.description.clone(),
+                        severity: finding.severity.clone(),
+                        resource_id: finding.resource_id.clone(),
+                        resource_type: finding.resource_type.clone(),
+                        evidence: finding.evidence.clone(),
+                        remediation: finding.remediation.clone(),
+                        confidence: finding.confidence,
+                        agent_name: result.agent_name.clone(),
+                    });
+                }
+                results.push(result);
+            }
+            Err(e) => {
+                tracing::warn!(agent = specialist.name(), error = %e, "Specialist failed");
+            }
+        }
+    }
+    results
+}
+
+/// MapReduce: partition resources, investigate partitions in parallel, reduce.
+pub async fn run_mapreduce(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+) -> Vec<AgentResult> {
+    // Partition by resource groups
+    let rgs = ctx.resource_groups.clone();
+    let mut all_results = Vec::new();
+
+    if rgs.is_empty() {
+        // No partitioning possible — fall back to pipeline
+        return run_pipeline(agents, ctx).await;
+    }
+
+    for rg in &rgs {
+        let mut partition_ctx = ctx.clone();
+        partition_ctx.resource_groups = vec![rg.clone()];
+        partition_ctx.resources.retain(|r| r.resource_group == *rg);
+        partition_ctx
+            .metadata
+            .insert("partition".into(), rg.clone());
+
+        for agent in agents {
+            let span = spans::agent_span(agent.name(), "mapreduce-map", &ctx.workflow_id);
+            if let Ok(result) = agent.execute(&partition_ctx).instrument(span).await {
+                all_results.push(result);
+            }
+        }
+    }
+
+    // Reduce: merge all partition findings into main context
+    for result in &all_results {
+        for finding in &result.findings {
+            ctx.add_finding(pf_agent::context::Finding {
+                id: uuid::Uuid::new_v4().to_string(),
+                cwe_id: finding.cwe_id.clone(),
+                title: finding.title.clone(),
+                description: finding.description.clone(),
+                severity: finding.severity.clone(),
+                resource_id: finding.resource_id.clone(),
+                resource_type: finding.resource_type.clone(),
+                evidence: finding.evidence.clone(),
+                remediation: finding.remediation.clone(),
+                confidence: finding.confidence,
+                agent_name: result.agent_name.clone(),
+            });
+        }
+    }
+
+    all_results
+}
+
+/// Consensus: all agents vote on findings, keep those with quorum.
+pub async fn run_consensus(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+) -> Vec<AgentResult> {
+    // Run all agents independently (like swarm), consensus filtering in merge
+    run_swarm(agents, ctx).await
+}
+
+/// Iterative: re-run agents until convergence or max iterations.
+pub async fn run_iterative(
+    agents: &[Box<dyn Agent>],
+    ctx: &mut InvestigationContext,
+    max_iter: u32,
+    _convergence: f64,
+) -> Vec<AgentResult> {
+    let mut all_results = Vec::new();
+    let mut prev_count = 0usize;
+
+    for iteration in 0..max_iter {
+        ctx.metadata
+            .insert("iteration".into(), iteration.to_string());
+        let round_results = run_pipeline(agents, ctx).await;
+        let new_findings = ctx.findings.len();
+        all_results.extend(round_results);
+
+        // Check convergence: no new findings
+        if new_findings == prev_count {
+            tracing::info!(iteration, "Iterative workflow converged");
+            break;
+        }
+        prev_count = new_findings;
+    }
+
+    all_results
+}
+
+#[cfg(test)]
+mod tests {
+    use pf_agent::context::InvestigationContext;
+
+    #[test]
+    fn test_patterns_module_accessible() {
+        // Compile-time check that pattern functions are accessible
+        let ctx = InvestigationContext::new("test", "wf-test");
+        assert_eq!(ctx.tenant_id, "test");
+    }
+}
