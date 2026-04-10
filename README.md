@@ -11,9 +11,10 @@ Powderfinger is a multiagent Rust system that takes descriptions of security wea
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
 5. **Deploys** composed killchains to Azure with exploit probes and validation
-6. **Evaluates** detection quality via the pf-gym D1-D12 progressive harness
-7. **Improves** agent prompts via self-improvement loop with failure analysis
-8. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
+6. **Evaluates** detection quality via the pf-gym D1-D15 progressive harness
+7. **Investigates** existing Azure tenants for cloud weaknesses using multiagent patterns
+8. **Improves** agent prompts via self-improvement loop with failure analysis
+9. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
 
 ## Architecture
 
@@ -54,13 +55,14 @@ graph TD
         G2["D6-D7: Reference Scenarios"]
         G3["D8-D10: Cross-Evaluation"]
         G4["D11-D12: Regression Tracking"]
-        G5["Self-Improvement Loop"]
-        G1 --> G2 --> G3 --> G4
-        G4 --> G5
+        G5["D13-D15: Investigation Quality"]
+        G6["Self-Improvement Loop"]
+        G1 --> G2 --> G3 --> G4 --> G5
+        G5 --> G6
     end
 
     D8 --> Gym
-    G5 -->|"prompt proposals"| MW
+    G6 -->|"prompt proposals"| MW
 
     subgraph Agents["Detection Agents"]
         A1["Posture Mapper"]
@@ -85,7 +87,7 @@ graph TD
 | `pf-deployer` | Azure deployment via Terraform |
 | `pf-validator` | Deployment validation and exploit probes |
 | `pf-eval` | L1-L12 progressive evaluation framework |
-| `pf-gym` | D1-D12 detection evaluation harness with benchmarks |
+| `pf-gym` | D1-D15 detection evaluation harness with benchmarks |
 | `pf-otel` | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
 | `pf-agent` | Agent runtime (trait, cards, LLM client, tools) |
 | `pf-workflow` | 7 multiagent patterns (pipeline, debate, swarm, etc.) |
@@ -99,7 +101,7 @@ graph TD
 # Build
 cargo build
 
-# Run tests (590+ tests)
+# Run tests (637+ tests)
 cargo test
 
 # Analyze a CWE
@@ -126,6 +128,9 @@ cargo run --bin powderfinger -- eval --level 12
 # Detection gym
 cargo run --bin powderfinger -- gym all
 cargo run --bin powderfinger -- gym level 8
+cargo run --bin powderfinger -- gym level 13   # Investigation finding coverage
+cargo run --bin powderfinger -- gym level 14   # False positive rate
+cargo run --bin powderfinger -- gym level 15   # Remediation quality
 cargo run --bin powderfinger -- gym benchmark all
 cargo run --bin powderfinger -- gym improve
 
@@ -136,7 +141,7 @@ cargo run --bin powderfinger -- investigate run TENANT_ID --pattern debate -o ./
 
 # Self-improvement loop
 cargo run --bin powderfinger -- improve run --target 10
-cargo run --bin powderfinger -- improve climb --target 12 --max-cycles 5
+cargo run --bin powderfinger -- improve climb --target 15 --max-cycles 5
 cargo run --bin powderfinger -- improve history
 
 # OTEL dashboard
@@ -166,7 +171,7 @@ Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, SST
 
 ## Detection Gym (pf-gym)
 
-Progressive detection evaluation with 12 D-levels:
+Progressive detection evaluation with 15 D-levels:
 
 | Level | Test | Threshold |
 |-------|------|-----------|
@@ -182,6 +187,9 @@ Progressive detection evaluation with 12 D-levels:
 | D10 | Cross-evaluation (both scenarios) | ≥50% both |
 | D11 | Regression detection | No score regression |
 | D12 | Stability over 5+ runs | Consistent results |
+| D13 | Investigation finding coverage | ≥60% CWE recall |
+| D14 | False positive rate | ≤10% against clean resources |
+| D15 | Remediation quality | ≥80% with ≥20 char guidance |
 
 ## Reference Killchains
 
@@ -253,7 +261,7 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: 530+ tests)
+- Test coverage ≥ 70% (current: 637+ tests)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 - Never push to main — feature branch → PR → squash merge

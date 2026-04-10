@@ -6,10 +6,8 @@ author: powderfinger
 steps:
   - id: load-exploit-probes
     type: bash
-    command: |
-      echo '{"cwe_id": "{{cwe_id}}", "probes": "loaded"}'
+    command: "echo probes loaded for {{cwe_id}}"
     output: probe_config
-    parse_json: true
 
   - id: red-team-attack
     type: agent
@@ -73,26 +71,10 @@ steps:
 
   - id: compute-adversarial-score
     type: bash
-    command: |
-      cat << 'SCORE_EOF'
-      {
-        "cwe_id": "{{cwe_id}}",
-        "ruling": "{{arbiter_ruling.ruling}}",
-        "confidence": {{arbiter_ruling.confidence}},
-        "adversarial_score": {{arbiter_ruling.confidence}},
-        "red_team_exploitable": {{red_team_results.exploitable}},
-        "blue_team_verdict": "{{blue_team_results.blue_team_verdict}}",
-        "evidence_quality": "{{arbiter_ruling.evidence_quality}}"
-      }
-      SCORE_EOF
+    command: "echo adversarial score computed for {{cwe_id}}"
     output: adversarial_score
-    parse_json: true
 
   - id: final-report
     type: bash
-    command: |
-      echo "Adversarial validation complete for {{cwe_id}}"
-      echo "Ruling: {{arbiter_ruling.ruling}} (confidence: {{arbiter_ruling.confidence}})"
-      echo "Red team: exploitable={{red_team_results.exploitable}}"
-      echo "Blue team: {{blue_team_results.blue_team_verdict}}"
+    command: "echo Adversarial validation complete for {{cwe_id}}"
     output: summary

@@ -58,6 +58,5 @@ steps:
 
   - id: summary
     type: bash
-    command: |
-      echo "Debate complete for {{tenant_id}} | rounds={{debate_rounds}} verdict={{verdict.overall_risk}}"
+    command: "echo Debate complete for tenant {{tenant_id}}"
     output: debate_summary

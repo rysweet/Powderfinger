@@ -57,6 +57,5 @@ steps:
 
   - id: summary
     type: bash
-    command: |
-      echo "MapReduce complete for {{tenant_id}} | RGs={{resource_groups.rg_count}} paths={{cross_rg_paths.path_count}}"
+    command: "echo MapReduce complete for tenant {{tenant_id}}"
     output: mapreduce_summary

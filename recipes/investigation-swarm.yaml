@@ -55,10 +55,8 @@ steps:
 
   - id: merge-findings
     type: bash
-    command: |
-      echo '{"configs":{{config_findings}},"drift":{{drift_findings}},"vulns":{{vuln_findings}},"exploits":{{exploit_findings}}}'
+    command: "echo merged swarm findings for tenant {{tenant_id}}"
     output: merged_findings
-    parse_json: true
 
   - id: remediate
     type: agent

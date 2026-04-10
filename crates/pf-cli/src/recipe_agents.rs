@@ -21,6 +21,16 @@ pub fn dispatch_agent(agent: &str, prompt: &str, ctx: &HashMap<String, String>) 
         "azure-expert" => map_azure_expert(prompt, ctx),
         "template-validator" | "validation-agent" => map_template_validator(ctx),
         "killchain-composer" => map_killchain_composer(ctx),
+        // Investigation agents — return structured placeholders for local execution
+        "tenant-scanner" => map_investigation_agent(agent, prompt, ctx),
+        "config-extractor" => map_investigation_agent(agent, prompt, ctx),
+        "vuln-correlator" => map_investigation_agent(agent, prompt, ctx),
+        "attack-path-builder" => map_investigation_agent(agent, prompt, ctx),
+        "remediation-advisor" => map_investigation_agent(agent, prompt, ctx),
+        "drift-detector" => map_investigation_agent(agent, prompt, ctx),
+        "exploit-analyst" => map_investigation_agent(agent, prompt, ctx),
+        "defense-analyst" => map_investigation_agent(agent, prompt, ctx),
+        "verdict-synthesizer" => map_investigation_agent(agent, prompt, ctx),
         _ => Ok(format!(
             "[agent:{agent}] No local mapping — prompt forwarded"
         )),
@@ -225,6 +235,27 @@ fn map_killchain_composer(ctx: &HashMap<String, String>) -> Result<String> {
     }))?)
 }
 
+fn map_investigation_agent(
+    agent: &str,
+    prompt: &str,
+    ctx: &HashMap<String, String>,
+) -> Result<String> {
+    let tenant = ctx
+        .get("tenant_id")
+        .cloned()
+        .unwrap_or_else(|| "unknown".into());
+    let prompt_summary = prompt.lines().next().unwrap_or(prompt);
+    let truncated = prompt_summary.get(..120).unwrap_or(prompt_summary);
+    Ok(serde_json::to_string_pretty(&serde_json::json!({
+        "agent": agent,
+        "tenant_id": tenant,
+        "status": "local_simulation",
+        "prompt_summary": truncated,
+        "findings": [],
+        "note": "No LLM backend — returning structured placeholder"
+    }))?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -326,5 +357,26 @@ mod tests {
             result.is_err(),
             "Should error on empty context with no CWE IDs"
         );
+    }
+
+    #[test]
+    fn test_investigation_agents() {
+        let mut ctx = HashMap::new();
+        ctx.insert("tenant_id".into(), "test-tenant".into());
+        for agent in &[
+            "tenant-scanner",
+            "config-extractor",
+            "vuln-correlator",
+            "attack-path-builder",
+            "remediation-advisor",
+            "drift-detector",
+            "exploit-analyst",
+            "defense-analyst",
+            "verdict-synthesizer",
+        ] {
+            let result = dispatch_agent(agent, "test prompt", &ctx).unwrap();
+            assert!(result.contains("local_simulation"), "agent={agent}");
+            assert!(result.contains("test-tenant"), "agent={agent}");
+        }
     }
 }

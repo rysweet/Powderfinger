@@ -54,6 +54,5 @@ steps:
 
   - id: summary
     type: bash
-    command: |
-      echo "Pipeline complete for {{tenant_id}} | vulns={{vuln_findings.finding_count}} paths={{attack_paths.path_count}}"
+    command: "echo Pipeline complete for tenant {{tenant_id}}"
     output: pipeline_summary

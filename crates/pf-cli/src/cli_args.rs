@@ -181,7 +181,7 @@ pub enum GymAction {
         level: u32,
     },
     All {
-        #[arg(short, long, default_value = "12")]
+        #[arg(short, long, default_value = "15")]
         max: u32,
     },
     SecretChain,

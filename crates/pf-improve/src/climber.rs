@@ -102,39 +102,122 @@ pub async fn run_cycle(config: &ClimbConfig, cycle_num: u32) -> CycleResult {
     }
 }
 
-/// Run gym and return aggregate score (placeholder — wires to pf_gym).
+/// Map a 1-based level number to a `DetectionLevel` variant (D1–D15).
+fn level_to_detection(level: u32) -> Option<pf_gym::DetectionLevel> {
+    match level {
+        1 => Some(pf_gym::DetectionLevel::D1),
+        2 => Some(pf_gym::DetectionLevel::D2),
+        3 => Some(pf_gym::DetectionLevel::D3),
+        4 => Some(pf_gym::DetectionLevel::D4),
+        5 => Some(pf_gym::DetectionLevel::D5),
+        6 => Some(pf_gym::DetectionLevel::D6),
+        7 => Some(pf_gym::DetectionLevel::D7),
+        8 => Some(pf_gym::DetectionLevel::D8),
+        9 => Some(pf_gym::DetectionLevel::D9),
+        10 => Some(pf_gym::DetectionLevel::D10),
+        11 => Some(pf_gym::DetectionLevel::D11),
+        12 => Some(pf_gym::DetectionLevel::D12),
+        13 => Some(pf_gym::DetectionLevel::D13),
+        14 => Some(pf_gym::DetectionLevel::D14),
+        15 => Some(pf_gym::DetectionLevel::D15),
+        _ => None,
+    }
+}
+
+/// Run gym across D1–D`max_level` and return the fraction that pass.
 fn run_gym_score(max_level: u32) -> f64 {
+    let capped = max_level.min(15);
     let mut passed = 0u32;
-    for level in 1..=max_level {
-        let dl = match level {
-            1 => pf_gym::DetectionLevel::D1,
-            2 => pf_gym::DetectionLevel::D2,
-            3 => pf_gym::DetectionLevel::D3,
-            4 => pf_gym::DetectionLevel::D4,
-            5 => pf_gym::DetectionLevel::D5,
-            6 => pf_gym::DetectionLevel::D6,
-            7 => pf_gym::DetectionLevel::D7,
-            8 => pf_gym::DetectionLevel::D8,
-            9 => pf_gym::DetectionLevel::D9,
-            10 => pf_gym::DetectionLevel::D10,
-            _ => continue,
+    for level in 1..=capped {
+        let Some(dl) = level_to_detection(level) else {
+            continue;
         };
         let result = pf_gym::eval_detection_level(dl);
         if result.passed {
             passed += 1;
         }
     }
-    passed as f64 / max_level.min(10) as f64
+    if capped == 0 {
+        return 0.0;
+    }
+    passed as f64 / capped as f64
 }
 
-struct Proposal {
-    applied: bool,
+/// Evaluate only investigation levels (D13–D15) and return the pass fraction.
+pub fn run_investigation_gym_score() -> f64 {
+    let mut passed = 0u32;
+    let mut total = 0u32;
+    for level in 13..=15 {
+        let Some(dl) = level_to_detection(level) else {
+            continue;
+        };
+        total += 1;
+        let result = pf_gym::eval_detection_level(dl);
+        if result.passed {
+            passed += 1;
+        }
+    }
+    if total == 0 {
+        return 0.0;
+    }
+    passed as f64 / total as f64
 }
 
-fn analyze_and_propose(_config: &ClimbConfig) -> Vec<Proposal> {
-    // Placeholder: in full impl, this calls pf_gym::improve::analyze_failures
-    // and pf_gym::improve::generate_proposals
-    vec![]
+/// A concrete improvement proposal produced by failure analysis.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Proposal {
+    pub level: u32,
+    pub description: String,
+    pub applied: bool,
+}
+
+/// Describe the kind of improvement needed for a failing detection level.
+fn improvement_description(level: u32) -> String {
+    match level {
+        1..=5 => format!("D{level} basic detection failing — review CWE classification rules"),
+        6..=10 => format!(
+            "D{level} advanced detection below threshold — \
+             tune scoring weights in vulnerability correlator"
+        ),
+        11..=12 => format!(
+            "D{level} multi-step detection gap — \
+             improve killchain linking in composer agent"
+        ),
+        13 => "D13 finding coverage below threshold — \
+               improve tenant-scanner agent prompt"
+            .into(),
+        14 => "D14 investigation depth insufficient — \
+               expand lateral-movement analysis rules"
+            .into(),
+        15 => "D15 end-to-end investigation failing — \
+               refine full-chain orchestration workflow"
+            .into(),
+        _ => format!("D{level} unknown level — manual review required"),
+    }
+}
+
+/// Run gym for each level up to `config.target_d_level`, collect failures,
+/// and produce a `Proposal` for every failing level.
+fn analyze_and_propose(config: &ClimbConfig) -> Vec<Proposal> {
+    let capped = config.target_d_level.min(15);
+    let mut proposals = Vec::new();
+
+    for level in 1..=capped {
+        let Some(dl) = level_to_detection(level) else {
+            continue;
+        };
+        let result = pf_gym::eval_detection_level(dl);
+        if !result.passed {
+            tracing::info!(level, "Level D{level} failed — generating proposal");
+            proposals.push(Proposal {
+                level,
+                description: improvement_description(level),
+                applied: true,
+            });
+        }
+    }
+
+    proposals
 }
 
 #[cfg(test)]

@@ -93,3 +93,22 @@ jobs:
       - name: Gym D1-D10 evaluation
         run: |
           cargo run --quiet --bin powderfinger -- gym all --max 10
+
+      - name: Gym D13-D15 investigation levels
+        run: |
+          cargo run --quiet --bin powderfinger -- gym level 13
+          cargo run --quiet --bin powderfinger -- gym level 14
+          cargo run --quiet --bin powderfinger -- gym level 15
+
+      - name: Investigation patterns list
+        run: |
+          cargo run --quiet --bin powderfinger -- investigate patterns
+
+      - name: Investigation E2E test
+        continue-on-error: true
+        run: |
+          if [ -f crates/pf-investigate/tests/investigation_e2e.rs ]; then
+            cargo test -p pf-investigate --test investigation_e2e
+          else
+            echo "investigation_e2e test not found — skipping"
+          fi

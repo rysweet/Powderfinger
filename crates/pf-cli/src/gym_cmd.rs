@@ -9,21 +9,7 @@ use pf_types::weakness::Weakness;
 
 /// Run gym eval at a specific D-level.
 pub fn run_level(level: u32) -> Result<()> {
-    let dl = match level {
-        1 => DetectionLevel::D1,
-        2 => DetectionLevel::D2,
-        3 => DetectionLevel::D3,
-        4 => DetectionLevel::D4,
-        5 => DetectionLevel::D5,
-        6 => DetectionLevel::D6,
-        7 => DetectionLevel::D7,
-        8 => DetectionLevel::D8,
-        9 => DetectionLevel::D9,
-        10 => DetectionLevel::D10,
-        11 => DetectionLevel::D11,
-        12 => DetectionLevel::D12,
-        _ => anyhow::bail!("Invalid detection level: {level}. Use 1-12."),
-    };
+    let dl = level_to_detection(level)?;
 
     let result = eval_detection_level(dl);
     let status = if result.passed {
@@ -42,6 +28,27 @@ pub fn run_level(level: u32) -> Result<()> {
     println!("╚═══════════════════════╝");
 
     Ok(())
+}
+
+fn level_to_detection(level: u32) -> Result<DetectionLevel> {
+    match level {
+        1 => Ok(DetectionLevel::D1),
+        2 => Ok(DetectionLevel::D2),
+        3 => Ok(DetectionLevel::D3),
+        4 => Ok(DetectionLevel::D4),
+        5 => Ok(DetectionLevel::D5),
+        6 => Ok(DetectionLevel::D6),
+        7 => Ok(DetectionLevel::D7),
+        8 => Ok(DetectionLevel::D8),
+        9 => Ok(DetectionLevel::D9),
+        10 => Ok(DetectionLevel::D10),
+        11 => Ok(DetectionLevel::D11),
+        12 => Ok(DetectionLevel::D12),
+        13 => Ok(DetectionLevel::D13),
+        14 => Ok(DetectionLevel::D14),
+        15 => Ok(DetectionLevel::D15),
+        _ => anyhow::bail!("Invalid detection level: {level}. Use 1-15."),
+    }
 }
 
 /// Run all D-levels up to the specified max.
@@ -67,20 +74,9 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
 
     for level in 1..=max_level {
         total += 1;
-        let dl = match level {
-            1 => DetectionLevel::D1,
-            2 => DetectionLevel::D2,
-            3 => DetectionLevel::D3,
-            4 => DetectionLevel::D4,
-            5 => DetectionLevel::D5,
-            6 => DetectionLevel::D6,
-            7 => DetectionLevel::D7,
-            8 => DetectionLevel::D8,
-            9 => DetectionLevel::D9,
-            10 => DetectionLevel::D10,
-            11 => DetectionLevel::D11,
-            12 => DetectionLevel::D12,
-            _ => break,
+        let dl = match level_to_detection(level) {
+            Ok(dl) => dl,
+            Err(_) => break,
         };
         let result = eval_detection_level(dl);
         if result.passed {
@@ -236,25 +232,15 @@ pub fn run_benchmark(suite: &str) -> Result<()> {
 /// Analyze gym failures and generate improvement proposals.
 pub fn run_improve() -> Result<()> {
     use pf_gym::improve;
-    use pf_gym::levels::{DetectionLevel, eval_detection_level};
 
     println!("╔══ pf-gym Self-Improvement Analysis ══╗");
 
-    // Collect failures from D1-D10
+    // Collect failures from D1-D15
     let mut failed_levels = Vec::new();
-    for level in 1..=10u32 {
-        let dl = match level {
-            1 => DetectionLevel::D1,
-            2 => DetectionLevel::D2,
-            3 => DetectionLevel::D3,
-            4 => DetectionLevel::D4,
-            5 => DetectionLevel::D5,
-            6 => DetectionLevel::D6,
-            7 => DetectionLevel::D7,
-            8 => DetectionLevel::D8,
-            9 => DetectionLevel::D9,
-            10 => DetectionLevel::D10,
-            _ => unreachable!(),
+    for level in 1..=15u32 {
+        let dl = match level_to_detection(level) {
+            Ok(dl) => dl,
+            Err(_) => break,
         };
         let result = eval_detection_level(dl);
         if !result.passed {
@@ -263,7 +249,7 @@ pub fn run_improve() -> Result<()> {
     }
 
     if failed_levels.is_empty() {
-        println!("║ All D1-D10 levels pass — no failures to analyze.");
+        println!("║ All D1-D15 levels pass — no failures to analyze.");
         println!("╚══════════════════════════════════════╝");
         return Ok(());
     }
