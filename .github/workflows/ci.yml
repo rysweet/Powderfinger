@@ -81,3 +81,15 @@ jobs:
             terraform validate -no-color
             cd /tmp/pf-ci-deploy
           done
+
+      - name: Scenario resolve + terraform validate
+        run: |
+          set -euo pipefail
+          cargo run --quiet --bin powderfinger -- scenario "SQL injection to privilege escalation" -a generate -o /tmp/pf-scenario
+          cd /tmp/pf-scenario
+          terraform init -no-color -input=false > /dev/null
+          terraform validate -no-color
+
+      - name: Gym D1-D10 evaluation
+        run: |
+          cargo run --quiet --bin powderfinger -- gym all --max 10

@@ -9,3 +9,4 @@
 *.tfstate
 *.tfstate.backup
 .terraform.lock.hcl
+.pf-gym-history.json

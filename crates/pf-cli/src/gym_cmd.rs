@@ -46,9 +46,24 @@ pub fn run_level(level: u32) -> Result<()> {
 
 /// Run all D-levels up to the specified max.
 pub fn run_all_levels(max_level: u32) -> Result<()> {
+    use pf_gym::history::{GymRunRecord, RunHistory};
+    use pf_gym::scorer::GymScore;
+
     println!("╔══ pf-gym Detection Evaluation ══╗");
     let mut passed = 0;
     let mut total = 0;
+    let mut aggregate_score = GymScore {
+        cwe_precision: 0.0,
+        cwe_recall: 0.0,
+        cwe_f1: 0.0,
+        phase_coverage: 0.0,
+        connection_recall: 0.0,
+        resource_accuracy: 0.0,
+        severity_accuracy: 0.0,
+        false_positive_rate: 0.0,
+        per_cwe: std::collections::HashMap::new(),
+        per_phase: std::collections::HashMap::new(),
+    };
 
     for level in 1..=max_level {
         total += 1;
@@ -68,12 +83,16 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
             _ => break,
         };
         let result = eval_detection_level(dl);
-        let status = if result.passed {
+        if result.passed {
             passed += 1;
-            "✓"
-        } else {
-            "✗"
-        };
+        }
+        let status = if result.passed { "✓" } else { "✗" };
+        // Accumulate scores for history
+        aggregate_score.cwe_f1 += result.score.cwe_f1;
+        aggregate_score.phase_coverage += result.score.phase_coverage;
+        aggregate_score.connection_recall += result.score.connection_recall;
+        aggregate_score.false_positive_rate += result.score.false_positive_rate;
+
         println!(
             "║ D{level:2} {status} F1={:.0}% Phase={:.0}% Conn={:.0}%  {}",
             result.score.cwe_f1 * 100.0,
@@ -83,9 +102,36 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
         );
     }
 
+    // Average the aggregate score
+    if total > 0 {
+        let n = total as f64;
+        aggregate_score.cwe_f1 /= n;
+        aggregate_score.phase_coverage /= n;
+        aggregate_score.connection_recall /= n;
+        aggregate_score.false_positive_rate /= n;
+    }
+
     println!("╠═══════════════════════════════╣");
     println!("║ {passed}/{total} levels passed");
     println!("╚═══════════════════════════════╝");
+
+    // Save run to history for D11/D12 tracking
+    let history_path = ".pf-gym-history.json";
+    let mut history = RunHistory::load(history_path).unwrap_or_default();
+    let run_id = format!("run-{}", chrono::Utc::now().format("%Y%m%d-%H%M%S"));
+    history.add(GymRunRecord {
+        id: run_id,
+        eval_id: format!("D1-D{max_level}"),
+        detector_version: "static-hcl-v1".into(),
+        timestamp: chrono::Utc::now(),
+        score: aggregate_score,
+        case_count: total as usize,
+        positive_count: passed as usize,
+        negative_count: (total - passed) as usize,
+    });
+    if let Err(e) = history.save(history_path) {
+        eprintln!("Warning: could not save gym history: {e}");
+    }
 
     Ok(())
 }
