@@ -25,7 +25,9 @@ impl Validator {
     }
 
     /// Generate all probes needed to validate a killchain
+    #[tracing::instrument(skip_all, fields(chain_id = %killchain.id))]
     pub fn plan_probes(&self, killchain: &Killchain) -> Vec<Probe> {
+        tracing::info!("Planning validation probes");
         killchain
             .cwe_ids()
             .iter()
@@ -34,11 +36,13 @@ impl Validator {
     }
 
     /// Validate a killchain given probe results
+    #[tracing::instrument(skip_all, fields(chain_id = %killchain.id, probe_count = results.len()))]
     pub fn evaluate(
         &self,
         killchain: &Killchain,
         results: &[ProbeResult],
     ) -> Result<ValidationReport, ValidationError> {
+        tracing::info!("Evaluating validation results");
         let cwe_ids = killchain.cwe_ids();
         if cwe_ids.is_empty() {
             return Err(ValidationError::NoCwes);
@@ -77,11 +81,13 @@ impl Validator {
     }
 
     /// Execute probes against live infrastructure and return a validation report.
+    #[tracing::instrument(skip_all, fields(chain_id = %killchain.id))]
     pub fn validate_live(
         &self,
         killchain: &Killchain,
         chain_dir: &str,
     ) -> Result<ValidationReport, ValidationError> {
+        tracing::info!("Validating live infrastructure");
         let probes = self.plan_probes(killchain);
         if probes.is_empty() {
             return Err(ValidationError::NoCwes);

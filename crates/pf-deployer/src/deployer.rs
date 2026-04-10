@@ -143,11 +143,13 @@ impl Deployer {
     }
 
     /// Deploy a full killchain: writes manifest + applies
+    #[tracing::instrument(skip_all, fields(chain_id = %killchain.id))]
     pub fn deploy_killchain(
         &self,
         killchain: &Killchain,
         combined_template: &TerraformTemplate,
     ) -> Result<DeployResult, DeployError> {
+        tracing::info!("Deploying killchain");
         let manifest = self.build_manifest(killchain, combined_template);
         let manifest_json = serde_json::to_string_pretty(&manifest)
             .map_err(|e| DeployError::ApplyFailed(e.to_string()))?;
@@ -157,11 +159,13 @@ impl Deployer {
     }
 
     /// Build a deployment manifest from a killchain
+    #[tracing::instrument(skip_all, fields(chain_id = %killchain.id))]
     pub fn build_manifest(
         &self,
         killchain: &Killchain,
         template: &TerraformTemplate,
     ) -> DeployManifest {
+        tracing::info!("Building deployment manifest");
         let steps: Vec<DeployStepManifest> = killchain
             .steps
             .iter()

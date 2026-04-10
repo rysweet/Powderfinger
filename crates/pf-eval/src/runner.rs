@@ -27,7 +27,9 @@ impl EvalRunner {
         }
     }
 
+    #[tracing::instrument(skip_all, fields(level = ?result.level))]
     pub fn record_result(&mut self, result: EvalResult) {
+        tracing::info!(passed = result.passed, "Recording eval result");
         self.results.push(result);
     }
 

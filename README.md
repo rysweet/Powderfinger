@@ -86,6 +86,11 @@ graph TD
 | `pf-validator` | Deployment validation and exploit probes |
 | `pf-eval` | L1-L12 progressive evaluation framework |
 | `pf-gym` | D1-D12 detection evaluation harness with benchmarks |
+| `pf-otel` | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
+| `pf-agent` | Agent runtime (trait, cards, LLM client, tools) |
+| `pf-workflow` | 7 multiagent patterns (pipeline, debate, swarm, etc.) |
+| `pf-investigate` | Cloud investigation orchestrator + reports |
+| `pf-improve` | Self-improvement gym-climbing loop |
 | `pf-cli` | CLI binary (`powderfinger`) |
 
 ## Quick Start
@@ -94,7 +99,7 @@ graph TD
 # Build
 cargo build
 
-# Run tests (530+ tests)
+# Run tests (590+ tests)
 cargo test
 
 # Analyze a CWE
@@ -123,6 +128,20 @@ cargo run --bin powderfinger -- gym all
 cargo run --bin powderfinger -- gym level 8
 cargo run --bin powderfinger -- gym benchmark all
 cargo run --bin powderfinger -- gym improve
+
+# Investigation (multi-agent cloud weakness analysis)
+cargo run --bin powderfinger -- investigate patterns
+cargo run --bin powderfinger -- investigate run TENANT_ID --pattern pipeline
+cargo run --bin powderfinger -- investigate run TENANT_ID --pattern debate -o ./investigate
+
+# Self-improvement loop
+cargo run --bin powderfinger -- improve run --target 10
+cargo run --bin powderfinger -- improve climb --target 12 --max-cycles 5
+cargo run --bin powderfinger -- improve history
+
+# OTEL dashboard
+cargo run --bin powderfinger -- dashboard up
+cargo run --bin powderfinger -- --otel-endpoint http://localhost:4317 investigate run TENANT_ID
 
 # Generate all reference killchains
 cargo run --bin powderfinger -- pipeline all --output-dir ./deploy
@@ -172,6 +191,26 @@ Real reference killchains from MSecADAPT:
 - **Ridgeline (Eval B)**: 6 chains — PIM abuse, group ownership takeover, VM managed identity abuse
 
 All 12 chains pass `terraform validate`.
+
+## Investigation System
+
+Multi-agent cloud weakness investigation with 7 workflow patterns:
+
+| Pattern | Description |
+|---------|-------------|
+| Pipeline | Sequential: scan → extract → correlate → paths → remediate |
+| Debate | Adversarial: exploit-analyst vs defense-analyst + verdict |
+| Swarm | Parallel: all specialists run simultaneously, merge findings |
+| Hierarchical | Lead agent delegates to specialists |
+| MapReduce | Per-resource-group parallel analysis, cross-RG merge |
+| Consensus | Vote-based finding validation |
+| Iterative | Repeated passes until convergence |
+
+**Investigation agents** (9): tenant-scanner, config-extractor, drift-detector, vuln-correlator, attack-path-builder, remediation-advisor, exploit-analyst, defense-analyst, verdict-synthesizer
+
+**Self-improvement loop**: deploy known-vulnerable → investigate → score vs pf-gym → analyze failures → generate proposals → apply → verify no regressions
+
+**Observability**: OpenTelemetry spans throughout the pipeline, Jaeger dashboard via `docker compose -f docker/otel-dashboard.yaml up -d`
 
 ## OWASP Coverage
 

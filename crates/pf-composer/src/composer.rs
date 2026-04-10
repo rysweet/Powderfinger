@@ -26,12 +26,14 @@ impl KillchainComposer {
     }
 
     /// Compose a killchain from ordered weaknesses
+    #[tracing::instrument(skip_all, fields(name = %name, step_count = weaknesses.len()))]
     pub fn compose(
         &self,
         name: &str,
         description: &str,
         weaknesses: Vec<(Weakness, KillchainPhase)>,
     ) -> Result<Killchain, CompositionError> {
+        tracing::info!("Composing killchain");
         if weaknesses.is_empty() {
             return Err(CompositionError::EmptySteps);
         }

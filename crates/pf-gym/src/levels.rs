@@ -36,7 +36,9 @@ pub struct DetectionLevelResult {
 }
 
 /// Run a specific D-level evaluation.
+#[tracing::instrument(skip_all, fields(level = ?level))]
 pub fn eval_detection_level(level: DetectionLevel) -> DetectionLevelResult {
+    tracing::info!("Evaluating detection level");
     match level {
         DetectionLevel::D1 => eval_d1(),
         DetectionLevel::D2 => eval_d2(),

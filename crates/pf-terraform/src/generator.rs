@@ -26,7 +26,9 @@ impl TerraformGenerator {
     }
 
     /// Generate a complete `TerraformTemplate` from a `ResourcePlan`.
+    #[tracing::instrument(skip_all, fields(cwe_id = %plan.weakness_id, resource_count = plan.resources.len()))]
     pub fn generate(&self, plan: &ResourcePlan) -> TerraformTemplate {
+        tracing::info!("Generating terraform template");
         let main_blocks = self.build_main_blocks(plan);
         let main_tf = hcl::render_blocks(&main_blocks);
 
