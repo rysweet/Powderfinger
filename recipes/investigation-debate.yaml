@@ -1,0 +1,63 @@
+name: investigation-debate
+description: Adversarial debate investigation with pro/con analysis and verdict
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: recon-scan
+    type: agent
+    agent: tenant-scanner
+    prompt: |
+      Enumerate resources and attack surface for tenant {{tenant_id}}.
+      Return inventory with endpoints and exposed services.
+    output: recon_inventory
+    parse_json: true
+
+  - id: recon-configs
+    type: agent
+    agent: config-extractor
+    prompt: |
+      Extract security configs from discovered resources.
+      Inventory: {{recon_inventory}}
+      Focus on IAM, network, encryption, and logging.
+    output: recon_configs
+    parse_json: true
+
+  - id: exploit-case
+    type: agent
+    agent: exploit-analyst
+    prompt: |
+      PROSECUTION: these findings ARE exploitable. Round {{debate_rounds}}.
+      Inventory: {{recon_inventory}} Configs: {{recon_configs}}
+      Present concrete attack scenarios with steps and impact.
+      Assume a motivated attacker with network access.
+    output: exploit_arguments
+    parse_json: true
+
+  - id: defense-case
+    type: agent
+    agent: defense-analyst
+    prompt: |
+      DEFENSE: these findings are mitigated. Round {{debate_rounds}}.
+      Inventory: {{recon_inventory}} Configs: {{recon_configs}}
+      Prosecution: {{exploit_arguments}}
+      Identify compensating controls and detection mechanisms with evidence.
+    output: defense_arguments
+    parse_json: true
+
+  - id: synthesize-verdict
+    type: agent
+    agent: verdict-synthesizer
+    prompt: |
+      Render verdict after debate. Prosecution: {{exploit_arguments}}
+      Defense: {{defense_arguments}}
+      Rule per finding: confirmed | mitigated | disputed | inconclusive.
+      Include confidence scores and reasoning.
+    output: verdict
+    parse_json: true
+
+  - id: summary
+    type: bash
+    command: |
+      echo "Debate complete for {{tenant_id}} | rounds={{debate_rounds}} verdict={{verdict.overall_risk}}"
+    output: debate_summary

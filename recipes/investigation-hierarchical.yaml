@@ -1,0 +1,67 @@
+name: investigation-hierarchical
+description: Hierarchical team investigation with lead assigning specialist work
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: lead-assessment
+    type: agent
+    agent: posture-mapper
+    prompt: |
+      As lead, assess tenant {{tenant_id}} posture and assign specialist work.
+      Return: config_focus, drift_focus, vuln_focus with resource scopes.
+    output: work_plan
+    parse_json: true
+
+  - id: specialist-configs
+    type: agent
+    agent: config-extractor
+    parallel_group: specialists
+    prompt: |
+      Investigate configs for assigned scope. Tenant: {{tenant_id}}
+      Assignment: {{work_plan.config_focus}}
+      Return findings with resource IDs and evidence.
+    output: config_results
+    parse_json: true
+
+  - id: specialist-drift
+    type: agent
+    agent: drift-detector
+    parallel_group: specialists
+    prompt: |
+      Investigate drift for assigned scope. Tenant: {{tenant_id}}
+      Assignment: {{work_plan.drift_focus}}
+      Compare against CIS benchmarks. Return drift with evidence.
+    output: drift_results
+    parse_json: true
+
+  - id: specialist-vulns
+    type: agent
+    agent: vuln-correlator
+    parallel_group: specialists
+    prompt: |
+      Investigate vulns for assigned scope. Tenant: {{tenant_id}}
+      Assignment: {{work_plan.vuln_focus}}
+      Correlate with CWE patterns. Return findings with severity.
+    output: vuln_results
+    parse_json: true
+
+  - id: synthesize-paths
+    type: agent
+    agent: attack-path-builder
+    prompt: |
+      Synthesize specialist findings into attack paths.
+      Configs: {{config_results}} Drift: {{drift_results}} Vulns: {{vuln_results}}
+      Chain into end-to-end paths with entry points and targets.
+    output: attack_paths
+    parse_json: true
+
+  - id: remediate
+    type: agent
+    agent: remediation-advisor
+    prompt: |
+      Remediation plan from hierarchical investigation.
+      Work plan: {{work_plan}} Attack paths: {{attack_paths}}
+      Prioritize by blast-radius. Include Terraform fixes.
+    output: remediation_plan
+    parse_json: true

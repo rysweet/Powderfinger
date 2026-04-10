@@ -1,0 +1,59 @@
+name: investigation-pipeline
+description: Sequential pipeline investigation passing findings through each stage
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: scan-tenant
+    type: agent
+    agent: tenant-scanner
+    prompt: |
+      Enumerate all resources for tenant {{tenant_id}}, subscription {{subscription_id}}.
+      Return structured inventory with resource types, regions, and tags.
+    output: tenant_inventory
+    parse_json: true
+
+  - id: extract-configs
+    type: agent
+    agent: config-extractor
+    prompt: |
+      Extract security configs for resources in the inventory.
+      Inventory: {{tenant_inventory}}
+      Return NSG rules, RBAC assignments, key vault policies, and storage ACLs.
+    output: security_configs
+    parse_json: true
+
+  - id: correlate-vulns
+    type: agent
+    agent: vuln-correlator
+    prompt: |
+      Correlate configs against known CWE patterns. Configs: {{security_configs}}
+      Flag misconfigurations, missing controls, and weak defaults with CWE IDs.
+    output: vuln_findings
+    parse_json: true
+
+  - id: build-attack-paths
+    type: agent
+    agent: attack-path-builder
+    prompt: |
+      Build attack paths from vulnerabilities. Inventory: {{tenant_inventory}}
+      Vulnerabilities: {{vuln_findings}}
+      Chain findings into exploitable sequences with entry points and targets.
+    output: attack_paths
+    parse_json: true
+
+  - id: advise-remediation
+    type: agent
+    agent: remediation-advisor
+    prompt: |
+      Produce prioritized remediation for attack paths: {{attack_paths}}
+      Vulnerabilities: {{vuln_findings}}
+      Rank by blast-radius reduction. Include Terraform snippets.
+    output: remediation_plan
+    parse_json: true
+
+  - id: summary
+    type: bash
+    command: |
+      echo "Pipeline complete for {{tenant_id}} | vulns={{vuln_findings.finding_count}} paths={{attack_paths.path_count}}"
+    output: pipeline_summary

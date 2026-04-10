@@ -21,6 +21,11 @@ pf-validator = { workspace = true }
 pf-catalog = { workspace = true }
 pf-eval = { workspace = true }
 pf-gym = { workspace = true }
+pf-otel = { path = "../pf-otel" }
+pf-agent = { path = "../pf-agent" }
+pf-workflow = { path = "../pf-workflow" }
+pf-investigate = { path = "../pf-investigate" }
+pf-improve = { path = "../pf-improve" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }

@@ -1,0 +1,62 @@
+name: investigation-mapreduce
+description: MapReduce investigation — per-resource-group analysis then cross-RG merge
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: enumerate-rgs
+    type: agent
+    agent: tenant-scanner
+    prompt: |
+      Enumerate all resource groups for tenant {{tenant_id}}.
+      Return RG list with resource counts and regions.
+    output: resource_groups
+    parse_json: true
+
+  - id: map-rg-configs
+    type: agent
+    agent: config-extractor
+    parallel_group: map-phase
+    prompt: |
+      MAP: Extract security configs per resource group.
+      RGs: {{resource_groups}}
+      Return NSG rules, RBAC, encryption, logging per RG.
+    output: rg_configs
+    parse_json: true
+
+  - id: map-rg-vulns
+    type: agent
+    agent: vuln-correlator
+    parallel_group: map-phase
+    prompt: |
+      MAP: Correlate vulnerabilities per resource group.
+      RGs: {{resource_groups}}
+      Flag CWE matches, missing controls, weak defaults per RG.
+    output: rg_vulns
+    parse_json: true
+
+  - id: reduce-findings
+    type: agent
+    agent: attack-path-builder
+    prompt: |
+      REDUCE: Merge per-RG findings into cross-RG attack paths.
+      RG configs: {{rg_configs}} RG vulns: {{rg_vulns}}
+      Find lateral movement, shared-identity chains, boundary violations.
+    output: cross_rg_paths
+    parse_json: true
+
+  - id: remediate
+    type: agent
+    agent: remediation-advisor
+    prompt: |
+      Remediation from MapReduce. Cross-RG paths: {{cross_rg_paths}}
+      Per-RG configs: {{rg_configs}} Per-RG vulns: {{rg_vulns}}
+      Prioritize cross-RG fixes first, then per-RG hardening. Include Terraform.
+    output: remediation_plan
+    parse_json: true
+
+  - id: summary
+    type: bash
+    command: |
+      echo "MapReduce complete for {{tenant_id}} | RGs={{resource_groups.rg_count}} paths={{cross_rg_paths.path_count}}"
+    output: mapreduce_summary

@@ -1,0 +1,249 @@
+//! CLI argument definitions (clap types).
+
+use clap::{Parser, Subcommand};
+
+#[derive(Parser)]
+#[command(name = "powderfinger")]
+#[command(about = "Dynamic killchain generation from CWE descriptions")]
+#[command(version)]
+pub struct Cli {
+    /// OTEL collector endpoint (e.g., http://localhost:4317)
+    #[arg(long, global = true)]
+    pub otel_endpoint: Option<String>,
+    #[command(subcommand)]
+    pub command: Commands,
+}
+
+#[derive(Subcommand)]
+pub enum Commands {
+    Analyze {
+        input: String,
+    },
+    Generate {
+        cwe_id: String,
+    },
+    Compose {
+        #[arg(required = true)]
+        cwe_ids: Vec<String>,
+    },
+    Deploy {
+        #[arg(required = true)]
+        cwe_ids: Vec<String>,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(long)]
+        apply: bool,
+    },
+    Eval {
+        #[arg(short, long, default_value = "9")]
+        level: u8,
+    },
+    Pipeline {
+        name: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+    },
+    /// Validate generated Terraform
+    Validate {
+        #[arg(default_value = "./deploy")]
+        dir: String,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Deploy a reference killchain to Azure
+    DeployPipeline {
+        chain_id: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(short, long, default_value = "plan")]
+        action: String,
+        #[arg(long)]
+        run_id: Option<String>,
+    },
+    /// Run a recipe workflow
+    Recipe {
+        #[command(subcommand)]
+        action: RecipeAction,
+    },
+    /// Flashcard template library
+    Flashcard {
+        #[command(subcommand)]
+        action: FlashcardAction,
+    },
+    /// Killchain library templates
+    Library {
+        #[command(subcommand)]
+        action: LibraryAction,
+    },
+    /// Show validation feedback
+    Feedback {
+        cwe_id: Option<String>,
+    },
+    /// OWASP Benchmark integration
+    Owasp {
+        #[command(subcommand)]
+        action: OwaspAction,
+    },
+    /// Natural language attack scenario
+    Scenario {
+        description: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(short, long, default_value = "resolve")]
+        action: String,
+    },
+    /// Detection evaluation gym
+    Gym {
+        #[command(subcommand)]
+        action: GymAction,
+    },
+    /// Investigate an Azure tenant for cloud weaknesses
+    Investigate {
+        #[command(subcommand)]
+        action: InvestigateAction,
+    },
+    /// Self-improvement loop — gym-climbing
+    Improve {
+        #[command(subcommand)]
+        action: ImproveAction,
+    },
+    /// OTEL observability dashboard
+    Dashboard {
+        #[command(subcommand)]
+        action: DashboardAction,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum FlashcardAction {
+    Generate {
+        #[arg(short, long, default_value = "./data/flashcards")]
+        output: String,
+    },
+    Stats,
+}
+
+#[derive(Subcommand)]
+pub enum RecipeAction {
+    List,
+    Show {
+        name: String,
+    },
+    Run {
+        name: String,
+        #[arg(short, long)]
+        var: Vec<String>,
+        #[arg(long)]
+        execute: bool,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum LibraryAction {
+    List,
+    Deploy {
+        #[arg(required = true)]
+        chain_ids: Vec<String>,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(short, long, default_value = "dry-run")]
+        action: String,
+        #[arg(long)]
+        run_id: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum OwaspAction {
+    Coverage,
+    Stats,
+    Generate {
+        query: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+    },
+    List,
+    Top10 {
+        category: Option<String>,
+    },
+    Deploy {
+        query: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(short, long, default_value = "generate")]
+        action: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum GymAction {
+    Level {
+        level: u32,
+    },
+    All {
+        #[arg(short, long, default_value = "12")]
+        max: u32,
+    },
+    SecretChain,
+    Negatives,
+    Benchmark {
+        #[arg(default_value = "all")]
+        suite: String,
+    },
+    Improve,
+    External {
+        #[arg(default_value = "list")]
+        source: String,
+        #[arg(short, long)]
+        repo_dir: Option<String>,
+    },
+    Apply {
+        #[arg(short, long, default_value = "agents")]
+        agents_dir: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum InvestigateAction {
+    /// Run investigation against an Azure tenant
+    Run {
+        tenant_id: String,
+        #[arg(short, long, default_value = "pipeline")]
+        pattern: String,
+        #[arg(short, long)]
+        subscription: Option<String>,
+        #[arg(short, long, default_value = "./investigate")]
+        output_dir: String,
+    },
+    /// List available investigation patterns
+    Patterns,
+}
+
+#[derive(Subcommand)]
+pub enum ImproveAction {
+    /// Run a single improvement cycle
+    Run {
+        #[arg(short, long, default_value = "10")]
+        target: u32,
+        #[arg(short, long, default_value = "agents")]
+        agents_dir: String,
+    },
+    /// Continuous climbing until target D-level
+    Climb {
+        #[arg(short, long, default_value = "12")]
+        target: u32,
+        #[arg(short, long, default_value = "10")]
+        max_cycles: u32,
+        #[arg(short, long, default_value = "agents")]
+        agents_dir: String,
+    },
+    /// Show climb history
+    History,
+}
+
+#[derive(Subcommand)]
+pub enum DashboardAction {
+    Up,
+    Down,
+    Status,
+}

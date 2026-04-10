@@ -1,0 +1,70 @@
+name: investigation-swarm
+description: Parallel swarm investigation with merged findings
+version: "0.1.0"
+author: powderfinger
+
+steps:
+  - id: enumerate
+    type: agent
+    agent: tenant-scanner
+    prompt: |
+      Enumerate all resources for tenant {{tenant_id}}.
+      Return inventory grouped by resource type and region.
+    output: inventory
+    parse_json: true
+
+  - id: swarm-configs
+    type: agent
+    agent: config-extractor
+    parallel_group: swarm
+    prompt: |
+      Extract security configs. Inventory: {{inventory}}
+      Return NSG rules, RBAC, key vault policies, storage ACLs.
+    output: config_findings
+    parse_json: true
+
+  - id: swarm-drift
+    type: agent
+    agent: drift-detector
+    parallel_group: swarm
+    prompt: |
+      Detect config drift from baselines. Inventory: {{inventory}}
+      Compare against CIS Azure benchmarks.
+    output: drift_findings
+    parse_json: true
+
+  - id: swarm-vulns
+    type: agent
+    agent: vuln-correlator
+    parallel_group: swarm
+    prompt: |
+      Correlate against CWE patterns. Inventory: {{inventory}}
+      Flag missing controls, weak defaults, known-bad configurations.
+    output: vuln_findings
+    parse_json: true
+
+  - id: swarm-exploits
+    type: agent
+    agent: exploit-analyst
+    parallel_group: swarm
+    prompt: |
+      Assess exploitability. Inventory: {{inventory}}
+      Identify attack vectors, prerequisites, and impact.
+    output: exploit_findings
+    parse_json: true
+
+  - id: merge-findings
+    type: bash
+    command: |
+      echo '{"configs":{{config_findings}},"drift":{{drift_findings}},"vulns":{{vuln_findings}},"exploits":{{exploit_findings}}}'
+    output: merged_findings
+    parse_json: true
+
+  - id: remediate
+    type: agent
+    agent: remediation-advisor
+    prompt: |
+      Prioritized remediation from merged swarm findings: {{merged_findings}}
+      Deduplicate, rank by severity, include Terraform fixes.
+    output: remediation_plan
+    parse_json: true
