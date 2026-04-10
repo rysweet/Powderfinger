@@ -8,7 +8,7 @@
 //! - Severity calibration
 //! - False-positive rate on hardened negative cases
 //!
-//! D-series levels (D1–D12) parallel L-series generation levels in pf-eval.
+//! D-series levels (D1–D15) parallel L-series generation levels in pf-eval.
 
 pub mod benchmark;
 pub mod case;
@@ -17,6 +17,7 @@ pub mod history;
 pub mod improve;
 pub mod levels;
 pub mod levels_advanced;
+pub mod levels_investigation;
 pub mod negative;
 pub mod runner;
 pub mod scorer;

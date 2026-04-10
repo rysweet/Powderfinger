@@ -19,6 +19,7 @@ tracing.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 async-trait = "0.1"
+reqwest = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

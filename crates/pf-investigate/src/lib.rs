@@ -4,6 +4,7 @@
 //! security weaknesses, producing structured findings with CWE mappings
 //! and remediation recommendations.
 
+pub mod bridge;
 pub mod orchestrator;
 pub mod report;
 

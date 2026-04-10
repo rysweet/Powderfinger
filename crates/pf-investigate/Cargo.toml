@@ -9,6 +9,7 @@ repository.workspace = true
 pf-types = { path = "../pf-types" }
 pf-cwe = { path = "../pf-cwe" }
 pf-agent = { path = "../pf-agent" }
+pf-gym = { path = "../pf-gym" }
 pf-workflow = { path = "../pf-workflow" }
 pf-otel = { path = "../pf-otel" }
 serde.workspace = true

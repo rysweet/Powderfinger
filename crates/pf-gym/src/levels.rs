@@ -23,6 +23,9 @@ pub enum DetectionLevel {
     D10,
     D11,
     D12,
+    D13,
+    D14,
+    D15,
 }
 
 /// Result of a detection level evaluation.
@@ -52,6 +55,9 @@ pub fn eval_detection_level(level: DetectionLevel) -> DetectionLevelResult {
         DetectionLevel::D10 => crate::levels_advanced::eval_d10(),
         DetectionLevel::D11 => crate::levels_advanced::eval_d11(),
         DetectionLevel::D12 => crate::levels_advanced::eval_d12(),
+        DetectionLevel::D13 => crate::levels_investigation::eval_d13(),
+        DetectionLevel::D14 => crate::levels_investigation::eval_d14(),
+        DetectionLevel::D15 => crate::levels_investigation::eval_d15(),
     }
 }
 

@@ -16,6 +16,7 @@ pf-deployer = { workspace = true }
 pf-validator = { workspace = true }
 pf-catalog = { workspace = true }
 pf-eval = { workspace = true }
+pf-agent = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

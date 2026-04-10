@@ -3,8 +3,10 @@
 //! Provides the Agent trait, AgentCard loader, LLM client abstraction,
 //! and tool registry for cloud weakness investigation agents.
 
+pub mod azure_tool;
 pub mod card;
 pub mod context;
+pub mod http_llm;
 pub mod llm;
 pub mod result;
 pub mod tools;

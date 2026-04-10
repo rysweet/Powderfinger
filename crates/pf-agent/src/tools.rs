@@ -168,6 +168,7 @@ pub fn default_registry() -> ToolRegistry {
     let mut reg = ToolRegistry::new();
     reg.register(Box::new(CweLookupTool));
     reg.register(Box::new(TerraformTool));
+    reg.register(Box::new(crate::azure_tool::AzureTool::new(None)));
     reg
 }
 
