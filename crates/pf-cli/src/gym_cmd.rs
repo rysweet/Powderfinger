@@ -367,3 +367,13 @@ fn secret_chain() -> Killchain {
     }
     kc
 }
+
+/// Load external benchmark corpus and display summary.
+pub fn run_external(source: &str, repo_dir: Option<&str>) -> Result<()> {
+    crate::gym_ext_cmd::run_external(source, repo_dir)
+}
+
+/// Apply accepted improvement proposals to agent files.
+pub fn run_apply(agents_dir: &str) -> Result<()> {
+    crate::gym_ext_cmd::run_apply(agents_dir)
+}

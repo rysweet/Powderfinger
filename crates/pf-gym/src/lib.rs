@@ -12,6 +12,7 @@
 
 pub mod benchmark;
 pub mod case;
+pub mod external_corpus;
 pub mod history;
 pub mod improve;
 pub mod levels;
@@ -22,8 +23,12 @@ pub mod scorer;
 
 // Re-export key types for convenience
 pub use case::{CaseManifest, GymCase, KillchainCaseBuilder};
+pub use external_corpus::{CorpusSource, CorpusSummary, ExternalCase};
 pub use history::{GymRunRecord, RunHistory, ScoreDelta};
-pub use improve::{AgentPromptProposal, FailurePattern, analyze_failures, generate_proposals};
+pub use improve::{
+    AgentPromptProposal, FailurePattern, analyze_failures, apply_accepted_proposals,
+    generate_proposals,
+};
 pub use levels::{DetectionLevel, DetectionLevelResult, eval_detection_level};
 pub use negative::{HardenedCase, generate_hardened_cases};
 pub use runner::{DetectorType, GymConfig, GymRunResult, GymRunner};

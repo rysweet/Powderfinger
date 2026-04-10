@@ -8,6 +8,7 @@ mod eval_runner;
 mod feedback_cmd;
 mod flashcard_cmd;
 mod gym_cmd;
+mod gym_ext_cmd;
 mod multi_chain_cmd;
 mod owasp_cmd;
 mod probe_cmd;
@@ -28,23 +29,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Analyze a CWE or weakness description
     Analyze {
-        /// CWE ID (e.g., CWE-532) or natural language description
         input: String,
     },
-    /// Generate Terraform templates for a weakness
     Generate {
-        /// CWE ID to generate templates for
         cwe_id: String,
     },
-    /// Compose a killchain from multiple weaknesses
     Compose {
-        /// CWE IDs to compose into a killchain
         #[arg(required = true)]
         cwe_ids: Vec<String>,
     },
-    /// Deploy a killchain (dry-run by default)
     Deploy {
         /// CWE IDs to compose and deploy
         #[arg(required = true)]
@@ -56,13 +50,10 @@ enum Commands {
         #[arg(long)]
         apply: bool,
     },
-    /// Run the evaluation framework
     Eval {
-        /// Maximum eval level to run (1-12)
         #[arg(short, long, default_value = "9")]
         level: u8,
     },
-    /// Run full pipeline for a reference killchain
     Pipeline {
         /// Killchain name: nationfirst, ridgeline, or a chain ID (e.g., S1-EX-01)
         name: String,
@@ -250,6 +241,21 @@ enum GymAction {
     },
     /// Analyze gym failures and generate improvement proposals
     Improve,
+    /// Load external benchmark corpus (TerraGoat, KICS, Checkov)
+    External {
+        /// Corpus source: terragoat, kics, checkov, or list
+        #[arg(default_value = "list")]
+        source: String,
+        /// Path to cloned repository
+        #[arg(short, long)]
+        repo_dir: Option<String>,
+    },
+    /// Apply accepted improvement proposals to agent markdown files
+    Apply {
+        /// Path to agents directory
+        #[arg(short, long, default_value = "agents")]
+        agents_dir: String,
+    },
 }
 
 #[tokio::main]
@@ -300,24 +306,26 @@ async fn main() -> Result<()> {
                 }
                 RecipeAction::Show { name } => {
                     let recipe = recipe_cmd::load_recipe_by_name(&name, &recipes_dir)?;
-                    println!("Recipe: {} (v{})", recipe.name, recipe.version);
-                    println!("Description: {}", recipe.description);
-                    println!("Steps:");
+                    println!(
+                        "Recipe: {} (v{}) — {}",
+                        recipe.name, recipe.version, recipe.description
+                    );
                     for step in &recipe.steps {
                         let kind = step
                             .step_type
                             .as_deref()
                             .unwrap_or(if step.recipe.is_some() { "recipe" } else { "?" });
-                        println!("  {} [{}]", step.id, kind);
-                        if let Some(ref agent) = step.agent {
-                            println!("    agent: {agent}");
+                        print!("  {} [{kind}]", step.id);
+                        if let Some(ref a) = step.agent {
+                            print!(" agent={a}");
                         }
-                        if let Some(ref sub) = step.recipe {
-                            println!("    recipe: {sub}");
+                        if let Some(ref s) = step.recipe {
+                            print!(" sub={s}");
                         }
-                        if let Some(ref cond) = step.condition {
-                            println!("    condition: {cond}");
+                        if let Some(ref c) = step.condition {
+                            print!(" if={c}");
                         }
+                        println!();
                     }
                 }
                 RecipeAction::Run { name, var, execute } => {
@@ -381,6 +389,10 @@ async fn main() -> Result<()> {
             GymAction::Negatives => gym_cmd::show_negative_corpus()?,
             GymAction::Benchmark { suite } => gym_cmd::run_benchmark(&suite)?,
             GymAction::Improve => gym_cmd::run_improve()?,
+            GymAction::External { source, repo_dir } => {
+                gym_cmd::run_external(&source, repo_dir.as_deref())?
+            }
+            GymAction::Apply { agents_dir } => gym_cmd::run_apply(&agents_dir)?,
         },
     }
 

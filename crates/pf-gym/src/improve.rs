@@ -1,6 +1,4 @@
-//! Self-improvement loop — failure analysis and agent prompt proposals.
-//!
-//! Implements Part 4 of Issue #43: the generate → detect → score → improve cycle.
+//! Self-improvement loop — failure analysis and agent prompt proposals (Issue #43 Part 4).
 
 use crate::history::{RunHistory, ScoreDelta};
 use crate::runner::CaseResult;
@@ -192,6 +190,57 @@ pub fn is_generalizable(proposal: &AgentPromptProposal) -> bool {
     proposal.failure_pattern.count >= 2 || proposal.failure_pattern.cwe_ids.len() >= 2
 }
 
+/// Apply accepted proposals by appending improvement notes to agent markdown files.
+/// Returns the number of proposals successfully applied.
+pub fn apply_accepted_proposals(
+    proposals: &mut [AgentPromptProposal],
+    agents_dir: &std::path::Path,
+) -> usize {
+    let mut applied = 0;
+
+    for proposal in proposals.iter_mut() {
+        if proposal.status != ProposalStatus::Accepted {
+            continue;
+        }
+        if !is_generalizable(proposal) {
+            proposal.status = ProposalStatus::Rejected;
+            continue;
+        }
+
+        let agent_file = agents_dir.join(format!("{}.md", proposal.agent_name));
+        if !agent_file.exists() {
+            continue;
+        }
+
+        let existing = match std::fs::read_to_string(&agent_file) {
+            Ok(c) => c,
+            Err(_) => continue,
+        };
+
+        let improvement_section = format!(
+            "\n\n## Gym Improvement ({})\n\n\
+             **Pattern**: {:?} — {} occurrence(s)\n\
+             **CWEs**: {}\n\
+             **Change**: {}\n\
+             **Expected**: {}\n",
+            chrono::Utc::now().format("%Y-%m-%d"),
+            proposal.failure_pattern.category,
+            proposal.failure_pattern.count,
+            proposal.failure_pattern.cwe_ids.join(", "),
+            proposal.suggested_change,
+            proposal.expected_improvement,
+        );
+
+        let updated = format!("{existing}{improvement_section}");
+        if std::fs::write(&agent_file, updated).is_ok() {
+            proposal.status = ProposalStatus::Applied;
+            applied += 1;
+        }
+    }
+
+    applied
+}
+
 /// Evaluate improvement delta from a gym cycle.
 pub fn evaluate_cycle(
     history: &RunHistory,
@@ -319,5 +368,33 @@ mod tests {
         let mut multi = proposal.clone();
         multi.failure_pattern.count = 3;
         assert!(is_generalizable(&multi));
+    }
+
+    #[test]
+    fn test_apply_accepted_proposals() {
+        let tmp = std::env::temp_dir().join("pf-gym-apply-test");
+        let _ = std::fs::create_dir_all(&tmp);
+        std::fs::write(tmp.join("misconfig-auditor.md"), "# Base\n").unwrap();
+        let pattern = FailurePattern {
+            category: FailureCategory::MissedCwe,
+            phase: None,
+            cwe_ids: vec!["CWE-89".into(), "CWE-79".into()],
+            count: 3,
+            description: "missed".into(),
+        };
+        let mut proposals = vec![AgentPromptProposal {
+            agent_name: "misconfig-auditor".into(),
+            failure_pattern: pattern,
+            suggested_change: "Add rules".into(),
+            expected_improvement: "Fix 3".into(),
+            affected_cases: vec!["CWE-89".into()],
+            status: ProposalStatus::Accepted,
+        }];
+        let applied = apply_accepted_proposals(&mut proposals, &tmp);
+        assert_eq!(applied, 1);
+        assert_eq!(proposals[0].status, ProposalStatus::Applied);
+        let content = std::fs::read_to_string(tmp.join("misconfig-auditor.md")).unwrap();
+        assert!(content.contains("Gym Improvement") && content.contains("CWE-89"));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
