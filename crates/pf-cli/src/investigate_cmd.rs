@@ -7,7 +7,7 @@ use pf_types::weakness::Severity;
 use pf_workflow::WorkflowPattern;
 
 /// Run investigation with the given pattern.
-pub fn run(
+pub async fn run(
     tenant_id: &str,
     pattern: &str,
     subscription: Option<&str>,
@@ -35,9 +35,8 @@ pub fn run(
     println!("║ Output:       {output_dir}");
     println!("╚════════════════════════════════╝\n");
 
-    let rt = tokio::runtime::Runtime::new()?;
-    let (wf_result, summary) = rt
-        .block_on(pf_investigate::orchestrator::run_investigation(&config))
+    let (wf_result, summary) = pf_investigate::orchestrator::run_investigation(&config)
+        .await
         .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     let report = generate_report(&summary, &wf_result);

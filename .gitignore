@@ -15,3 +15,4 @@ outputs/
 .claude/runtime/
 *.bak
 site/
+investigate/

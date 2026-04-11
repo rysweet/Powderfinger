@@ -221,6 +221,10 @@ fn analyze_and_propose(config: &ClimbConfig) -> Vec<Proposal> {
 }
 
 #[cfg(test)]
+#[path = "climber_tests.rs"]
+mod climber_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

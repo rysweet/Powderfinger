@@ -92,6 +92,10 @@ impl KnowledgeStore {
 }
 
 #[cfg(test)]
+#[path = "knowledge_tests.rs"]
+mod knowledge_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

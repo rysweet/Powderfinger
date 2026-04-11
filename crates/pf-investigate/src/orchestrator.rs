@@ -4,6 +4,7 @@
 //! - **Tier 1** (always): Static analysis against Azure resources (real or sample).
 //! - **Tier 2** (optional): LLM-enhanced analysis when credentials are available.
 
+use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use pf_agent::card::AgentCard;
@@ -14,7 +15,7 @@ use pf_workflow::{WorkflowDef, WorkflowPattern, WorkflowResult, WorkflowStatus};
 use std::collections::HashMap;
 use std::time::Duration;
 
-const AZ_TIMEOUT: Duration = Duration::from_secs(30);
+const AZ_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Run an investigation against a tenant.
 pub async fn run_investigation(
@@ -62,7 +63,16 @@ pub async fn run_investigation(
     };
 
     tracing::info!(count = resources.len(), "Resources ready for scanning");
-    ctx.resources = resources;
+
+    // 2b. Enrich scannable resources with properties via az resource show
+    let enriched = if check_az_auth(az_config).await {
+        enrich_resource_properties(&resources, az_config).await
+    } else {
+        resources
+    };
+
+    tracing::info!(count = enriched.len(), "Resources enriched");
+    ctx.resources = enriched;
 
     // 3. Tier 1 — static analysis (always available)
     let scanner = StaticScanner::new();

@@ -5,6 +5,7 @@
 //! and remediation recommendations.
 
 pub mod bridge;
+pub mod enrichment;
 pub mod orchestrator;
 pub mod report;
 pub mod scanner;

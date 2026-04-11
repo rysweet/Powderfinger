@@ -66,6 +66,10 @@ pub fn is_generalizable(proposal: &ImprovementProposal) -> bool {
 }
 
 #[cfg(test)]
+#[path = "proposals_tests.rs"]
+mod proposals_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

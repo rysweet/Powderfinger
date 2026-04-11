@@ -76,3 +76,7 @@ mod tests {
         assert_eq!(CycleVerdict::Stable, CycleVerdict::Stable);
     }
 }
+
+#[cfg(test)]
+#[path = "lib_tests.rs"]
+mod lib_tests;

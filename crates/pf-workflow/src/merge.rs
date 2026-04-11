@@ -55,6 +55,10 @@ pub fn consensus_count(results: &[AgentResult], cwe_id: &str, resource_id: &str)
 }
 
 #[cfg(test)]
+#[path = "merge_tests.rs"]
+mod merge_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use pf_agent::result::AgentFinding;

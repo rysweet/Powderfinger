@@ -34,7 +34,7 @@ pub enum PropertyCheck {
 /// A single CWE-based scan rule.
 pub struct ScanRule {
     pub cwe_id: &'static str,
-    pub resource_type_pattern: &'static str,
+    pub resource_type_patterns: &'static [&'static str],
     pub check: PropertyCheck,
     pub severity: Severity,
     pub title: &'static str,
@@ -70,7 +70,11 @@ impl StaticScanner {
 
         for (idx, resource) in resources.iter().enumerate() {
             for rule in &self.rules {
-                if !resource_matches(rule.resource_type_pattern, &resource.resource_type) {
+                if !rule
+                    .resource_type_patterns
+                    .iter()
+                    .any(|p| resource_matches(p, &resource.resource_type))
+                {
                     continue;
                 }
 
@@ -117,9 +121,22 @@ fn resource_matches(pattern: &str, resource_type: &str) -> bool {
     if pattern == "*" {
         return true;
     }
-    resource_type
-        .to_lowercase()
-        .contains(&pattern.to_lowercase())
+    let rt = resource_type.to_lowercase();
+    let pat = pattern.to_lowercase();
+    // Direct substring match
+    if rt.contains(&pat) {
+        return true;
+    }
+    // Also try without underscores/hyphens (Terraform names vs ARM names)
+    let rt_stripped: String = rt
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '/')
+        .collect();
+    let pat_stripped: String = pat
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '/')
+        .collect();
+    rt_stripped.contains(&pat_stripped)
 }
 
 /// Evaluate a `PropertyCheck` and return evidence text when the rule fires.
@@ -191,7 +208,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-532  Log Exposure — retention too low
         ScanRule {
             cwe_id: "CWE-532",
-            resource_type_pattern: "log_analytics_workspace",
+            resource_type_patterns: &["log_analytics_workspace", "OperationalInsights/workspaces"],
             check: PropertyCheck::MinNumeric {
                 key: "retentionInDays".into(),
                 min: 90.0,
@@ -205,7 +222,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-522  Weak Credentials — soft-delete disabled
         ScanRule {
             cwe_id: "CWE-522",
-            resource_type_pattern: "key_vault",
+            resource_type_patterns: &["key_vault", "KeyVault/vaults"],
             check: PropertyCheck::Equals {
                 key: "enableSoftDelete".into(),
                 expected: serde_json::Value::Bool(true),
@@ -219,7 +236,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-522  Weak Credentials — purge protection disabled
         ScanRule {
             cwe_id: "CWE-522",
-            resource_type_pattern: "key_vault",
+            resource_type_patterns: &["key_vault", "KeyVault/vaults"],
             check: PropertyCheck::Equals {
                 key: "enablePurgeProtection".into(),
                 expected: serde_json::Value::Bool(true),
@@ -233,7 +250,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-284  Improper Access Control — public blob access
         ScanRule {
             cwe_id: "CWE-284",
-            resource_type_pattern: "storage_account",
+            resource_type_patterns: &["storage_account", "Storage/storageAccounts"],
             check: PropertyCheck::Equals {
                 key: "allowBlobPublicAccess".into(),
                 expected: serde_json::Value::Bool(false),
@@ -244,24 +261,31 @@ fn default_rules() -> Vec<ScanRule> {
                           storage data, risking data exposure.",
             remediation: Some("Set allowBlobPublicAccess to false."),
         },
-        // CWE-311  Missing Encryption — no infrastructure encryption
+        // CWE-311  Missing Encryption — minimum TLS version too low
         ScanRule {
             cwe_id: "CWE-311",
-            resource_type_pattern: "storage_account",
-            check: PropertyCheck::Equals {
-                key: "infrastructure_encryption_enabled".into(),
-                expected: serde_json::Value::Bool(true),
-            },
+            resource_type_patterns: &["storage_account", "Storage/storageAccounts"],
+            check: PropertyCheck::Custom(Box::new(|r| {
+                match r
+                    .properties
+                    .get("minimumTlsVersion")
+                    .and_then(|v| v.as_str())
+                {
+                    Some("TLS1_2") => None,
+                    Some(v) => Some(format!("minimumTlsVersion is {v}, expected TLS1_2")),
+                    None => Some("minimumTlsVersion not set (expected TLS1_2)".into()),
+                }
+            })),
             severity: Severity::High,
-            title: "Infrastructure encryption not enabled",
-            description: "Double encryption at the infrastructure layer \
-                          provides defense-in-depth for data at rest.",
-            remediation: Some("Enable infrastructure_encryption_enabled on the storage account."),
+            title: "Storage account TLS version below 1.2",
+            description: "Allowing TLS versions below 1.2 exposes data in \
+                          transit to known protocol weaknesses.",
+            remediation: Some("Set minimumTlsVersion to TLS1_2 on the storage account."),
         },
         // CWE-269  Privilege Escalation — over-privileged role
         ScanRule {
             cwe_id: "CWE-269",
-            resource_type_pattern: "role_assignment",
+            resource_type_patterns: &["role_assignment", "Authorization/roleAssignments"],
             check: PropertyCheck::Custom(Box::new(|r| {
                 let role = r.properties.get("roleDefinitionName")?.as_str()?;
                 let scope = r.properties.get("scope")?.as_str().unwrap_or("");
@@ -277,10 +301,44 @@ fn default_rules() -> Vec<ScanRule> {
                           excessive privileges that violate least-privilege.",
             remediation: Some("Narrow the role assignment to the smallest required scope."),
         },
+        // CWE-284  NSG allow-all inbound from any source
+        ScanRule {
+            cwe_id: "CWE-284",
+            resource_type_patterns: &["networkSecurityGroup", "Network/networkSecurityGroups"],
+            check: PropertyCheck::Custom(Box::new(|r| {
+                let rules = r.properties.get("securityRules")?.as_array()?;
+                for rule in rules {
+                    let props = rule.get("properties")?;
+                    let access = props.get("access")?.as_str()?;
+                    let dir = props.get("direction")?.as_str()?;
+                    let src = props
+                        .get("sourceAddressPrefix")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let port = props
+                        .get("destinationPortRange")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    if access == "Allow"
+                        && dir == "Inbound"
+                        && (src == "*" || src == "0.0.0.0/0")
+                        && (port == "*" || port == "22" || port == "3389")
+                    {
+                        return Some(format!("NSG allows inbound {port} from {src}"));
+                    }
+                }
+                None
+            })),
+            severity: Severity::Critical,
+            title: "NSG allows unrestricted inbound access",
+            description: "A network security group rule allows inbound access \
+                          from any source to sensitive ports (SSH/RDP/all).",
+            remediation: Some("Restrict NSG inbound rules to specific source IPs."),
+        },
         // CWE-200  Information Exposure — HTTPS not enforced
         ScanRule {
             cwe_id: "CWE-200",
-            resource_type_pattern: "app_service",
+            resource_type_patterns: &["app_service", "Web/sites"],
             check: PropertyCheck::Equals {
                 key: "httpsOnly".into(),
                 expected: serde_json::Value::Bool(true),
@@ -294,7 +352,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-918  SSRF — no IP restrictions on function app
         ScanRule {
             cwe_id: "CWE-918",
-            resource_type_pattern: "function_app",
+            resource_type_patterns: &["function_app", "Web/sites"],
             check: PropertyCheck::MustExist {
                 key: "ipRestrictions".into(),
             },
@@ -307,7 +365,7 @@ fn default_rules() -> Vec<ScanRule> {
         // CWE-798  Hardcoded Credentials
         ScanRule {
             cwe_id: "CWE-798",
-            resource_type_pattern: "*",
+            resource_type_patterns: &["*"],
             check: PropertyCheck::CredentialPattern,
             severity: Severity::Critical,
             title: "Possible hardcoded credential in resource properties",

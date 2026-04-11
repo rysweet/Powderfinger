@@ -2,6 +2,8 @@
 
 > Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE, OWASP, and Azure
 
+[![CI](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://cloud-ecosystem-security.github.io/Powderfinger/)
+
 ## Overview
 
 Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs), OWASP categories, or narrative attack scenarios and:
@@ -101,7 +103,7 @@ graph TD
 # Build
 cargo build
 
-# Run tests (637+ tests)
+# Run tests (750+ tests)
 cargo test
 
 # Analyze a CWE
@@ -261,7 +263,7 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: 637+ tests)
+- Test coverage ≥ 70% (current: 750+ tests)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 - Never push to main — feature branch → PR → squash merge

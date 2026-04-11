@@ -66,7 +66,7 @@ fn test_storage_public_blob_access() {
         "azurerm_storage_account",
         vec![
             ("allowBlobPublicAccess", serde_json::json!(true)),
-            ("infrastructure_encryption_enabled", serde_json::json!(true)),
+            ("minimumTlsVersion", serde_json::json!("TLS1_2")),
         ],
     );
     let findings = scanner.scan(&[r]);
@@ -142,20 +142,14 @@ fn test_finding_ids_are_unique() {
         "azurerm_storage_account",
         vec![
             ("allowBlobPublicAccess", serde_json::json!(true)),
-            (
-                "infrastructure_encryption_enabled",
-                serde_json::json!(false),
-            ),
+            ("minimumTlsVersion", serde_json::json!("TLS1_0")),
         ],
     );
     let r2 = make_resource(
         "azurerm_storage_account",
         vec![
             ("allowBlobPublicAccess", serde_json::json!(true)),
-            (
-                "infrastructure_encryption_enabled",
-                serde_json::json!(false),
-            ),
+            ("minimumTlsVersion", serde_json::json!("TLS1_0")),
         ],
     );
     let findings = scanner.scan(&[r1, r2]);
@@ -169,4 +163,32 @@ fn test_empty_resources_no_findings() {
     let scanner = StaticScanner::new();
     let findings = scanner.scan(&[]);
     assert!(findings.is_empty());
+}
+
+#[test]
+fn test_storage_tls_too_low() {
+    let scanner = StaticScanner::new();
+    let r = make_resource(
+        "azurerm_storage_account",
+        vec![
+            ("allowBlobPublicAccess", serde_json::json!(false)),
+            ("minimumTlsVersion", serde_json::json!("TLS1_0")),
+        ],
+    );
+    let findings = scanner.scan(&[r]);
+    assert!(findings.iter().any(|f| f.cwe_id == "CWE-311"));
+}
+
+#[test]
+fn test_storage_tls_1_2_ok() {
+    let scanner = StaticScanner::new();
+    let r = make_resource(
+        "azurerm_storage_account",
+        vec![
+            ("allowBlobPublicAccess", serde_json::json!(false)),
+            ("minimumTlsVersion", serde_json::json!("TLS1_2")),
+        ],
+    );
+    let findings = scanner.scan(&[r]);
+    assert!(!findings.iter().any(|f| f.cwe_id == "CWE-311"));
 }
