@@ -73,6 +73,20 @@ impl AgentResult {
 mod tests {
     use super::*;
 
+    fn sample_finding(cwe: &str, severity: Severity) -> AgentFinding {
+        AgentFinding {
+            cwe_id: cwe.into(),
+            title: format!("{cwe} finding"),
+            description: "test".into(),
+            severity,
+            resource_id: "r1".into(),
+            resource_type: "sql".into(),
+            evidence: "e".into(),
+            remediation: None,
+            confidence: 0.9,
+        }
+    }
+
     #[test]
     fn test_empty_result() {
         let r = AgentResult::empty("test-agent", "gpt-4o");
@@ -84,28 +98,67 @@ mod tests {
     #[test]
     fn test_critical_findings() {
         let mut r = AgentResult::empty("test", "gpt-4o");
-        r.findings.push(AgentFinding {
-            cwe_id: "CWE-89".into(),
-            title: "SQLi".into(),
-            description: "test".into(),
-            severity: Severity::Critical,
-            resource_id: "r1".into(),
-            resource_type: "sql".into(),
-            evidence: "e".into(),
-            remediation: None,
-            confidence: 0.9,
-        });
-        r.findings.push(AgentFinding {
-            cwe_id: "CWE-200".into(),
-            title: "Info".into(),
-            description: "test".into(),
-            severity: Severity::Low,
-            resource_id: "r2".into(),
-            resource_type: "web".into(),
-            evidence: "e".into(),
-            remediation: None,
-            confidence: 0.5,
-        });
+        r.findings
+            .push(sample_finding("CWE-89", Severity::Critical));
+        r.findings.push(sample_finding("CWE-200", Severity::Low));
         assert_eq!(r.critical_findings().len(), 1);
+    }
+
+    #[test]
+    fn test_agent_result_serde_roundtrip() {
+        let mut r = AgentResult::empty("roundtrip", "gpt-4o-mini");
+        r.prompt_tokens = 100;
+        r.completion_tokens = 50;
+        r.cost_usd = 0.002;
+        r.duration_ms = 1500;
+        r.reasoning = Some("Used CWE analysis".into());
+        r.findings.push(sample_finding("CWE-79", Severity::High));
+        let json = serde_json::to_string(&r).unwrap();
+        let deser: AgentResult = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.agent_name, "roundtrip");
+        assert_eq!(deser.total_tokens(), 150);
+        assert_eq!(deser.findings.len(), 1);
+        assert_eq!(deser.reasoning.as_deref(), Some("Used CWE analysis"));
+    }
+
+    #[test]
+    fn test_agent_finding_serde_roundtrip() {
+        let f = AgentFinding {
+            cwe_id: "CWE-287".into(),
+            title: "Auth bypass".into(),
+            description: "Missing auth check".into(),
+            severity: Severity::Critical,
+            resource_id: "/subs/1/web".into(),
+            resource_type: "webapp".into(),
+            evidence: "no auth middleware".into(),
+            remediation: Some("Add auth middleware".into()),
+            confidence: 0.85,
+        };
+        let json = serde_json::to_string(&f).unwrap();
+        let deser: AgentFinding = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.cwe_id, "CWE-287");
+        assert_eq!(deser.remediation.as_deref(), Some("Add auth middleware"));
+    }
+
+    #[test]
+    fn test_agent_status_serde_all_variants() {
+        for status in [
+            AgentStatus::Success,
+            AgentStatus::PartialSuccess,
+            AgentStatus::Failed,
+            AgentStatus::Timeout,
+        ] {
+            let json = serde_json::to_string(&status).unwrap();
+            let deser: AgentStatus = serde_json::from_str(&json).unwrap();
+            assert_eq!(deser, status);
+        }
+    }
+
+    #[test]
+    fn test_total_tokens_with_values() {
+        let mut r = AgentResult::empty("tok", "gpt-4o");
+        r.prompt_tokens = 500;
+        r.completion_tokens = 200;
+        assert_eq!(r.total_tokens(), 700);
     }
 }

@@ -1,0 +1,28 @@
+id: pf-agent-tests
+name: pf-agent Test Coverage
+description: Verify pf-agent test coverage is comprehensive and all tests pass
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, pf-agent]
+steps:
+  - action: run
+    target: cargo test -p pf-agent
+    description: Run all pf-agent tests
+    expected: success
+  - action: run
+    target: cargo clippy -p pf-agent -- -D warnings
+    description: Clippy must be clean
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All pf-agent tests should pass
+estimatedDuration: 60
+enabled: true

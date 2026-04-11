@@ -90,6 +90,11 @@ jobs:
           terraform init -no-color -input=false > /dev/null
           terraform validate -no-color
 
+      - name: Free disk space for gym runs
+        run: |
+          rm -rf /tmp/pf-ci-deploy /tmp/pf-scenario
+          cargo clean -p pf-cli --release 2>/dev/null || true
+
       - name: Gym D1-D10 evaluation (seed history for D11/D12)
         run: |
           for i in 1 2 3 4 5; do

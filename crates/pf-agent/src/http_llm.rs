@@ -306,52 +306,5 @@ pub fn finding_to_message(finding: &crate::context::Finding) -> LlmMessage {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_azure_client_construction() {
-        let client = AzureOpenAiClient::new("https://test.openai.azure.com", "key123");
-        assert_eq!(client.provider(), "azure-openai");
-        assert_eq!(client.endpoint, "https://test.openai.azure.com");
-    }
-
-    #[test]
-    fn test_anthropic_client_construction() {
-        let client = AnthropicClient::new("sk-ant-test");
-        assert_eq!(client.provider(), "anthropic");
-    }
-
-    #[test]
-    fn test_finding_to_message() {
-        use crate::context::Finding;
-        use pf_types::weakness::Severity;
-        let f = Finding {
-            id: "f1".into(),
-            cwe_id: "CWE-89".into(),
-            title: "SQL Injection".into(),
-            description: "Unparameterized query".into(),
-            severity: Severity::Critical,
-            resource_id: "/subs/1/rg/db".into(),
-            resource_type: "azurerm_mssql_server".into(),
-            evidence: "found".into(),
-            remediation: None,
-            confidence: 0.9,
-            agent_name: "vuln-correlator".into(),
-        };
-        let msg = finding_to_message(&f);
-        assert!(msg.content.contains("CWE-89"));
-        assert!(msg.content.contains("SQL Injection"));
-    }
-
-    #[test]
-    fn test_llm_client_from_env_no_creds() {
-        // Without the specific env vars, from_env constructors should fail
-        // (We test the constructors directly rather than mutating env vars)
-        let result = AzureOpenAiClient::from_env();
-        // May pass or fail depending on environment — just shouldn't panic
-        let _ = result;
-        let result2 = AnthropicClient::from_env();
-        let _ = result2;
-    }
-}
+#[path = "http_llm_tests.rs"]
+mod tests;

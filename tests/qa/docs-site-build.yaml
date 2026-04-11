@@ -1,0 +1,36 @@
+id: docs-site-build
+name: Documentation Site Build
+description: Verify MkDocs documentation site builds successfully and produces expected pages
+priority: HIGH
+interface: CLI
+agents:
+  - name: docs-builder
+    type: cli
+    command: mkdocs
+prerequisites: []
+tags: [docs, mkdocs, build]
+steps:
+  - action: run
+    target: mkdocs build --strict
+    description: Build docs site in strict mode
+    expected: success
+  - action: run
+    target: ls site/index.html site/tutorials/getting-started/index.html site/reference/cli/index.html
+    description: Verify key pages generated
+    expected: success
+  - action: run
+    target: find site -name "index.html" -type f | wc -l
+    description: Count generated pages (expect 14+)
+    expected: success
+  - action: run
+    target: rm -rf site
+    description: Clean up generated site
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "Documentation built"
+    operator: contains
+    description: MkDocs should report successful build
+estimatedDuration: 30
+enabled: true

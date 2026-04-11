@@ -238,4 +238,57 @@ mod tests {
         let err = reg.execute("missing", &params).await.unwrap_err();
         assert!(matches!(err, ToolError::NotFound(_)));
     }
+
+    #[test]
+    fn test_tool_params_serde_roundtrip() {
+        let mut args = HashMap::new();
+        args.insert("cwe_id".into(), serde_json::json!("CWE-89"));
+        args.insert("depth".into(), serde_json::json!(3));
+        let params = ToolParams {
+            action: "lookup".into(),
+            args,
+        };
+        let json = serde_json::to_string(&params).unwrap();
+        let deser: ToolParams = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.action, "lookup");
+        assert_eq!(deser.args["cwe_id"], "CWE-89");
+    }
+
+    #[test]
+    fn test_tool_result_serde_roundtrip() {
+        let result = ToolResult {
+            output: "Found 3 resources".into(),
+            structured: Some(serde_json::json!({"count": 3})),
+            success: true,
+        };
+        let json = serde_json::to_string(&result).unwrap();
+        let deser: ToolResult = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.output, "Found 3 resources");
+        assert!(deser.success);
+        assert!(deser.structured.is_some());
+    }
+
+    #[test]
+    fn test_tool_error_display_variants() {
+        let cases: Vec<(ToolError, &str)> = vec![
+            (ToolError::NotFound("missing".into()), "missing"),
+            (ToolError::ExecutionFailed("boom".into()), "boom"),
+            (ToolError::InvalidParams("bad arg".into()), "bad arg"),
+            (ToolError::PermissionDenied("no access".into()), "no access"),
+        ];
+        for (err, expected) in cases {
+            assert!(err.to_string().contains(expected));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_cwe_lookup_missing_arg() {
+        let tool = CweLookupTool;
+        let params = ToolParams {
+            action: "lookup".into(),
+            args: HashMap::new(),
+        };
+        let err = tool.execute(&params).await.unwrap_err();
+        assert!(matches!(err, ToolError::InvalidParams(_)));
+    }
 }

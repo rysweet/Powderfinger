@@ -185,4 +185,58 @@ mod tests {
         );
         assert_eq!(extract_heading("no heading"), None);
     }
+
+    #[test]
+    fn test_agent_card_serde_roundtrip() {
+        let card = AgentCard {
+            name: "test-agent".into(),
+            role: "Tester".into(),
+            system_prompt: "You test things.".into(),
+            model: "gpt-4o".into(),
+            tools: vec!["azure".into(), "terraform".into()],
+            team: Some("red-team".into()),
+            max_tokens: 2048,
+            temperature: 0.5,
+        };
+        let json = serde_json::to_string(&card).unwrap();
+        let deser: AgentCard = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.name, card.name);
+        assert_eq!(deser.role, card.role);
+        assert_eq!(deser.tools, card.tools);
+        assert_eq!(deser.team, card.team);
+        assert_eq!(deser.max_tokens, card.max_tokens);
+    }
+
+    #[test]
+    fn test_load_all_with_temp_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let md1 = "---\nrole: Alpha\n---\nAlpha prompt";
+        let md2 = "# Beta Agent\n\nBeta prompt";
+        std::fs::write(dir.path().join("alpha.md"), md1).unwrap();
+        std::fs::write(dir.path().join("beta.md"), md2).unwrap();
+        std::fs::write(dir.path().join("ignore.txt"), "not an agent").unwrap();
+
+        let cards = AgentCard::load_all(dir.path()).unwrap();
+        assert_eq!(cards.len(), 2);
+        assert_eq!(cards[0].name, "alpha");
+        assert_eq!(cards[1].name, "beta");
+    }
+
+    #[test]
+    fn test_load_all_empty_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let cards = AgentCard::load_all(dir.path()).unwrap();
+        assert!(cards.is_empty());
+    }
+
+    #[test]
+    fn test_parse_frontmatter_defaults() {
+        let md = "---\nrole: Minimal\n---\nMinimal prompt";
+        let card = AgentCard::parse(md, Path::new("minimal.md")).unwrap();
+        assert_eq!(card.model, "gpt-4o");
+        assert!(card.tools.is_empty());
+        assert!(card.team.is_none());
+        assert_eq!(card.max_tokens, 4096);
+        assert!((card.temperature - 0.3).abs() < 0.01);
+    }
 }

@@ -82,24 +82,95 @@ mod tests {
         assert!(ctx.resources.is_empty());
     }
 
-    #[test]
-    fn test_add_finding() {
-        let mut ctx = InvestigationContext::new("t1", "wf-001");
-        ctx.add_finding(Finding {
-            id: "f1".into(),
+    fn sample_finding(id: &str, severity: Severity) -> Finding {
+        Finding {
+            id: id.into(),
             cwe_id: "CWE-89".into(),
             title: "SQL injection".into(),
             description: "Unparameterized query".into(),
-            severity: Severity::Critical,
+            severity,
             resource_id: "/subs/1/rg/db".into(),
             resource_type: "azurerm_mssql_server".into(),
             evidence: "found in config".into(),
             remediation: Some("Use parameterized queries".into()),
             confidence: 0.95,
             agent_name: "vuln-correlator".into(),
-        });
+        }
+    }
+
+    #[test]
+    fn test_add_finding() {
+        let mut ctx = InvestigationContext::new("t1", "wf-001");
+        ctx.add_finding(sample_finding("f1", Severity::Critical));
         assert_eq!(ctx.findings.len(), 1);
         assert_eq!(ctx.findings_by_severity(Severity::Critical).len(), 1);
         assert_eq!(ctx.findings_by_severity(Severity::Low).len(), 0);
+    }
+
+    #[test]
+    fn test_investigation_context_serde_roundtrip() {
+        let mut ctx = InvestigationContext::new("t-abc", "wf-42");
+        ctx.metadata.insert("env".into(), "staging".into());
+        ctx.subscription_ids.push("sub-1".into());
+        ctx.resource_groups.push("rg-main".into());
+        ctx.add_finding(sample_finding("f1", Severity::High));
+        let json = serde_json::to_string(&ctx).unwrap();
+        let deser: InvestigationContext = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.tenant_id, "t-abc");
+        assert_eq!(deser.findings.len(), 1);
+        assert_eq!(deser.metadata["env"], "staging");
+        assert_eq!(deser.subscription_ids, vec!["sub-1"]);
+    }
+
+    #[test]
+    fn test_azure_resource_serde_roundtrip() {
+        let r = AzureResource {
+            resource_id: "/subs/1/rg/vm".into(),
+            resource_type: "Microsoft.Compute/virtualMachines".into(),
+            name: "my-vm".into(),
+            resource_group: "rg-test".into(),
+            location: "eastus".into(),
+            properties: HashMap::new(),
+        };
+        let json = serde_json::to_string(&r).unwrap();
+        let deser: AzureResource = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.resource_id, r.resource_id);
+        assert_eq!(deser.name, "my-vm");
+    }
+
+    #[test]
+    fn test_finding_serde_roundtrip() {
+        let f = sample_finding("f-round", Severity::Medium);
+        let json = serde_json::to_string(&f).unwrap();
+        let deser: Finding = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.id, "f-round");
+        assert_eq!(deser.severity, Severity::Medium);
+        assert_eq!(deser.confidence, 0.95);
+    }
+
+    #[test]
+    fn test_add_resource_to_context() {
+        let mut ctx = InvestigationContext::new("t1", "wf-1");
+        ctx.resources.push(AzureResource {
+            resource_id: "/subs/1/rg/nsg".into(),
+            resource_type: "Microsoft.Network/networkSecurityGroups".into(),
+            name: "nsg-open".into(),
+            resource_group: "rg-test".into(),
+            location: "westus2".into(),
+            properties: HashMap::new(),
+        });
+        assert_eq!(ctx.resources.len(), 1);
+        assert_eq!(ctx.resources[0].name, "nsg-open");
+    }
+
+    #[test]
+    fn test_findings_by_severity_multiple() {
+        let mut ctx = InvestigationContext::new("t1", "wf-1");
+        ctx.add_finding(sample_finding("f1", Severity::Critical));
+        ctx.add_finding(sample_finding("f2", Severity::High));
+        ctx.add_finding(sample_finding("f3", Severity::Critical));
+        assert_eq!(ctx.findings_by_severity(Severity::Critical).len(), 2);
+        assert_eq!(ctx.findings_by_severity(Severity::High).len(), 1);
+        assert_eq!(ctx.findings_by_severity(Severity::Medium).len(), 0);
     }
 }

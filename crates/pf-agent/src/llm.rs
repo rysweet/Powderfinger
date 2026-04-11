@@ -138,13 +138,8 @@ impl<C: LlmClient + std::fmt::Debug> LlmClient for InstrumentedLlmClient<C> {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn test_mock_client() {
-        let client = MockLlmClient {
-            response: "Found CWE-89 in SQL config".into(),
-            model: "gpt-4o".into(),
-        };
-        let req = LlmRequest {
+    fn sample_request() -> LlmRequest {
+        LlmRequest {
             model: "gpt-4o".into(),
             system_prompt: "You are a security analyst.".into(),
             messages: vec![LlmMessage {
@@ -153,8 +148,16 @@ mod tests {
             }],
             max_tokens: 1000,
             temperature: 0.3,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_mock_client() {
+        let client = MockLlmClient {
+            response: "Found CWE-89 in SQL config".into(),
+            model: "gpt-4o".into(),
         };
-        let resp = client.complete(&req).await.unwrap();
+        let resp = client.complete(&sample_request()).await.unwrap();
         assert!(resp.content.contains("CWE-89"));
         assert!(resp.prompt_tokens > 0);
         assert!(resp.cost_usd() > 0.0);
@@ -166,5 +169,69 @@ mod tests {
             retry_after_ms: 5000,
         };
         assert!(e.to_string().contains("5000"));
+    }
+
+    #[test]
+    fn test_llm_request_serde_roundtrip() {
+        let req = sample_request();
+        let json = serde_json::to_string(&req).unwrap();
+        let deser: LlmRequest = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.model, "gpt-4o");
+        assert_eq!(deser.messages.len(), 1);
+        assert_eq!(deser.messages[0].role, "user");
+    }
+
+    #[test]
+    fn test_llm_response_serde_roundtrip() {
+        let resp = LlmResponse {
+            content: "Analysis complete".into(),
+            prompt_tokens: 200,
+            completion_tokens: 80,
+            model: "gpt-4o".into(),
+            finish_reason: "stop".into(),
+        };
+        let json = serde_json::to_string(&resp).unwrap();
+        let deser: LlmResponse = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.total_tokens(), 280);
+        assert_eq!(deser.finish_reason, "stop");
+    }
+
+    #[test]
+    fn test_llm_response_total_tokens() {
+        let resp = LlmResponse {
+            content: String::new(),
+            prompt_tokens: 150,
+            completion_tokens: 75,
+            model: "gpt-4o-mini".into(),
+            finish_reason: "stop".into(),
+        };
+        assert_eq!(resp.total_tokens(), 225);
+    }
+
+    #[test]
+    fn test_mock_provider_name() {
+        let client = MockLlmClient {
+            response: String::new(),
+            model: "test".into(),
+        };
+        assert_eq!(client.provider(), "mock");
+    }
+
+    #[test]
+    fn test_llm_error_all_variants() {
+        let errors = vec![
+            LlmError::ApiError {
+                status: 500,
+                message: "Internal".into(),
+            },
+            LlmError::RateLimited {
+                retry_after_ms: 1000,
+            },
+            LlmError::Timeout(30000),
+            LlmError::Connection("refused".into()),
+        ];
+        for e in &errors {
+            assert!(!e.to_string().is_empty());
+        }
     }
 }
