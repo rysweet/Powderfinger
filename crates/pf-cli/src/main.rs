@@ -117,7 +117,14 @@ async fn main() -> Result<()> {
                 pattern,
                 subscription,
                 output_dir,
-            } => investigate_cmd::run(&tenant_id, &pattern, subscription.as_deref(), &output_dir)?,
+                azure_config_dir,
+            } => investigate_cmd::run(
+                &tenant_id,
+                &pattern,
+                subscription.as_deref(),
+                &output_dir,
+                azure_config_dir.as_deref(),
+            )?,
             InvestigateAction::Patterns => investigate_cmd::list_patterns(),
         },
         Commands::Improve { action } => match action {

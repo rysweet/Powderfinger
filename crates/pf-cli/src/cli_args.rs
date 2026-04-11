@@ -214,6 +214,9 @@ pub enum InvestigateAction {
         subscription: Option<String>,
         #[arg(short, long, default_value = "./investigate")]
         output_dir: String,
+        /// Path to Azure config dir (e.g., ~/.azure-cybergym11)
+        #[arg(long)]
+        azure_config_dir: Option<String>,
     },
     /// List available investigation patterns
     Patterns,

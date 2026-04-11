@@ -7,6 +7,7 @@
 pub mod bridge;
 pub mod orchestrator;
 pub mod report;
+pub mod scanner;
 
 use pf_workflow::WorkflowPattern;
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,8 @@ pub struct InvestigationConfig {
     pub pattern: WorkflowPattern,
     pub agents_dir: String,
     pub max_depth: u32,
+    /// Optional path to Azure CLI config dir (for multi-tenant scenarios).
+    pub azure_config_dir: Option<String>,
 }
 
 impl InvestigationConfig {
@@ -31,6 +34,7 @@ impl InvestigationConfig {
             pattern: WorkflowPattern::Pipeline,
             agents_dir: "agents".into(),
             max_depth: 3,
+            azure_config_dir: None,
         }
     }
 

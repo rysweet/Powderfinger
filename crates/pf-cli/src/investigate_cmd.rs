@@ -12,11 +12,15 @@ pub fn run(
     pattern: &str,
     subscription: Option<&str>,
     output_dir: &str,
+    azure_config_dir: Option<&str>,
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
     if let Some(sub) = subscription {
         config.subscription_filter = Some(vec![sub.to_string()]);
+    }
+    if let Some(dir) = azure_config_dir {
+        config.azure_config_dir = Some(dir.to_string());
     }
 
     println!("╔══ Powderfinger Investigation ══╗");
@@ -24,6 +28,9 @@ pub fn run(
     println!("║ Pattern:      {pattern}");
     if let Some(sub) = subscription {
         println!("║ Subscription: {sub}");
+    }
+    if let Some(dir) = azure_config_dir {
+        println!("║ Azure Config: {dir}");
     }
     println!("║ Output:       {output_dir}");
     println!("╚════════════════════════════════╝\n");

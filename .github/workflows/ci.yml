@@ -90,9 +90,16 @@ jobs:
           terraform init -no-color -input=false > /dev/null
           terraform validate -no-color
 
-      - name: Gym D1-D10 evaluation
+      - name: Gym D1-D10 evaluation (seed history for D11/D12)
         run: |
-          cargo run --quiet --bin powderfinger -- gym all --max 10
+          for i in 1 2 3 4 5; do
+            cargo run --quiet --bin powderfinger -- gym all --max 10
+          done
+
+      - name: Gym D11-D12 regression and stability
+        run: |
+          cargo run --quiet --bin powderfinger -- gym level 11
+          cargo run --quiet --bin powderfinger -- gym level 12
 
       - name: Gym D13-D15 investigation levels
         run: |
