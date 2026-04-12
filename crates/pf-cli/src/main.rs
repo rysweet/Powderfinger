@@ -16,6 +16,7 @@ mod investigate_cmd;
 mod multi_chain_cmd;
 mod owasp_cmd;
 mod probe_cmd;
+mod recipe_agent_maps;
 mod recipe_agents;
 pub mod recipe_cmd;
 mod scenario_cmd;
@@ -78,7 +79,7 @@ async fn main() -> Result<()> {
             action,
             run_id,
         } => deploy_cmd::deploy_pipeline(&chain_id, &output_dir, &action, run_id.as_deref())?,
-        Commands::Recipe { action } => dispatch_recipe(action)?,
+        Commands::Recipe { action } => dispatch_recipe(action).await?,
         Commands::Flashcard { action } => match action {
             FlashcardAction::Generate { output } => flashcard_cmd::generate_flashcards(&output)?,
             FlashcardAction::Stats => flashcard_cmd::flashcard_stats()?,
@@ -150,7 +151,7 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-fn dispatch_recipe(action: RecipeAction) -> Result<()> {
+async fn dispatch_recipe(action: RecipeAction) -> Result<()> {
     let recipes_dir = recipe_cmd::find_recipes_dir();
     match action {
         RecipeAction::List => {
@@ -200,7 +201,7 @@ fn dispatch_recipe(action: RecipeAction) -> Result<()> {
             if dry_run {
                 println!("(dry-run mode — pass --execute to run for real)\n");
             }
-            let result = recipe_cmd::execute_recipe(&recipe, ctx, &recipes_dir, dry_run)?;
+            let result = recipe_cmd::execute_recipe(&recipe, ctx, &recipes_dir, dry_run).await?;
             println!("\n--- Result ---");
             println!("Success: {}", result.success);
             println!(

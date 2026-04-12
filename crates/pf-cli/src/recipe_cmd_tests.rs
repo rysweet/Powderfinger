@@ -106,8 +106,8 @@ steps:
         assert!(result.output.contains("hello world"));
     }
 
-    #[test]
-    fn test_dry_run_full_recipe() {
+    #[tokio::test]
+    async fn test_dry_run_full_recipe() {
         let yaml = r#"
 name: test-pipeline
 description: Test pipeline
@@ -124,13 +124,15 @@ steps:
 "#;
         let recipe: Recipe = serde_yaml::from_str(yaml).unwrap();
         let ctx = HashMap::new();
-        let result = execute_recipe(&recipe, ctx, &find_recipes_dir(), true).unwrap();
+        let result = execute_recipe(&recipe, ctx, &find_recipes_dir(), true)
+            .await
+            .unwrap();
         assert!(result.success);
         assert_eq!(result.steps.len(), 2);
     }
 
-    #[test]
-    fn test_skipped_condition() {
+    #[tokio::test]
+    async fn test_skipped_condition() {
         let step = RecipeStep {
             id: "skip-me".into(),
             step_type: Some("bash".into()),
@@ -144,7 +146,13 @@ steps:
             context: HashMap::new(),
         };
         let mut ctx = HashMap::new();
-        let result = execute_step(&step, &mut ctx, &find_recipes_dir(), false).unwrap();
+        let agents_dir = find_recipes_dir()
+            .parent()
+            .unwrap_or(std::path::Path::new("."))
+            .join("agents");
+        let result = execute_step(&step, &mut ctx, &find_recipes_dir(), &agents_dir, false)
+            .await
+            .unwrap();
         assert!(result.skipped);
     }
 

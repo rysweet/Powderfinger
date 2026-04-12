@@ -17,6 +17,7 @@ tracing.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 async-trait = "0.1"
+futures = "0.3"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -1,6 +1,4 @@
-//! Recipe runner — executes amplihack-recipe-runner YAML workflows.
-//!
-//! Supports step types: bash, agent (mapped to CLI commands), and recipe (sub-recipe).
+//! Recipe runner — executes YAML workflows with bash, agent, and sub-recipe steps.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -72,19 +70,15 @@ pub fn load_recipe(path: &Path) -> Result<Recipe> {
         .with_context(|| format!("Failed to parse recipe: {}", path.display()))
 }
 
-/// Load a recipe by name from the recipes/ directory.
-/// Recipe names must be alphanumeric with hyphens/underscores only (path traversal prevention).
+/// Load a recipe by name — must be alphanumeric/hyphens/underscores only.
 pub fn load_recipe_by_name(name: &str, recipes_dir: &Path) -> Result<Recipe> {
-    // Reject path traversal attempts
     if name.is_empty()
         || !name
             .replace(".yaml", "")
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        anyhow::bail!(
-            "Invalid recipe name '{name}': must be alphanumeric, hyphens, or underscores"
-        );
+        bail!("Invalid recipe name '{name}': must be alphanumeric, hyphens, or underscores");
     }
     let filename = if name.ends_with(".yaml") {
         name.to_string()
@@ -92,26 +86,23 @@ pub fn load_recipe_by_name(name: &str, recipes_dir: &Path) -> Result<Recipe> {
         format!("{name}.yaml")
     };
     let path = recipes_dir.join(&filename);
-    // Verify resolved path stays within recipes_dir
     let canonical_dir = recipes_dir
         .canonicalize()
         .unwrap_or_else(|_| recipes_dir.to_path_buf());
     let canonical_path = path.canonicalize().unwrap_or_else(|_| path.clone());
     if !canonical_path.starts_with(&canonical_dir) {
-        anyhow::bail!("Recipe path escapes recipes directory");
+        bail!("Recipe path escapes recipes directory");
     }
     load_recipe(&path)
 }
 
-/// List available recipes in a directory.
 pub fn list_recipes(recipes_dir: &Path) -> Result<Vec<(String, String)>> {
     let mut recipes = Vec::new();
     if !recipes_dir.exists() {
         return Ok(recipes);
     }
     for entry in std::fs::read_dir(recipes_dir)? {
-        let entry = entry?;
-        let path = entry.path();
+        let path = entry?.path();
         if path.extension().is_some_and(|e| e == "yaml")
             && let Ok(recipe) = load_recipe(&path)
         {
@@ -127,48 +118,56 @@ pub fn list_recipes(recipes_dir: &Path) -> Result<Vec<(String, String)>> {
     Ok(recipes)
 }
 
-/// Execute a recipe with initial context variables.
-pub fn execute_recipe(
-    recipe: &Recipe,
+pub fn execute_recipe<'a>(
+    recipe: &'a Recipe,
     initial_context: HashMap<String, String>,
-    recipes_dir: &Path,
+    recipes_dir: &'a Path,
     dry_run: bool,
-) -> Result<RecipeResult> {
-    let mut ctx = initial_context;
-    let mut step_results = Vec::new();
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<RecipeResult>> + 'a>> {
+    Box::pin(async move {
+        let mut ctx = initial_context;
+        let mut step_results = Vec::new();
 
-    println!("▶ Recipe: {} ({})", recipe.name, recipe.description);
-    println!("  Steps: {}", recipe.steps.len());
-    println!();
+        // Resolve agents directory (sibling to recipes/)
+        let agents_dir = recipes_dir
+            .parent()
+            .unwrap_or(Path::new("."))
+            .join("agents");
 
-    for step in &recipe.steps {
-        let result = execute_step(step, &mut ctx, recipes_dir, dry_run)?;
-        let success = result.success;
-        step_results.push(result);
-        if !success {
-            println!("  ✗ Step '{}' failed — aborting recipe", step.id);
-            return Ok(RecipeResult {
-                recipe_name: recipe.name.clone(),
-                steps: step_results,
-                success: false,
-                context: ctx,
-            });
+        println!("▶ Recipe: {} ({})", recipe.name, recipe.description);
+        println!("  Steps: {}", recipe.steps.len());
+        println!();
+
+        for step in &recipe.steps {
+            let result = execute_step(step, &mut ctx, recipes_dir, &agents_dir, dry_run).await?;
+            let success = result.success;
+            step_results.push(result);
+            if !success {
+                println!("  ✗ Step '{}' failed — aborting recipe", step.id);
+                return Ok(RecipeResult {
+                    recipe_name: recipe.name.clone(),
+                    steps: step_results,
+                    success: false,
+                    context: ctx,
+                });
+            }
         }
-    }
 
-    println!("✓ Recipe '{}' completed successfully", recipe.name);
-    Ok(RecipeResult {
-        recipe_name: recipe.name.clone(),
-        steps: step_results,
-        success: true,
-        context: ctx,
+        println!("✓ Recipe '{}' completed successfully", recipe.name);
+        Ok(RecipeResult {
+            recipe_name: recipe.name.clone(),
+            steps: step_results,
+            success: true,
+            context: ctx,
+        })
     })
 }
 
-pub(crate) fn execute_step(
+pub(crate) async fn execute_step(
     step: &RecipeStep,
     ctx: &mut HashMap<String, String>,
     recipes_dir: &Path,
+    agents_dir: &Path,
     dry_run: bool,
 ) -> Result<StepResult> {
     // Check condition
@@ -197,8 +196,8 @@ pub(crate) fn execute_step(
 
     let result = match step_type {
         "bash" => execute_bash_step(step, ctx, dry_run),
-        "agent" => execute_agent_step(step, ctx, dry_run),
-        "recipe" => execute_sub_recipe(step, ctx, recipes_dir, dry_run),
+        "agent" => execute_agent_step(step, ctx, agents_dir, dry_run).await,
+        "recipe" => execute_sub_recipe(step, ctx, recipes_dir, dry_run).await,
         other => bail!("Unknown step type: {other}"),
     }?;
 
@@ -212,21 +211,16 @@ pub(crate) fn execute_step(
     Ok(result)
 }
 
-/// Validate a bash command doesn't contain obvious injection patterns.
-/// Blocks shell metacharacters that enable chaining, piping, redirection, or substitution.
 fn validate_bash_command(cmd: &str) -> Result<()> {
-    const DANGEROUS: &[&str] = &[
+    for pat in [
         "$(", "${", "`", "\n", "\r", ";", "&&", "||", "|", ">>", "<<", ">", "<", "#",
-    ];
-    for pat in DANGEROUS {
+    ] {
         if cmd.contains(pat) {
-            anyhow::bail!("Rejected unsafe pattern '{pat}' in bash step command");
+            bail!("Rejected unsafe pattern '{pat}' in bash step");
         }
     }
-    // Standalone & (background execution / command separation) — check after && is
-    // already covered above so we only need to catch the single-& case.
     if cmd.contains('&') {
-        anyhow::bail!("Rejected unsafe pattern '&' in bash step command");
+        bail!("Rejected unsafe pattern '&' in bash step");
     }
     Ok(())
 }
@@ -273,9 +267,10 @@ pub(crate) fn execute_bash_step(
     })
 }
 
-fn execute_agent_step(
+async fn execute_agent_step(
     step: &RecipeStep,
     ctx: &HashMap<String, String>,
+    agents_dir: &Path,
     dry_run: bool,
 ) -> Result<StepResult> {
     let agent = step.agent.as_deref().unwrap_or("unknown");
@@ -294,7 +289,21 @@ fn execute_agent_step(
         });
     }
 
-    // Map agent steps to CLI commands where possible
+    // Investigation agents → dispatch via RustyClawd LLM
+    if recipe_agents::is_investigation_agent(agent) {
+        let output =
+            recipe_agents::dispatch_investigation_agent(agent, &expanded_prompt, ctx, agents_dir)
+                .await?;
+        println!("    🤖 {agent} → LLM execution complete");
+        return Ok(StepResult {
+            step_id: step.id.clone(),
+            success: true,
+            output,
+            skipped: false,
+        });
+    }
+
+    // Non-investigation agents: local dispatch
     let output = recipe_agents::dispatch_agent(agent, &expanded_prompt, ctx)?;
 
     Ok(StepResult {
@@ -305,7 +314,7 @@ fn execute_agent_step(
     })
 }
 
-fn execute_sub_recipe(
+async fn execute_sub_recipe(
     step: &RecipeStep,
     ctx: &mut HashMap<String, String>,
     recipes_dir: &Path,
@@ -320,11 +329,11 @@ fn execute_sub_recipe(
         sub_ctx.insert(k.clone(), expand_template(v, ctx));
     }
 
-    let result = execute_recipe(&sub_recipe, sub_ctx, recipes_dir, dry_run)?;
+    let result = execute_recipe(&sub_recipe, sub_ctx, recipes_dir, dry_run).await?;
 
     // Merge sub-recipe context back
     for (k, v) in &result.context {
-        ctx.insert(k.clone(), v.clone());
+        ctx.insert(k.to_string(), v.to_string());
     }
 
     Ok(StepResult {
@@ -335,45 +344,42 @@ fn execute_sub_recipe(
     })
 }
 
-/// Expand {{variable}} templates in a string using context.
 pub(crate) fn expand_template(template: &str, ctx: &HashMap<String, String>) -> String {
     let mut result = template.to_string();
     for (key, value) in ctx {
-        result = result.replace(&format!("{{{{{key}}}}}"), value);
+        let safe: String = value
+            .chars()
+            .filter(|c| {
+                !matches!(
+                    c,
+                    '`' | '$' | ';' | '|' | '&' | '\n' | '\r' | '>' | '<' | '#'
+                )
+            })
+            .collect();
+        result = result.replace(&format!("{{{{{key}}}}}"), &safe);
     }
     result
 }
 
-/// Simple condition evaluator: checks for "true", non-empty, or numeric comparisons.
 pub(crate) fn evaluate_condition(condition: &str) -> bool {
-    let trimmed = condition.trim();
-    if trimmed.is_empty() || trimmed == "false" || trimmed == "0" {
+    let t = condition.trim();
+    if t.is_empty() || t == "false" || t == "0" || t.contains("{{") {
         return false;
     }
-    if trimmed.contains("{{") {
-        return false; // Unresolved variable — skip
-    }
-    if let Some(idx) = trimmed.find('>') {
-        let (left, right) = trimmed.split_at(idx);
+    if let Some(idx) = t.find('>') {
+        let (left, right) = t.split_at(idx);
         let right = &right[1..];
-        if let (Ok(l), Ok(r)) = (left.trim().parse::<i64>(), right.trim().parse::<i64>()) {
-            return l > r;
-        }
+        return matches!((left.trim().parse::<i64>(), right.trim().parse::<i64>()), (Ok(l), Ok(r)) if l > r);
     }
     true
 }
 
 fn first_line(s: &str) -> &str {
-    s.lines()
-        .next()
-        .unwrap_or(s)
-        .get(..80)
-        .unwrap_or(s.lines().next().unwrap_or(s))
+    let line = s.lines().next().unwrap_or(s);
+    line.get(..80).unwrap_or(line)
 }
 
-/// Find the recipes directory relative to the repo root.
 pub fn find_recipes_dir() -> PathBuf {
-    // Walk up from CWD looking for recipes/
     let mut dir = std::env::current_dir().unwrap_or_default();
     for _ in 0..5 {
         let candidate = dir.join("recipes");

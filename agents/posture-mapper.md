@@ -1,3 +1,13 @@
+---
+role: Posture Mapper
+model: claude-sonnet-4-20250514
+tools:
+  - azure
+  - terraform
+  - cwe-lookup
+temperature: 0.2
+max_tokens: 8192
+---
 # Posture Mapper Agent
 
 ## Role

@@ -1,3 +1,11 @@
+---
+role: Attack Path Synthesizer
+model: claude-sonnet-4-20250514
+tools:
+  - cwe-lookup
+temperature: 0.2
+max_tokens: 8192
+---
 # Attack Path Synthesizer Agent
 
 ## Role

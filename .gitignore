@@ -16,3 +16,4 @@ outputs/
 *.bak
 site/
 investigate/
+.cargo/config.toml

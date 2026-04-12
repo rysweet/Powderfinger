@@ -165,10 +165,17 @@ impl AgentTool for TerraformTool {
 
 /// Build a default tool registry with all built-in tools.
 pub fn default_registry() -> ToolRegistry {
+    default_registry_with_azure_config(None)
+}
+
+/// Build a default tool registry with a custom Azure config directory.
+pub fn default_registry_with_azure_config(azure_config_dir: Option<String>) -> ToolRegistry {
     let mut reg = ToolRegistry::new();
     reg.register(Box::new(CweLookupTool));
     reg.register(Box::new(TerraformTool));
-    reg.register(Box::new(crate::azure_tool::AzureTool::new(None)));
+    reg.register(Box::new(crate::azure_tool::AzureTool::new(
+        azure_config_dir,
+    )));
     reg
 }
 

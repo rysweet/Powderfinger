@@ -9,6 +9,7 @@ repository.workspace = true
 pf-types = { path = "../pf-types" }
 pf-cwe = { path = "../pf-cwe" }
 pf-otel = { path = "../pf-otel" }
+rustyclawd-core = { git = "https://github.com/rysweet/rustyclawd.git", rev = "43ebaa1" }
 serde.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
@@ -17,9 +18,7 @@ anyhow.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-chrono.workspace = true
 async-trait = "0.1"
-reqwest = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -79,6 +79,7 @@ jobs:
             cd "$dir"
             terraform init -no-color -input=false > /dev/null
             terraform validate -no-color
+            rm -rf .terraform
             cd /tmp/pf-ci-deploy
           done
 

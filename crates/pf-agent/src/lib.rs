@@ -1,13 +1,14 @@
 //! pf-agent — Agent runtime for Powderfinger multiagent investigation system.
 //!
-//! Provides the Agent trait, AgentCard loader, LLM client abstraction,
-//! and tool registry for cloud weakness investigation agents.
+//! Uses RustyClawd as the LLM backend. The `executor` module provides
+//! `InvestigationAgent` which wraps RustyClawd's Client + execute_with_tools()
+//! for the full ReAct tool loop.
 
 pub mod azure_tool;
 pub mod card;
 pub mod context;
-pub mod http_llm;
-pub mod llm;
+pub mod executor;
+pub mod executor_helpers;
 pub mod result;
 pub mod tools;
 

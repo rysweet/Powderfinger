@@ -111,26 +111,42 @@ pub async fn run_swarm(
     agents: &[Box<dyn Agent>],
     ctx: &mut InvestigationContext,
 ) -> Vec<AgentResult> {
-    let mut handles = Vec::new();
+    use std::time::Duration;
     let ctx_snapshot = ctx.clone();
+    let timeout = Duration::from_secs(300); // 5 minute per-agent timeout
 
-    for agent in agents {
-        let local_ctx = ctx_snapshot.clone();
-        let span = spans::agent_span(agent.name(), "swarm-agent", &ctx.workflow_id);
-        // Note: In production this would use tokio::spawn with Arc agents
-        // For now, sequential with swarm semantics (no context sharing)
-        match agent.execute(&local_ctx).instrument(span).await {
-            Ok(result) => handles.push(result),
-            Err(e) => {
-                tracing::warn!(agent = agent.name(), error = %e, "Swarm agent failed");
-                let mut fail = AgentResult::empty(agent.name(), "unknown");
-                fail.status = AgentStatus::Failed;
-                handles.push(fail);
+    let futs: Vec<_> = agents
+        .iter()
+        .map(|agent| {
+            let local_ctx = ctx_snapshot.clone();
+            let workflow_id = ctx.workflow_id.clone();
+            let agent_name = agent.name().to_string();
+            async move {
+                let span = spans::agent_span(&agent_name, "swarm-agent", &workflow_id);
+                let result =
+                    tokio::time::timeout(timeout, agent.execute(&local_ctx).instrument(span)).await;
+                match result {
+                    Ok(Ok(r)) => r,
+                    Ok(Err(e)) => {
+                        tracing::warn!(agent = %agent_name, error = %e, "Swarm agent failed");
+                        let mut fail = AgentResult::empty(&agent_name, "unknown");
+                        fail.status = AgentStatus::Failed;
+                        fail
+                    }
+                    Err(_) => {
+                        tracing::warn!(agent = %agent_name, "Swarm agent timed out after 5m");
+                        let mut fail = AgentResult::empty(&agent_name, "unknown");
+                        fail.status = AgentStatus::Failed;
+                        fail
+                    }
+                }
             }
-        }
-    }
+        })
+        .collect();
 
-    for result in &handles {
+    let results = futures::future::join_all(futs).await;
+
+    for result in &results {
         for finding in &result.findings {
             ctx.add_finding(pf_agent::context::Finding {
                 id: uuid::Uuid::new_v4().to_string(),
@@ -147,7 +163,7 @@ pub async fn run_swarm(
             });
         }
     }
-    handles
+    results
 }
 
 /// Hierarchical: first agent is lead, delegates to remaining specialists.

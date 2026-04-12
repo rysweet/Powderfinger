@@ -47,7 +47,7 @@ impl AgentCard {
                 name: name.clone(),
                 role: extract_heading(content).unwrap_or_else(|| name.clone()),
                 system_prompt: String::new(),
-                model: "gpt-4o".into(),
+                model: "claude-sonnet-4".into(),
                 tools: vec![],
                 team: None,
                 max_tokens: 4096,
@@ -105,7 +105,7 @@ impl PartialCard {
             role: self.role.unwrap_or_else(|| name.clone()),
             name,
             system_prompt: String::new(),
-            model: self.model.unwrap_or_else(|| "gpt-4o".into()),
+            model: self.model.unwrap_or_else(|| "claude-sonnet-4".into()),
             tools: self.tools,
             team: self.team,
             max_tokens: self.max_tokens.unwrap_or(4096),
@@ -148,7 +148,7 @@ mod tests {
         assert_eq!(card.name, "vuln-hunter");
         assert_eq!(card.role, "Vulnerability Hunter");
         assert!(card.system_prompt.contains("vuln hunter agent"));
-        assert_eq!(card.model, "gpt-4o");
+        assert_eq!(card.model, "claude-sonnet-4");
     }
 
     #[test]
@@ -233,7 +233,7 @@ mod tests {
     fn test_parse_frontmatter_defaults() {
         let md = "---\nrole: Minimal\n---\nMinimal prompt";
         let card = AgentCard::parse(md, Path::new("minimal.md")).unwrap();
-        assert_eq!(card.model, "gpt-4o");
+        assert_eq!(card.model, "claude-sonnet-4");
         assert!(card.tools.is_empty());
         assert!(card.team.is_none());
         assert_eq!(card.max_tokens, 4096);

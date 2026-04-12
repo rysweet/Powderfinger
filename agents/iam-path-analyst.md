@@ -1,3 +1,12 @@
+---
+role: IAM Path Analyst
+model: claude-sonnet-4-20250514
+tools:
+  - azure
+  - cwe-lookup
+temperature: 0.2
+max_tokens: 8192
+---
 # IAM Path Analyst Agent
 
 ## Role

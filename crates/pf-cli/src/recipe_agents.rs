@@ -1,16 +1,35 @@
 //! Agent-to-CLI mappings for recipe execution.
 //!
-//! Maps recipe agent steps to local CLI commands when no LLM backend is available.
+//! Maps recipe agent steps to local CLI commands when no LLM backend is available,
+//! or dispatches investigation agents to RustyClawd-backed LLM execution.
 
 use anyhow::Result;
 use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Arc;
 
-use pf_cwe::{CweSearch, embedded_catalog};
-use pf_terraform::TerraformGenerator;
-use pf_terrain::rules::resources_for_cwe;
-use pf_types::ResourcePlan;
+use pf_agent::Agent;
+use pf_agent::card::AgentCard;
+use pf_agent::context::{AzureResource, InvestigationContext};
+use pf_agent::executor::{InvestigationAgent, build_rustyclawd_client};
+use pf_agent::tools::default_registry_with_azure_config;
 
-/// Dispatch an agent step to the appropriate local mapping.
+use crate::recipe_agent_maps::*;
+
+/// Investigation agent names that should use the LLM backend.
+const INVESTIGATION_AGENTS: &[&str] = &[
+    "tenant-scanner",
+    "config-extractor",
+    "vuln-correlator",
+    "attack-path-builder",
+    "remediation-advisor",
+    "drift-detector",
+    "exploit-analyst",
+    "defense-analyst",
+    "verdict-synthesizer",
+];
+
+/// Dispatch an agent step — sync version for non-investigation agents.
 pub fn dispatch_agent(agent: &str, prompt: &str, ctx: &HashMap<String, String>) -> Result<String> {
     match agent {
         "cwe-analyst" => map_cwe_analyst(prompt, ctx),
@@ -21,20 +40,84 @@ pub fn dispatch_agent(agent: &str, prompt: &str, ctx: &HashMap<String, String>) 
         "azure-expert" => map_azure_expert(prompt, ctx),
         "template-validator" | "validation-agent" => map_template_validator(ctx),
         "killchain-composer" => map_killchain_composer(ctx),
-        // Investigation agents — return structured placeholders for local execution
-        "tenant-scanner" => map_investigation_agent(agent, prompt, ctx),
-        "config-extractor" => map_investigation_agent(agent, prompt, ctx),
-        "vuln-correlator" => map_investigation_agent(agent, prompt, ctx),
-        "attack-path-builder" => map_investigation_agent(agent, prompt, ctx),
-        "remediation-advisor" => map_investigation_agent(agent, prompt, ctx),
-        "drift-detector" => map_investigation_agent(agent, prompt, ctx),
-        "exploit-analyst" => map_investigation_agent(agent, prompt, ctx),
-        "defense-analyst" => map_investigation_agent(agent, prompt, ctx),
-        "verdict-synthesizer" => map_investigation_agent(agent, prompt, ctx),
+        a if INVESTIGATION_AGENTS.contains(&a) => {
+            anyhow::bail!(
+                "Investigation agent '{a}' requires async dispatch — use dispatch_investigation_agent()"
+            )
+        }
         _ => Ok(format!(
             "[agent:{agent}] No local mapping — prompt forwarded"
         )),
     }
+}
+
+/// Dispatch an investigation agent via RustyClawd LLM backend.
+///
+/// Loads the agent's markdown card, builds a RustyClawd client, injects
+/// Azure resource context, and runs the full ReAct tool loop.
+pub async fn dispatch_investigation_agent(
+    agent_name: &str,
+    prompt: &str,
+    ctx: &HashMap<String, String>,
+    agents_dir: &Path,
+) -> Result<String> {
+    // Load agent card
+    let card_path = agents_dir.join(format!("{agent_name}.md"));
+    let card = AgentCard::from_file(&card_path)
+        .map_err(|e| anyhow::anyhow!("Cannot load agent card for {agent_name}: {e}"))?;
+
+    // Build RustyClawd client
+    let client = build_rustyclawd_client()
+        .await
+        .map_err(|e| anyhow::anyhow!("No LLM backend: {e}"))?;
+    let client = Arc::new(client);
+
+    // Build tool registry
+    let config_dir = ctx
+        .get("azure_config_dir")
+        .cloned()
+        .or_else(|| std::env::var("AZURE_CONFIG_DIR").ok());
+    let tools = Arc::new(default_registry_with_azure_config(config_dir));
+
+    // Build investigation context
+    let tenant_id = ctx
+        .get("tenant_id")
+        .cloned()
+        .unwrap_or_else(|| "unknown".into());
+    let mut inv_ctx = InvestigationContext::new(&tenant_id, "recipe");
+
+    // Parse resources from context if provided
+    if let Some(resources_json) = ctx.get("resources")
+        && let Ok(resources) = serde_json::from_str::<Vec<AzureResource>>(resources_json)
+    {
+        inv_ctx.resources = resources;
+    }
+
+    // Add prior findings if available
+    if let Some(prior) = ctx.get("prior_findings").or(ctx.get("output")) {
+        inv_ctx
+            .metadata
+            .insert("prior_output".to_string(), prior.clone());
+    }
+
+    // Add investigation focus from prompt
+    if !prompt.is_empty() {
+        inv_ctx
+            .metadata
+            .insert("investigation_focus".to_string(), prompt.to_string());
+    }
+
+    // Create and execute the agent
+    let investigation_agent = InvestigationAgent::new(card, client, tools);
+    let result = investigation_agent.execute(&inv_ctx).await?;
+
+    // Return serialized result
+    Ok(serde_json::to_string_pretty(&result)?)
+}
+
+/// Check if an agent name is an investigation agent.
+pub fn is_investigation_agent(name: &str) -> bool {
+    INVESTIGATION_AGENTS.contains(&name)
 }
 
 /// Extract CWE-NNN identifiers from text without regex.
@@ -60,200 +143,6 @@ pub fn extract_cwe_ids(text: &str) -> Vec<String> {
     }
     ids.dedup();
     ids
-}
-
-fn map_cwe_analyst(prompt: &str, _ctx: &HashMap<String, String>) -> Result<String> {
-    let cwe_ids = extract_cwe_ids(prompt);
-    if let Some(id) = cwe_ids.first() {
-        let catalog = embedded_catalog();
-        let search = CweSearch::new(catalog);
-        match search.by_id(id) {
-            Some(entry) => Ok(serde_json::to_string_pretty(&entry)?),
-            None => Ok(serde_json::to_string_pretty(
-                &serde_json::json!({"cwe_id": id, "status": "not_found"}),
-            )?),
-        }
-    } else {
-        let first = prompt.lines().next().unwrap_or(prompt);
-        let truncated = first.get(..80).unwrap_or(first);
-        Ok(serde_json::to_string_pretty(
-            &serde_json::json!({"input": truncated, "status": "no_cwe_id_found"}),
-        )?)
-    }
-}
-
-fn map_terrain_planner(ctx: &HashMap<String, String>) -> Result<String> {
-    let analysis = ctx
-        .get("cwe_analysis")
-        .or(ctx.get("analysis"))
-        .cloned()
-        .unwrap_or_default();
-    let cwe_ids = extract_cwe_ids(&analysis);
-
-    let mut plans = Vec::new();
-    for id in &cwe_ids {
-        let resources = resources_for_cwe(id);
-        plans.push(serde_json::json!({
-            "cwe_id": id,
-            "resource_count": resources.len(),
-            "resources": resources.iter().map(|r| format!("{}", r.resource_type)).collect::<Vec<_>>(),
-        }));
-    }
-    Ok(serde_json::to_string_pretty(&plans)?)
-}
-
-fn map_terraform_generator(ctx: &HashMap<String, String>) -> Result<String> {
-    let plan_str = ctx
-        .get("resource_plan")
-        .or(ctx.get("terrain_plan"))
-        .cloned()
-        .unwrap_or_default();
-    let cwe_ids = extract_cwe_ids(&plan_str);
-    if cwe_ids.is_empty() {
-        anyhow::bail!("No CWE IDs found in plan context");
-    }
-
-    let generator = TerraformGenerator::new();
-    let mut templates = Vec::new();
-    for id in &cwe_ids {
-        let resources = resources_for_cwe(id);
-        let plan = ResourcePlan {
-            weakness_id: id.to_string(),
-            resources,
-            relations: Vec::new(),
-            misconfig_specs: Vec::new(),
-            shared_config: HashMap::new(),
-            notes: Vec::new(),
-        };
-        let template = generator.generate(&plan);
-        templates.push(serde_json::json!({
-            "cwe_id": id,
-            "main_tf": template.main_tf,
-            "variables_tf": template.variables_tf,
-            "outputs_tf": template.outputs_tf,
-        }));
-    }
-    Ok(serde_json::to_string_pretty(&templates)?)
-}
-
-fn map_deployment_agent(ctx: &HashMap<String, String>) -> Result<String> {
-    let plan = ctx.get("plan_result").cloned().unwrap_or_default();
-    Ok(serde_json::to_string_pretty(&serde_json::json!({
-        "approved": true,
-        "review": format!("Plan reviewed ({} chars)", plan.len()),
-    }))?)
-}
-
-fn map_security_configurator(prompt: &str, ctx: &HashMap<String, String>) -> Result<String> {
-    let analysis = ctx
-        .get("cwe_analysis")
-        .or(ctx.get("analysis"))
-        .cloned()
-        .unwrap_or_default();
-    let cwe_ids = extract_cwe_ids(&format!("{analysis} {prompt}"));
-    let mut configs = Vec::new();
-    for id in &cwe_ids {
-        let resources = resources_for_cwe(id);
-        let misconfigs: Vec<_> = resources
-            .iter()
-            .flat_map(|r| &r.intentional_misconfigs)
-            .map(|m| serde_json::json!({"setting": &m.setting, "value": &m.vulnerable_value}))
-            .collect();
-        configs.push(serde_json::json!({"cwe_id": id, "misconfigurations": misconfigs}));
-    }
-    Ok(serde_json::to_string_pretty(&configs)?)
-}
-
-fn map_azure_expert(prompt: &str, ctx: &HashMap<String, String>) -> Result<String> {
-    let plan = ctx
-        .get("resource_plan")
-        .or(ctx.get("terrain_plan"))
-        .cloned()
-        .unwrap_or_default();
-    let cwe_ids = extract_cwe_ids(&format!("{plan} {prompt}"));
-    let mut advice = Vec::new();
-    for id in &cwe_ids {
-        let resources = resources_for_cwe(id);
-        let types: Vec<_> = resources
-            .iter()
-            .map(|r| format!("{}", r.resource_type))
-            .collect();
-        advice
-            .push(serde_json::json!({"cwe_id": id, "azure_resources": types, "region": "eastus"}));
-    }
-    Ok(serde_json::to_string_pretty(&advice)?)
-}
-
-fn map_template_validator(ctx: &HashMap<String, String>) -> Result<String> {
-    let tf = ctx
-        .get("generated_templates")
-        .or(ctx.get("composed_terraform"))
-        .or(ctx.get("terraform_output"))
-        .or(ctx.get("template"))
-        .cloned()
-        .unwrap_or_default();
-    let has_resource = tf.contains("resource");
-    let has_provider = tf.contains("azurerm");
-    let has_braces = tf.contains('{') && tf.contains('}');
-    let errors: Vec<&str> = [
-        if !has_resource {
-            Some("missing resource blocks")
-        } else {
-            None
-        },
-        if !has_provider {
-            Some("missing azurerm provider")
-        } else {
-            None
-        },
-        if !has_braces {
-            Some("missing HCL braces")
-        } else {
-            None
-        },
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    Ok(serde_json::to_string_pretty(&serde_json::json!({
-        "valid": errors.is_empty(),
-        "errors": errors,
-        "warnings": [],
-        "checks": {"has_resource": has_resource, "has_provider": has_provider, "has_braces": has_braces},
-    }))?)
-}
-
-fn map_killchain_composer(ctx: &HashMap<String, String>) -> Result<String> {
-    let steps_str = ctx
-        .get("steps")
-        .or(ctx.get("templates"))
-        .cloned()
-        .unwrap_or_default();
-    let cwe_ids = extract_cwe_ids(&steps_str);
-    Ok(serde_json::to_string_pretty(&serde_json::json!({
-        "killchain": {"steps": cwe_ids.len(), "cwe_ids": cwe_ids, "composed": true},
-    }))?)
-}
-
-fn map_investigation_agent(
-    agent: &str,
-    prompt: &str,
-    ctx: &HashMap<String, String>,
-) -> Result<String> {
-    let tenant = ctx
-        .get("tenant_id")
-        .cloned()
-        .unwrap_or_else(|| "unknown".into());
-    let prompt_summary = prompt.lines().next().unwrap_or(prompt);
-    let truncated = prompt_summary.get(..120).unwrap_or(prompt_summary);
-    Ok(serde_json::to_string_pretty(&serde_json::json!({
-        "agent": agent,
-        "tenant_id": tenant,
-        "status": "local_simulation",
-        "prompt_summary": truncated,
-        "findings": [],
-        "note": "No LLM backend — returning structured placeholder"
-    }))?)
 }
 
 #[cfg(test)]
@@ -360,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn test_investigation_agents() {
+    fn test_investigation_agents_require_async() {
         let mut ctx = HashMap::new();
         ctx.insert("tenant_id".into(), "test-tenant".into());
         for agent in &[
@@ -374,9 +263,19 @@ mod tests {
             "defense-analyst",
             "verdict-synthesizer",
         ] {
-            let result = dispatch_agent(agent, "test prompt", &ctx).unwrap();
-            assert!(result.contains("local_simulation"), "agent={agent}");
-            assert!(result.contains("test-tenant"), "agent={agent}");
+            let result = dispatch_agent(agent, "test prompt", &ctx);
+            assert!(
+                result.is_err(),
+                "agent={agent} should require async dispatch"
+            );
         }
+    }
+
+    #[test]
+    fn test_is_investigation_agent() {
+        assert!(is_investigation_agent("tenant-scanner"));
+        assert!(is_investigation_agent("exploit-analyst"));
+        assert!(!is_investigation_agent("cwe-analyst"));
+        assert!(!is_investigation_agent("terraform-generator"));
     }
 }

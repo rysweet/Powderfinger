@@ -173,7 +173,9 @@ impl AgentTool for AzureTool {
 
     #[tracing::instrument(skip(self))]
     async fn execute(&self, params: &ToolParams) -> Result<ToolResult, ToolError> {
-        match params.action.as_str() {
+        // Normalize: LLMs often send hyphens (list-resources) instead of underscores
+        let action = params.action.replace('-', "_");
+        match action.as_str() {
             "list_subscriptions" => self.list_subscriptions().await,
             "list_resource_groups" => {
                 let sub = required_arg(params, "subscription_id")?;
@@ -188,12 +190,12 @@ impl AgentTool for AzureTool {
                 let id = required_arg(params, "resource_id")?;
                 self.show_resource(id).await
             }
-            "get_nsg_rules" => {
+            "get_nsg_rules" | "list_nsgs" => {
                 let nsg = required_arg(params, "nsg_name")?;
                 let rg = required_arg(params, "resource_group")?;
                 self.get_nsg_rules(nsg, rg).await
             }
-            "get_role_assignments" => {
+            "get_role_assignments" | "list_role_assignments" => {
                 let sub = required_arg(params, "subscription_id")?;
                 self.get_role_assignments(sub).await
             }
@@ -223,8 +225,10 @@ pub async fn run_az_command(args: &[&str], config_dir: Option<&str>) -> Result<S
             .map_err(|e| ToolError::ExecutionFailed(format!("Invalid UTF-8 in stdout: {e}")))
     } else {
         let stderr = String::from_utf8_lossy(&result.stderr);
+        // Truncate stderr to avoid leaking verbose Azure error details
+        let sanitized: String = stderr.chars().take(200).collect();
         Err(ToolError::ExecutionFailed(format!(
-            "az exited with {}: {stderr}",
+            "az exited with {}: {sanitized}",
             result.status
         )))
     }

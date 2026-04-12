@@ -8,6 +8,7 @@ pub mod feedback_cmd;
 pub mod flashcard_cmd;
 pub mod multi_chain_cmd;
 pub mod probe_cmd;
+pub mod recipe_agent_maps;
 pub mod recipe_agents;
 pub mod recipe_cmd;
 

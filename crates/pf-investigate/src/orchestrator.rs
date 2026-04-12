@@ -1,11 +1,11 @@
 //! Investigation orchestrator — runs multi-agent workflows against tenants.
 //!
-//! Two-tier execution model:
-//! - **Tier 1** (always): Static analysis against Azure resources (real or sample).
-//! - **Tier 2** (optional): LLM-enhanced analysis when credentials are available.
-//!
-//! Supports multi-subscription enumeration: when no subscription filter is
-//! specified, all accessible subscriptions are discovered and enumerated.
+//! Execution model:
+//! 1. Enumerate Azure resources via az CLI
+//! 2. Enrich with resource properties
+//! 3. Static scanner for pattern-based findings
+//! 4. RustyClawd-backed LLM agents via pf_workflow patterns
+//! 5. Merge static + agentic findings
 
 #[path = "orchestrator_helpers.rs"]
 mod helpers;
@@ -14,11 +14,15 @@ use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use helpers::{build_workflow_def, count_severity, findings_to_agent_result, sample_resources};
+use pf_agent::Agent;
 use pf_agent::card::AgentCard;
 use pf_agent::context::{AzureResource, InvestigationContext};
+use pf_agent::executor::{InvestigationAgent, build_rustyclawd_client};
+use pf_agent::tools::default_registry_with_azure_config;
 use pf_types::weakness::Severity;
-use pf_workflow::{WorkflowResult, WorkflowStatus};
+use pf_workflow::{WorkflowResult, WorkflowStatus, engine};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 const AZ_TIMEOUT: Duration = Duration::from_secs(120);
@@ -69,7 +73,7 @@ pub async fn run_investigation(
     tracing::info!(count = enriched.len(), "Resources enriched");
     ctx.resources = enriched;
 
-    // 3. Tier 1 — static analysis (always available)
+    // 3. Static analysis (always runs)
     let scanner = StaticScanner::new();
     let scan_findings = scanner.scan(&ctx.resources);
     tracing::info!(findings = scan_findings.len(), "Static scan complete");
@@ -78,17 +82,24 @@ pub async fn run_investigation(
         ctx.add_finding(f.clone());
     }
 
-    // 4. Tier 2 — LLM-enhanced analysis (when credentials exist)
-    let llm_available = pf_agent::http_llm::llm_client_from_env().is_ok();
-    let agent_results = if llm_available {
-        tracing::info!("LLM available — enhancing analysis");
-        build_workflow_def(&cards, &config.pattern);
-        // TODO: Instantiate real LLM agents from cards + client, run workflow
-        vec![findings_to_agent_result("static-scanner", &scan_findings)]
-    } else {
-        tracing::info!("No LLM credentials — static analysis only");
-        vec![findings_to_agent_result("static-scanner", &scan_findings)]
-    };
+    // 4. Build agent instances and run workflow
+    let wf_def = build_workflow_def(&cards, &config.pattern);
+    let agent_results =
+        match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
+            Ok(agents) => {
+                tracing::info!(
+                    agents = agents.len(),
+                    pattern = %config.pattern,
+                    "Running agentic workflow via RustyClawd"
+                );
+                let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
+                wf.agent_results
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "LLM backend unavailable — static analysis only");
+                vec![findings_to_agent_result("static-scanner", &scan_findings)]
+            }
+        };
 
     // 5. Build results
     let merged_findings = ctx.findings.clone();
@@ -127,6 +138,36 @@ pub async fn run_investigation(
     );
 
     Ok((wf_result, summary))
+}
+
+/// Build InvestigationAgent instances from agent cards using RustyClawd.
+async fn build_investigation_agents(
+    cards: &[AgentCard],
+    agent_names: &[String],
+    azure_config_dir: Option<&str>,
+) -> Result<Vec<Box<dyn Agent>>, String> {
+    let client = Arc::new(build_rustyclawd_client().await?);
+    let tools = Arc::new(default_registry_with_azure_config(
+        azure_config_dir.map(|s| s.to_string()),
+    ));
+
+    let mut agents: Vec<Box<dyn Agent>> = Vec::new();
+    for name in agent_names {
+        if let Some(card) = cards.iter().find(|c| c.name == *name) {
+            agents.push(Box::new(InvestigationAgent::new(
+                card.clone(),
+                client.clone(),
+                tools.clone(),
+            )));
+        } else {
+            tracing::warn!(agent = %name, "Agent card not found, skipping");
+        }
+    }
+
+    if agents.is_empty() {
+        return Err("No agent cards matched workflow definition".into());
+    }
+    Ok(agents)
 }
 
 // ---------------------------------------------------------------------------
