@@ -19,7 +19,11 @@ fn make_resource(resource_type: &str, props: Vec<(&str, serde_json::Value)>) -> 
 #[test]
 fn test_scanner_has_default_rules() {
     let scanner = StaticScanner::new();
-    assert!(scanner.rule_count() >= 8, "expected at least 8 rules");
+    assert!(
+        scanner.rule_count() >= 20,
+        "expected at least 20 rules, got {}",
+        scanner.rule_count()
+    );
 }
 
 #[test]
@@ -67,6 +71,7 @@ fn test_storage_public_blob_access() {
         vec![
             ("allowBlobPublicAccess", serde_json::json!(true)),
             ("minimumTlsVersion", serde_json::json!("TLS1_2")),
+            ("supportsHttpsTrafficOnly", serde_json::json!(true)),
         ],
     );
     let findings = scanner.scan(&[r]);
@@ -187,6 +192,7 @@ fn test_storage_tls_1_2_ok() {
         vec![
             ("allowBlobPublicAccess", serde_json::json!(false)),
             ("minimumTlsVersion", serde_json::json!("TLS1_2")),
+            ("supportsHttpsTrafficOnly", serde_json::json!(true)),
         ],
     );
     let findings = scanner.scan(&[r]);

@@ -1,0 +1,46 @@
+id: investigation-improvements
+name: Investigation Improvements
+description: |
+  QA scenarios for PR #62: parallel enrichment, expanded scanner rules (22 rules),
+  SARIF output, multi-subscription support, and report improvements.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, investigation, scanner, sarif]
+steps:
+  - action: run
+    target: cargo run --bin powderfinger -- investigate --help
+    description: Investigate command exists and shows help
+    expected: success
+  - action: run
+    target: cargo test -p pf-investigate scanner_rules
+    description: Scanner rules cover all CWE types
+    expected: success
+  - action: run
+    target: cargo test -p pf-investigate report_tests
+    description: Report generates structured analysis with SARIF
+    expected: success
+  - action: run
+    target: cargo test -p pf-investigate scanner_tests
+    description: Scanner tests pass including new rules
+    expected: success
+  - action: run
+    target: cargo test -p pf-investigate
+    description: Full pf-investigate test suite passes
+    expected: success
+  - action: run
+    target: cargo clippy -p pf-investigate -- -D warnings
+    description: Clippy must be clean for investigation crate
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All investigation tests should pass
+estimatedDuration: 120
+enabled: true

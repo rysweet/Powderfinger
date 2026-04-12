@@ -1,11 +1,15 @@
 //! Azure resource property enrichment for investigation scanning.
 //!
-//! Queries `az resource show` for scannable resource types to populate
-//! properties that the static scanner needs.
+//! Queries `az resource show` in parallel for scannable resource types to
+//! populate properties that the static scanner needs. Concurrency is bounded
+//! by a semaphore to avoid overwhelming the Azure CLI.
 
 use pf_agent::context::AzureResource;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 /// Resource types worth enriching with `az resource show`.
 const SCANNABLE_TYPES: &[&str] = &[
@@ -17,48 +21,80 @@ const SCANNABLE_TYPES: &[&str] = &[
 ];
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
-const MAX_QUERIES: u32 = 50;
+const ROLE_TIMEOUT: Duration = Duration::from_secs(60);
+const MAX_QUERIES: usize = 200;
+const MAX_CONCURRENT: usize = 10;
 
 /// Enrich resources with properties from `az resource show`.
-/// Only queries types that scanner rules care about, capped at 50 queries.
+///
+/// Only queries types that scanner rules care about, capped at [`MAX_QUERIES`].
+/// Queries run in parallel bounded by [`MAX_CONCURRENT`].
 pub async fn enrich_resource_properties(
     resources: &[AzureResource],
     config_dir: Option<&str>,
 ) -> Vec<AzureResource> {
-    let mut result: Vec<AzureResource> = Vec::with_capacity(resources.len());
-    let mut queries = 0u32;
+    // Fetch role assignments in parallel with the enrichment work.
+    let role_cfg = config_dir.map(String::from);
+    let role_handle =
+        tokio::spawn(async move { fetch_role_assignments(role_cfg.as_deref()).await });
 
-    // Also fetch role assignments separately (they aren't in resource list)
-    let role_resources = fetch_role_assignments(config_dir).await;
+    // Partition: scannable resources (up to MAX_QUERIES) vs pass-through.
+    let mut to_enrich: Vec<(usize, AzureResource)> = Vec::new();
+    let mut result: Vec<(usize, AzureResource)> = Vec::with_capacity(resources.len());
+
+    for (idx, r) in resources.iter().enumerate() {
+        let is_scannable = SCANNABLE_TYPES
+            .iter()
+            .any(|t| r.resource_type.eq_ignore_ascii_case(t));
+        if is_scannable && to_enrich.len() < MAX_QUERIES {
+            to_enrich.push((idx, r.clone()));
+        } else {
+            result.push((idx, r.clone()));
+        }
+    }
+
+    // Spawn parallel enrichment tasks with semaphore-bounded concurrency.
+    let sem = Arc::new(Semaphore::new(MAX_CONCURRENT));
+    let mut join_set = JoinSet::new();
+
+    for (idx, resource) in to_enrich {
+        let permit = Arc::clone(&sem);
+        let rid = resource.resource_id.clone();
+        let cfg = config_dir.map(String::from);
+        join_set.spawn(async move {
+            let _permit = permit.acquire().await.expect("semaphore closed");
+            let props = fetch_resource_properties(&rid, cfg.as_deref()).await;
+            (idx, resource, props)
+        });
+    }
+
+    let mut enriched_count: usize = 0;
+    while let Some(Ok((idx, mut resource, props))) = join_set.join_next().await {
+        if let Some(p) = props {
+            resource.properties = p;
+            enriched_count += 1;
+        }
+        result.push((idx, resource));
+    }
+
+    // Preserve original ordering.
+    result.sort_by_key(|(idx, _)| *idx);
+    let mut ordered: Vec<AzureResource> = result.into_iter().map(|(_, r)| r).collect();
+
+    // Append role assignments.
+    let role_resources = role_handle.await.unwrap_or_default();
     tracing::info!(
         role_assignments = role_resources.len(),
         "Fetched role assignments"
     );
+    ordered.extend(role_resources);
 
-    for r in resources {
-        let is_scannable = SCANNABLE_TYPES
-            .iter()
-            .any(|t| r.resource_type.eq_ignore_ascii_case(t));
-        if is_scannable
-            && queries < MAX_QUERIES
-            && let Some(enriched) = fetch_resource_properties(&r.resource_id, config_dir).await
-        {
-            let mut clone = r.clone();
-            clone.properties = enriched;
-            result.push(clone);
-            queries += 1;
-            continue;
-        }
-        result.push(r.clone());
-    }
-
-    result.extend(role_resources);
     tracing::info!(
-        enriched = queries,
-        total = result.len(),
+        enriched = enriched_count,
+        total = ordered.len(),
         "Enrichment complete"
     );
-    result
+    ordered
 }
 
 /// Fetch properties for a single resource via `az resource show`.
@@ -95,7 +131,7 @@ async fn fetch_role_assignments(config_dir: Option<&str>) -> Vec<AzureResource> 
     if let Some(dir) = config_dir {
         cmd.env("AZURE_CONFIG_DIR", dir);
     }
-    let output = match tokio::time::timeout(QUERY_TIMEOUT, cmd.output()).await {
+    let output = match tokio::time::timeout(ROLE_TIMEOUT, cmd.output()).await {
         Ok(Ok(o)) if o.status.success() => o,
         _ => return Vec::new(),
     };
@@ -146,6 +182,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn test_max_queries_increased() {
+        assert_eq!(MAX_QUERIES, 200);
+    }
+
+    #[test]
+    fn test_concurrency_limit() {
+        assert_eq!(MAX_CONCURRENT, 10);
+    }
+
+    #[test]
+    fn test_role_timeout_is_60s() {
+        assert_eq!(ROLE_TIMEOUT, Duration::from_secs(60));
+    }
+
     #[tokio::test]
     async fn test_enrich_empty_resources() {
         let result = enrich_resource_properties(&[], None).await;
@@ -157,5 +208,21 @@ mod tests {
     async fn test_fetch_properties_invalid_id() {
         let result = fetch_resource_properties("/nonexistent/resource/id", None).await;
         assert!(result.is_none());
+    }
+
+    #[tokio::test]
+    async fn test_enrich_preserves_non_scannable() {
+        let resources = vec![AzureResource {
+            resource_id: "/sub/rg/providers/Microsoft.Compute/virtualMachines/vm1".into(),
+            resource_type: "Microsoft.Compute/virtualMachines".into(),
+            name: "vm1".into(),
+            resource_group: "rg".into(),
+            location: "eastus".into(),
+            properties: HashMap::from([("vmSize".into(), serde_json::json!("Standard_B1s"))]),
+        }];
+        let result = enrich_resource_properties(&resources, None).await;
+        // The VM is not scannable so its properties should pass through unchanged.
+        let vm = result.iter().find(|r| r.name == "vm1").unwrap();
+        assert!(vm.properties.contains_key("vmSize"));
     }
 }

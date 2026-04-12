@@ -54,10 +54,11 @@ powderfinger investigate run <tenant-id> \
 
 ## Output
 
-Investigation produces two files in the output directory:
+Investigation produces three files in the output directory:
 
-- `investigation-report.json` — Structured JSON with all findings
-- `findings-summary.md` — Human-readable markdown summary
+- `investigation-report.json` — Structured JSON with all findings, severity breakdowns, CWE groups, and resource group summaries
+- `findings-summary.md` — Human-readable markdown with CWE summary table and resource group hotspot analysis
+- `findings.sarif` — SARIF 2.1.0 output for integration with security dashboards (GitHub Advanced Security, Azure DevOps, etc.)
 
 Each finding includes:
 
@@ -68,18 +69,48 @@ Each finding includes:
 
 ## Static Scanner
 
-The investigation system includes a built-in static scanner that checks for 9 common CWE patterns without requiring LLM access:
+The investigation system includes a built-in static scanner with 22 rules across 10 CWE types. No LLM access required — all checks are property-based.
+
+### Core Rules (Storage, Key Vault, Logging)
 
 | CWE | What's Checked |
 |-----|----------------|
 | CWE-532 | Log analytics workspace retention < 90 days |
 | CWE-522 | Key Vault soft-delete or purge protection disabled |
 | CWE-284 | Storage account public blob access enabled |
-| CWE-311 | Storage account infrastructure encryption disabled |
-| CWE-269 | Subscription-level Owner/Contributor role assignments |
-| CWE-200 | App Service HTTPS-only not enforced |
-| CWE-918 | Function apps with no IP restrictions |
+| CWE-311 | Storage TLS < 1.2, HTTPS-only not enforced |
 | CWE-798 | Hardcoded credentials in resource properties |
+
+### Network Rules
+
+| CWE | What's Checked |
+|-----|----------------|
+| CWE-284 | NSG inbound allow-all (0.0.0.0/0 or *) on sensitive ports |
+| CWE-200 | Static public IP addresses exposed |
+| CWE-918 | Missing IP restrictions on web/function apps |
+
+### Identity Rules
+
+| CWE | What's Checked |
+|-----|----------------|
+| CWE-269 | Over-privileged roles: Owner, Contributor, User Access Administrator at subscription scope |
+| CWE-287 | Key Vault not using RBAC authorization model |
+
+### Data Protection Rules
+
+| CWE | What's Checked |
+|-----|----------------|
+| CWE-311 | SQL Server TLS < 1.2, public network access enabled |
+| CWE-311 | Managed disk encryption not enabled |
+| CWE-284 | Cosmos DB public network access enabled |
+
+### Compute Rules
+
+| CWE | What's Checked |
+|-----|----------------|
+| CWE-200 | App Service HTTPS-only not enforced, client certificates not required |
+| CWE-284 | App Service public network access enabled |
+| CWE-284 | AKS RBAC not enabled, network policy not configured |
 
 ## Evaluate Investigation Quality
 

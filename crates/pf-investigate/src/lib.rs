@@ -9,6 +9,8 @@ pub mod enrichment;
 pub mod orchestrator;
 pub mod report;
 pub mod scanner;
+pub mod scanner_rules;
+pub mod scanner_rules_ext;
 
 use pf_workflow::WorkflowPattern;
 use serde::{Deserialize, Serialize};

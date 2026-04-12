@@ -1,5 +1,7 @@
 use super::*;
 use crate::InvestigationConfig;
+use helpers::{count_severity, findings_to_agent_result, sample_resources};
+use pf_agent::result::AgentStatus;
 
 #[tokio::test]
 async fn test_run_investigation_no_agents_dir() {
@@ -70,6 +72,7 @@ fn test_findings_to_agent_result_empty() {
 
 #[test]
 fn test_findings_to_agent_result_maps_fields() {
+    use pf_agent::context::Finding;
     let findings = vec![Finding {
         id: "f1".into(),
         cwe_id: "CWE-311".into(),
@@ -93,6 +96,7 @@ fn test_findings_to_agent_result_maps_fields() {
 
 #[test]
 fn test_count_severity() {
+    use pf_agent::context::Finding;
     let findings = vec![
         Finding {
             id: "1".into(),
@@ -137,4 +141,26 @@ fn test_count_severity() {
     assert_eq!(count_severity(&findings, Severity::Critical), 2);
     assert_eq!(count_severity(&findings, Severity::Low), 1);
     assert_eq!(count_severity(&findings, Severity::High), 0);
+}
+
+#[tokio::test]
+async fn test_enumerate_all_subscriptions_no_az() {
+    // When az CLI is not available, should return empty vec without panicking.
+    let result = enumerate_all_subscriptions(Some("/nonexistent/config/dir")).await;
+    assert!(result.is_empty());
+}
+
+#[tokio::test]
+async fn test_resolve_subscriptions_uses_filter() {
+    let config = InvestigationConfig {
+        tenant_id: "t".into(),
+        subscription_filter: Some(vec!["sub-1".into(), "sub-2".into()]),
+        resource_group_filter: None,
+        pattern: pf_workflow::WorkflowPattern::Pipeline,
+        agents_dir: "agents".into(),
+        max_depth: 1,
+        azure_config_dir: None,
+    };
+    let subs = resolve_subscriptions(&config, None).await;
+    assert_eq!(subs, vec!["sub-1", "sub-2"]);
 }

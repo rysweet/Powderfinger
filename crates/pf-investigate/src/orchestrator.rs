@@ -3,15 +3,21 @@
 //! Two-tier execution model:
 //! - **Tier 1** (always): Static analysis against Azure resources (real or sample).
 //! - **Tier 2** (optional): LLM-enhanced analysis when credentials are available.
+//!
+//! Supports multi-subscription enumeration: when no subscription filter is
+//! specified, all accessible subscriptions are discovered and enumerated.
+
+#[path = "orchestrator_helpers.rs"]
+mod helpers;
 
 use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
+use helpers::{build_workflow_def, count_severity, findings_to_agent_result, sample_resources};
 use pf_agent::card::AgentCard;
-use pf_agent::context::{AzureResource, Finding, InvestigationContext};
-use pf_agent::result::{AgentFinding, AgentResult, AgentStatus};
+use pf_agent::context::{AzureResource, InvestigationContext};
 use pf_types::weakness::Severity;
-use pf_workflow::{WorkflowDef, WorkflowPattern, WorkflowResult, WorkflowStatus};
+use pf_workflow::{WorkflowResult, WorkflowStatus};
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -39,24 +45,13 @@ pub async fn run_investigation(
 
     let workflow_id = uuid::Uuid::new_v4().to_string();
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
-
-    // 2. Azure resource enumeration
-    let sub_filter = config
-        .subscription_filter
-        .as_ref()
-        .and_then(|v| v.first().map(String::as_str));
-
     let az_config = config.azure_config_dir.as_deref();
 
+    // 2. Azure resource enumeration (multi-subscription aware)
     let resources = if check_az_auth(az_config).await {
         tracing::info!("Azure CLI authenticated — enumerating real resources");
-        match enumerate_azure_resources(az_config, sub_filter).await {
-            Ok(r) => r,
-            Err(e) => {
-                tracing::warn!(error = %e, "Azure enumeration failed, falling back to samples");
-                sample_resources()
-            }
-        }
+        let subscriptions = resolve_subscriptions(config, az_config).await;
+        enumerate_across_subscriptions(az_config, &subscriptions).await
     } else {
         tracing::info!("Azure CLI not available — using sample resources");
         sample_resources()
@@ -135,56 +130,77 @@ pub async fn run_investigation(
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Subscription discovery & resource enumeration
 // ---------------------------------------------------------------------------
 
-fn count_severity(findings: &[Finding], sev: Severity) -> usize {
-    findings.iter().filter(|f| f.severity == sev).count()
-}
-
-/// Build a workflow definition from loaded agent cards (used for Tier 2).
-fn build_workflow_def(cards: &[AgentCard], pattern: &WorkflowPattern) -> WorkflowDef {
-    let names: Vec<&str> = cards.iter().map(|c| c.name.as_str()).collect();
-    match pattern {
-        WorkflowPattern::Debate if cards.len() >= 3 => WorkflowDef::debate(
-            "investigation",
-            &cards[0].name,
-            &cards[1].name,
-            &cards[2].name,
-        ),
-        WorkflowPattern::Swarm => WorkflowDef::swarm("investigation", names),
-        _ => WorkflowDef::pipeline("investigation", names),
+/// Determine which subscriptions to enumerate.
+///
+/// Uses the explicit filter when provided; otherwise discovers all accessible
+/// subscriptions via [`enumerate_all_subscriptions`].
+async fn resolve_subscriptions(
+    config: &InvestigationConfig,
+    az_config: Option<&str>,
+) -> Vec<String> {
+    if let Some(ref subs) = config.subscription_filter
+        && !subs.is_empty()
+    {
+        return subs.clone();
     }
+    let discovered = enumerate_all_subscriptions(az_config).await;
+    tracing::info!(count = discovered.len(), "Discovered subscriptions");
+    discovered
 }
 
-/// Convert context [`Finding`]s into an [`AgentResult`] for the workflow result.
-fn findings_to_agent_result(agent_name: &str, findings: &[Finding]) -> AgentResult {
-    let agent_findings: Vec<AgentFinding> = findings
-        .iter()
-        .map(|f| AgentFinding {
-            cwe_id: f.cwe_id.clone(),
-            title: f.title.clone(),
-            description: f.description.clone(),
-            severity: f.severity.clone(),
-            resource_id: f.resource_id.clone(),
-            resource_type: f.resource_type.clone(),
-            evidence: f.evidence.clone(),
-            remediation: f.remediation.clone(),
-            confidence: f.confidence,
-        })
-        .collect();
-
-    let avg_conf = if agent_findings.is_empty() {
-        0.0
-    } else {
-        agent_findings.iter().map(|f| f.confidence).sum::<f64>() / agent_findings.len() as f64
+/// List all accessible subscription IDs via `az account list`.
+///
+/// Returns an empty vec when az CLI is unavailable or fails.
+pub async fn enumerate_all_subscriptions(config_dir: Option<&str>) -> Vec<String> {
+    let mut cmd = tokio::process::Command::new("az");
+    cmd.args(["account", "list", "--output", "json", "--query", "[].id"]);
+    if let Some(dir) = config_dir {
+        cmd.env("AZURE_CONFIG_DIR", dir);
+    }
+    let output = match tokio::time::timeout(AZ_TIMEOUT, cmd.output()).await {
+        Ok(Ok(o)) if o.status.success() => o,
+        _ => return Vec::new(),
     };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str::<Vec<String>>(&stdout).unwrap_or_default()
+}
 
-    AgentResult {
-        findings: agent_findings,
-        confidence: avg_conf,
-        status: AgentStatus::Success,
-        ..AgentResult::empty(agent_name, "static")
+/// Enumerate resources across multiple subscriptions, merging results.
+async fn enumerate_across_subscriptions(
+    az_config: Option<&str>,
+    subscriptions: &[String],
+) -> Vec<AzureResource> {
+    if subscriptions.is_empty() {
+        // No subscriptions resolved — try a bare enumeration (default sub).
+        return match enumerate_azure_resources(az_config, None).await {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(error = %e, "Azure enumeration failed, falling back to samples");
+                sample_resources()
+            }
+        };
+    }
+
+    let mut all = Vec::new();
+    for sub in subscriptions {
+        match enumerate_azure_resources(az_config, Some(sub)).await {
+            Ok(r) => {
+                tracing::info!(subscription = %sub, count = r.len(), "Enumerated resources");
+                all.extend(r);
+            }
+            Err(e) => {
+                tracing::warn!(subscription = %sub, error = %e, "Subscription enumeration failed");
+            }
+        }
+    }
+    if all.is_empty() {
+        tracing::warn!("No resources found across subscriptions, falling back to samples");
+        sample_resources()
+    } else {
+        all
     }
 }
 
@@ -250,91 +266,6 @@ async fn enumerate_azure_resources(
             })
         })
         .collect())
-}
-
-/// Sample Azure resources for demo/testing when az CLI is unavailable.
-///
-/// Returns six resources with properties that trigger common scanner rules.
-fn sample_resources() -> Vec<AzureResource> {
-    vec![
-        azure_resource(
-            "demostorage",
-            "Microsoft.Storage/storageAccounts",
-            HashMap::from([
-                ("allowBlobPublicAccess".into(), serde_json::json!(true)),
-                ("supportsHttpsTrafficOnly".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demosql",
-            "Microsoft.Sql/servers",
-            HashMap::from([
-                ("minimalTlsVersion".into(), serde_json::json!("1.0")),
-                ("publicNetworkAccess".into(), serde_json::json!("Enabled")),
-            ]),
-        ),
-        azure_resource(
-            "demowebapp",
-            "Microsoft.Web/sites",
-            HashMap::from([
-                ("httpsOnly".into(), serde_json::json!(false)),
-                ("clientCertEnabled".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demokv",
-            "Microsoft.KeyVault/vaults",
-            HashMap::from([
-                ("enableSoftDelete".into(), serde_json::json!(false)),
-                ("enablePurgeProtection".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demonsg",
-            "Microsoft.Network/networkSecurityGroups",
-            HashMap::from([(
-                "securityRules".into(),
-                serde_json::json!([{
-                    "name": "AllowAll",
-                    "properties": {
-                        "sourceAddressPrefix": "*",
-                        "destinationPortRange": "*",
-                        "access": "Allow",
-                        "direction": "Inbound"
-                    }
-                }]),
-            )]),
-        ),
-        azure_resource(
-            "demoaks",
-            "Microsoft.ContainerService/managedClusters",
-            HashMap::from([
-                ("enableRBAC".into(), serde_json::json!(false)),
-                (
-                    "networkProfile".into(),
-                    serde_json::json!({"networkPolicy": "none"}),
-                ),
-            ]),
-        ),
-    ]
-}
-
-/// Shorthand builder for sample resources.
-fn azure_resource(
-    name: &str,
-    rtype: &str,
-    properties: HashMap<String, serde_json::Value>,
-) -> AzureResource {
-    AzureResource {
-        resource_id: format!(
-            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/demo-rg/providers/{rtype}/{name}"
-        ),
-        resource_type: rtype.into(),
-        name: name.into(),
-        resource_group: "demo-rg".into(),
-        location: "eastus".into(),
-        properties,
-    }
 }
 
 // ---------------------------------------------------------------------------
