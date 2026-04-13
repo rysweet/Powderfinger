@@ -139,7 +139,12 @@ fn build_merged_finding(
 
     let boost = (config.consensus_boost_per_agent * (consensus_count as f64 - 1.0))
         .min(config.max_consensus_boost);
-    let consensus_confidence = (best.confidence + boost).min(1.0);
+    let base = if best.confidence.is_finite() {
+        best.confidence
+    } else {
+        0.0
+    };
+    let consensus_confidence = (base + boost).min(1.0);
 
     // Use highest severity from the group
     let severity = group

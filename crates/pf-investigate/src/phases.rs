@@ -97,6 +97,7 @@ pub fn run_triage(all_agent_results: &[AgentResult]) -> Vec<MergedFinding> {
 pub fn findings_as_context(findings: &[MergedFinding]) -> String {
     let mut ctx = String::from("Prior investigation findings:\n\n");
     for (i, f) in findings.iter().take(20).enumerate() {
+        let evidence: String = f.finding.evidence.chars().take(200).collect();
         ctx.push_str(&format!(
             "{}. [{:?}] {} — {} (confidence: {:.0}%, {} agents agree)\n   Resource: {}\n   Evidence: {}\n\n",
             i + 1,
@@ -106,7 +107,7 @@ pub fn findings_as_context(findings: &[MergedFinding]) -> String {
             f.consensus_confidence * 100.0,
             f.consensus_count,
             f.finding.resource_id,
-            &f.finding.evidence[..f.finding.evidence.len().min(200)],
+            evidence,
         ));
     }
     ctx

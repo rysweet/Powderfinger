@@ -22,7 +22,7 @@ pub(crate) fn select_specialists(
     if cwes.iter().any(|c| {
         matches!(
             *c,
-            "CWE-311" | "CWE-312" | "CWE-319" | "CWE-326" | "CWE-522"
+            "CWE-311" | "CWE-312" | "CWE-319" | "CWE-326" | "CWE-327" | "CWE-522" | "CWE-798"
         )
     }) {
         specialists.push("secrets-auditor");
@@ -48,6 +48,22 @@ pub(crate) fn select_specialists(
     } else {
         available
     }
+}
+
+/// Select debate agents for cross-validation (pro, con, synthesizer).
+pub(crate) fn select_debate_agents(cards: &[AgentCard]) -> [String; 3] {
+    let find = |name: &str, fallback: usize| -> String {
+        cards
+            .iter()
+            .find(|c| c.name == name)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| cards[fallback].name.clone())
+    };
+    [
+        find("finding-triage", 0),
+        find("red-team-agent", 1),
+        find("verdict-synthesizer", 2),
+    ]
 }
 
 /// Build a workflow definition from loaded agent cards (used for Tier 2).

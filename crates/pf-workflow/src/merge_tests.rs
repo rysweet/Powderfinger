@@ -230,3 +230,14 @@ fn test_sorted_by_consensus_confidence() {
     let merged = merge_findings_with_consensus(&results, &config);
     assert!(merged[0].consensus_confidence >= merged.last().unwrap().consensus_confidence);
 }
+
+#[test]
+fn test_nan_confidence_defaults_to_zero() {
+    let config = MergeConfig::default();
+    let results = vec![make_result("a", vec![("CWE-89", "r1", f64::NAN)])];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert_eq!(merged.len(), 1);
+    assert!(merged[0].consensus_confidence.is_finite());
+    assert!(merged[0].consensus_confidence >= 0.0);
+    assert!(merged[0].consensus_confidence <= 1.0);
+}

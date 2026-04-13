@@ -15,7 +15,7 @@ use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use helpers::{
     build_workflow_def, count_severity, findings_to_agent_result, sample_resources,
-    select_specialists,
+    select_debate_agents, select_specialists,
 };
 use pf_agent::Agent;
 use pf_agent::card::AgentCard;
@@ -53,9 +53,10 @@ pub async fn run_investigation(
     let workflow_id = uuid::Uuid::new_v4().to_string();
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
     let az_config = config.azure_config_dir.as_deref();
+    let az_available = check_az_auth(az_config).await;
 
     // 2. Azure resource enumeration (multi-subscription aware)
-    let resources = if check_az_auth(az_config).await {
+    let resources = if az_available {
         tracing::info!("Azure CLI authenticated — enumerating real resources");
         let subscriptions = resolve_subscriptions(config, az_config).await;
         enumerate_across_subscriptions(az_config, &subscriptions).await
@@ -67,7 +68,7 @@ pub async fn run_investigation(
     tracing::info!(count = resources.len(), "Resources ready for scanning");
 
     // 2b. Enrich scannable resources with properties via az resource show
-    let enriched = if check_az_auth(az_config).await {
+    let enriched = if az_available {
         enrich_resource_properties(&resources, az_config).await
     } else {
         resources
@@ -122,47 +123,48 @@ pub async fn run_investigation(
                     .insert("prior_findings".into(), deepdive_context);
 
                 let specialist_names: Vec<String> = select_specialists(&cards, &targets);
-                if let Ok(specialists) =
-                    build_investigation_agents(&cards, &specialist_names, az_config).await
-                {
-                    tracing::info!(
-                        specialists = specialists.len(),
-                        "Phase 4: Running targeted deep-dive"
-                    );
-                    let spec_def = pf_workflow::WorkflowDef::swarm(
-                        "deep-dive",
-                        specialist_names.iter().map(|s| s.as_str()).collect(),
-                    );
-                    let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
-                    all_agent_results.extend(spec_wf.agent_results);
+                match build_investigation_agents(&cards, &specialist_names, az_config).await {
+                    Ok(specialists) => {
+                        tracing::info!(
+                            specialists = specialists.len(),
+                            "Phase 4: Running targeted deep-dive"
+                        );
+                        let spec_def = pf_workflow::WorkflowDef::swarm(
+                            "deep-dive",
+                            specialist_names.iter().map(|s| s.as_str()).collect(),
+                        );
+                        let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
+                        all_agent_results.extend(spec_wf.agent_results);
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "Phase 4: Failed to build specialists, skipping deep-dive");
+                    }
                 }
             }
 
             // Phase 4b: Cross-validation for high-sev single-agent findings
             if !needs_xval.is_empty() && config.max_depth > 1 && cards.len() >= 3 {
-                let xval_context = needs_xval
+                let xval_ctx: Vec<_> = needs_xval
                     .iter()
                     .map(|f| format!("{}: {}", f.finding.cwe_id, f.finding.title))
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                ctx.metadata.insert("cross_validate".into(), xval_context);
-
-                // Debate: pro defends finding, con challenges, synthesizer decides
-                let pro = cards[0].name.as_str();
-                let con = cards[1].name.as_str();
-                let synth = cards[2].name.as_str();
-                let debate_names = vec![pro.to_string(), con.to_string(), synth.to_string()];
-                if let Ok(validators) =
-                    build_investigation_agents(&cards, &debate_names, az_config).await
-                {
-                    tracing::info!(
-                        disputed = needs_xval.len(),
-                        "Phase 4b: Cross-validating disputed findings"
-                    );
-                    let xval_def =
-                        pf_workflow::WorkflowDef::debate("cross-validation", pro, con, synth);
-                    let xval_wf = engine::run_workflow(&xval_def, &validators, &mut ctx).await;
-                    all_agent_results.extend(xval_wf.agent_results);
+                    .collect();
+                ctx.metadata
+                    .insert("cross_validate".into(), xval_ctx.join("; "));
+                let [pro, con, synth] = select_debate_agents(&cards);
+                let debate_names = vec![pro.clone(), con.clone(), synth.clone()];
+                match build_investigation_agents(&cards, &debate_names, az_config).await {
+                    Ok(validators) => {
+                        tracing::info!(disputed = needs_xval.len(), "Phase 4b: Cross-validating");
+                        let xval_def = pf_workflow::WorkflowDef::debate(
+                            "cross-validation",
+                            &pro,
+                            &con,
+                            &synth,
+                        );
+                        let xval_wf = engine::run_workflow(&xval_def, &validators, &mut ctx).await;
+                        all_agent_results.extend(xval_wf.agent_results);
+                    }
+                    Err(e) => tracing::warn!(error = %e, "Phase 4b: Skipping cross-validation"),
                 }
             }
         }
@@ -351,7 +353,7 @@ async fn enumerate_azure_resources(
 
     let output = tokio::time::timeout(AZ_TIMEOUT, cmd.output())
         .await
-        .map_err(|_| "az resource list timed out after 30s".to_string())?
+        .map_err(|_| format!("az resource list timed out after {}s", AZ_TIMEOUT.as_secs()))?
         .map_err(|e| format!("Failed to run az CLI: {e}"))?;
 
     if !output.status.success() {
