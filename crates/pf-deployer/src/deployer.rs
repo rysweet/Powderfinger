@@ -127,7 +127,10 @@ impl Deployer {
         self.cli.init(&self.work_dir)?;
         self.cli.apply(&self.work_dir)?;
         let resources = count_resources(&template.main_tf);
-        let outputs = self.cli.output(&self.work_dir).unwrap_or_default();
+        let outputs = self.cli.output(&self.work_dir).unwrap_or_else(|e| {
+            tracing::warn!("terraform output failed after apply: {e}");
+            std::collections::HashMap::new()
+        });
         Ok(DeployResult {
             deployment_id: uuid::Uuid::new_v4().to_string(),
             resource_group: extract_rg(&template.main_tf),

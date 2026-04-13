@@ -38,7 +38,10 @@ pub fn map_terrain_planner(ctx: &HashMap<String, String>) -> Result<String> {
         .get("cwe_analysis")
         .or(ctx.get("analysis"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!("warn: missing 'cwe_analysis'/'analysis' context for terrain planner");
+            String::new()
+        });
     let cwe_ids = extract_cwe_ids(&analysis);
     let mut plans = Vec::new();
     for id in &cwe_ids {
@@ -57,7 +60,12 @@ pub fn map_terraform_generator(ctx: &HashMap<String, String>) -> Result<String> 
         .get("resource_plan")
         .or(ctx.get("terrain_plan"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!(
+                "warn: missing 'resource_plan'/'terrain_plan' context for terraform generator"
+            );
+            String::new()
+        });
     let cwe_ids = extract_cwe_ids(&plan_str);
     if cwe_ids.is_empty() {
         anyhow::bail!("No CWE IDs found in plan context");
@@ -86,7 +94,10 @@ pub fn map_terraform_generator(ctx: &HashMap<String, String>) -> Result<String> 
 }
 
 pub fn map_deployment_agent(ctx: &HashMap<String, String>) -> Result<String> {
-    let plan = ctx.get("plan_result").cloned().unwrap_or_default();
+    let plan = ctx.get("plan_result").cloned().unwrap_or_else(|| {
+        eprintln!("warn: missing 'plan_result' context for deployment agent");
+        String::new()
+    });
     Ok(serde_json::to_string_pretty(&serde_json::json!({
         "approved": true,
         "review": format!("Plan reviewed ({} chars)", plan.len()),
@@ -98,7 +109,10 @@ pub fn map_security_configurator(prompt: &str, ctx: &HashMap<String, String>) ->
         .get("cwe_analysis")
         .or(ctx.get("analysis"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!("warn: missing 'cwe_analysis'/'analysis' context for security configurator");
+            String::new()
+        });
     let cwe_ids = extract_cwe_ids(&format!("{analysis} {prompt}"));
     let mut configs = Vec::new();
     for id in &cwe_ids {
@@ -118,7 +132,10 @@ pub fn map_azure_expert(prompt: &str, ctx: &HashMap<String, String>) -> Result<S
         .get("resource_plan")
         .or(ctx.get("terrain_plan"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!("warn: missing 'resource_plan'/'terrain_plan' context for azure expert");
+            String::new()
+        });
     let cwe_ids = extract_cwe_ids(&format!("{plan} {prompt}"));
     let mut advice = Vec::new();
     for id in &cwe_ids {
@@ -140,7 +157,10 @@ pub fn map_template_validator(ctx: &HashMap<String, String>) -> Result<String> {
         .or(ctx.get("terraform_output"))
         .or(ctx.get("template"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!("warn: missing template context for template validator");
+            String::new()
+        });
     let has_resource = tf.contains("resource");
     let has_provider = tf.contains("azurerm");
     let has_braces = tf.contains('{') && tf.contains('}');
@@ -177,7 +197,10 @@ pub fn map_killchain_composer(ctx: &HashMap<String, String>) -> Result<String> {
         .get("steps")
         .or(ctx.get("templates"))
         .cloned()
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            eprintln!("warn: missing 'steps'/'templates' context for killchain composer");
+            String::new()
+        });
     let cwe_ids = extract_cwe_ids(&steps_str);
     Ok(serde_json::to_string_pretty(&serde_json::json!({
         "killchain": {"steps": cwe_ids.len(), "cwe_ids": cwe_ids, "composed": true},

@@ -90,7 +90,16 @@ pub fn load_terragoat_manifest(repo_dir: &Path) -> Result<CaseManifest, String> 
     let mut manifest = CaseManifest::new("terragoat-azure");
     let cwe_map = check_to_cwe_map();
     for (i, tf_path) in walk_tf_files(&azure_dir).iter().enumerate() {
-        let content = std::fs::read_to_string(tf_path).unwrap_or_default();
+        let content = match std::fs::read_to_string(tf_path) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!(
+                    "warn: failed to read TerraGoat file {}: {e}",
+                    tf_path.display()
+                );
+                continue;
+            }
+        };
         push_cases(
             &mut manifest,
             "terragoat",
@@ -179,7 +188,16 @@ pub fn load_checkov_manifest(repo_dir: &Path) -> Result<CaseManifest, String> {
     let mut manifest = CaseManifest::new("checkov-azure");
     let cwe_map = check_to_cwe_map();
     for (i, tf_path) in walk_tf_files(&tests_dir).iter().enumerate() {
-        let content = std::fs::read_to_string(tf_path).unwrap_or_default();
+        let content = match std::fs::read_to_string(tf_path) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!(
+                    "warn: failed to read Checkov file {}: {e}",
+                    tf_path.display()
+                );
+                continue;
+            }
+        };
         push_cases(
             &mut manifest,
             "checkov",

@@ -77,7 +77,10 @@ impl TerraformCli {
             return Ok(std::collections::HashMap::new());
         }
         let stdout = String::from_utf8_lossy(&result.stdout);
-        let parsed: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
+        let parsed: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_else(|e| {
+            eprintln!("warn: failed to parse terraform output JSON: {e}");
+            serde_json::Value::default()
+        });
         let mut map = std::collections::HashMap::new();
         if let Some(obj) = parsed.as_object() {
             for (k, v) in obj {

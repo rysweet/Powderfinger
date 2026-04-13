@@ -106,11 +106,13 @@ pub fn list_recipes(recipes_dir: &Path) -> Result<Vec<(String, String)>> {
         if path.extension().is_some_and(|e| e == "yaml")
             && let Ok(recipe) = load_recipe(&path)
         {
-            let name = path
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string();
+            let name = match path.file_stem() {
+                Some(s) => s.to_string_lossy().to_string(),
+                None => {
+                    eprintln!("warn: recipe path has no file stem: {}", path.display());
+                    continue;
+                }
+            };
             recipes.push((name, recipe.description));
         }
     }
@@ -170,7 +172,6 @@ pub(crate) async fn execute_step(
     agents_dir: &Path,
     dry_run: bool,
 ) -> Result<StepResult> {
-    // Check condition
     if let Some(ref cond) = step.condition {
         let expanded = expand_template(cond, ctx);
         if !evaluate_condition(&expanded) {
@@ -323,7 +324,6 @@ async fn execute_sub_recipe(
     let recipe_name = step.recipe.as_deref().unwrap_or("");
     let sub_recipe = load_recipe_by_name(recipe_name, recipes_dir)?;
 
-    // Build sub-context from step context + parent context
     let mut sub_ctx = ctx.clone();
     for (k, v) in &step.context {
         sub_ctx.insert(k.clone(), expand_template(v, ctx));
@@ -331,7 +331,6 @@ async fn execute_sub_recipe(
 
     let result = execute_recipe(&sub_recipe, sub_ctx, recipes_dir, dry_run).await?;
 
-    // Merge sub-recipe context back
     for (k, v) in &result.context {
         ctx.insert(k.to_string(), v.to_string());
     }
@@ -380,7 +379,10 @@ fn first_line(s: &str) -> &str {
 }
 
 pub fn find_recipes_dir() -> PathBuf {
-    let mut dir = std::env::current_dir().unwrap_or_default();
+    let mut dir = std::env::current_dir().unwrap_or_else(|e| {
+        eprintln!("warn: failed to get current directory: {e}");
+        PathBuf::from(".")
+    });
     for _ in 0..5 {
         let candidate = dir.join("recipes");
         if candidate.is_dir() {
