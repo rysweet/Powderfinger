@@ -78,8 +78,7 @@ impl InvestigationStore {
     pub fn save(&self, snapshot: &InvestigationSnapshot) -> std::io::Result<PathBuf> {
         let filename = format!("{}.json", snapshot.id);
         let path = self.dir.join(&filename);
-        let json = serde_json::to_string_pretty(snapshot)
-            .map_err(std::io::Error::other)?;
+        let json = serde_json::to_string_pretty(snapshot).map_err(std::io::Error::other)?;
         std::fs::write(&path, json)?;
         Ok(path)
     }
