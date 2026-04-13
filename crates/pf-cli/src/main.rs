@@ -4,6 +4,7 @@ use clap::Parser;
 mod chain_defs;
 mod cli_args;
 mod commands;
+mod coverage_cmd;
 mod dashboard_cmd;
 mod deploy_cmd;
 mod eval_runner;
@@ -153,6 +154,7 @@ async fn main() -> Result<()> {
             DashboardAction::Down => dashboard_cmd::down()?,
             DashboardAction::Status => dashboard_cmd::status()?,
         },
+        Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
     }
     Ok(())
 }

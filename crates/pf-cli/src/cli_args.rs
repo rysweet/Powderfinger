@@ -112,6 +112,12 @@ pub enum Commands {
         #[command(subcommand)]
         action: DashboardAction,
     },
+    /// CWE coverage report across catalog, terrain, scanner, and agents
+    CweCoverage {
+        /// Output format: table (default) or json
+        #[arg(short, long, default_value = "table")]
+        format: String,
+    },
 }
 
 #[derive(Subcommand)]
