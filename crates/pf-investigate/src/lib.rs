@@ -12,7 +12,10 @@ pub mod phases;
 pub mod report;
 pub mod scanner;
 pub mod scanner_rules;
+pub mod scanner_rules_crypto;
 pub mod scanner_rules_ext;
+pub mod scanner_rules_iam;
+pub mod scanner_rules_webapp;
 
 use pf_workflow::WorkflowPattern;
 use pf_workflow::bus::MessageBus;

@@ -82,7 +82,13 @@ pub async fn enrich_resource_properties(
     let mut ordered: Vec<AzureResource> = result.into_iter().map(|(_, r)| r).collect();
 
     // Append role assignments.
-    let role_resources = role_handle.await.unwrap_or_default();
+    let role_resources = match role_handle.await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::warn!("Role assignment fetch failed: {e}");
+            Vec::new()
+        }
+    };
     tracing::info!(
         role_assignments = role_resources.len(),
         "Fetched role assignments"

@@ -145,7 +145,13 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
 
     // Save to JSON history (backward compat)
     let history_path = ".pf-gym-history.json";
-    let mut history = RunHistory::load(history_path).unwrap_or_default();
+    let mut history = match RunHistory::load(history_path) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("Warning: could not load gym history ({history_path}): {e} — starting fresh");
+            RunHistory::default()
+        }
+    };
     history.add(record);
     if let Err(e) = history.save(history_path) {
         eprintln!("Warning: could not save JSON history: {e}");
@@ -223,11 +229,17 @@ pub fn run_benchmark(suite: &str) -> Result<()> {
                     "data/eval/eval-{}-{name}.json",
                     if *name == "nationfirst" { "a" } else { "b" }
                 );
-                let json = std::fs::read_to_string(&path).unwrap_or_default();
-                if json.is_empty() {
-                    println!("║ {name}: skipped (file not found: {path})");
-                    continue;
-                }
+                let json = match std::fs::read_to_string(&path) {
+                    Ok(s) if s.is_empty() => {
+                        println!("║ {name}: skipped (file is empty: {path})");
+                        continue;
+                    }
+                    Ok(s) => s,
+                    Err(e) => {
+                        println!("║ {name}: skipped (cannot read {path}: {e})");
+                        continue;
+                    }
+                };
                 benchmark::load_msec_manifest(&json).map_err(|e| anyhow::anyhow!(e))?
             }
             _ => anyhow::bail!(

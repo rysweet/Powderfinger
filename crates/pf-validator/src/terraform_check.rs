@@ -64,14 +64,15 @@ fn run_terraform_validate(entry: &CatalogEntry) -> TerraformBinaryResult {
         warn!("failed to write main.tf: {e}");
         return TerraformBinaryResult::unavailable();
     }
-    if !entry.template.variables_tf.is_empty() {
-        let _ = write_file("variables.tf", &entry.template.variables_tf);
-    }
-    if !entry.template.outputs_tf.is_empty() {
-        let _ = write_file("outputs.tf", &entry.template.outputs_tf);
-    }
-    if !entry.template.providers_tf.is_empty() {
-        let _ = write_file("providers.tf", &entry.template.providers_tf);
+    for (name, content) in [
+        ("variables.tf", &entry.template.variables_tf),
+        ("outputs.tf", &entry.template.outputs_tf),
+        ("providers.tf", &entry.template.providers_tf),
+    ] {
+        if !content.is_empty() && write_file(name, content).is_err() {
+            warn!("failed to write {name}");
+            return TerraformBinaryResult::unavailable();
+        }
     }
 
     let init = Command::new("terraform")

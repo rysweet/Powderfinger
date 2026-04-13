@@ -5,7 +5,10 @@
 //! and Azure ARM resource type strings.
 
 use crate::scanner::{PropertyCheck, ScanRule};
+use crate::scanner_rules_crypto;
 use crate::scanner_rules_ext;
+use crate::scanner_rules_iam;
+use crate::scanner_rules_webapp;
 use pf_types::weakness::Severity;
 
 /// Build the complete rule catalog.
@@ -15,6 +18,9 @@ pub fn default_rules() -> Vec<ScanRule> {
     rules.extend(identity_rules());
     rules.extend(scanner_rules_ext::data_rules());
     rules.extend(scanner_rules_ext::compute_rules());
+    rules.extend(scanner_rules_webapp::webapp_rules());
+    rules.extend(scanner_rules_crypto::crypto_rules());
+    rules.extend(scanner_rules_iam::iam_rules());
     rules
 }
 
@@ -311,7 +317,7 @@ mod tests {
     #[test]
     fn test_rule_count() {
         let rules = default_rules();
-        assert!(rules.len() >= 20, "expected 20+ rules, got {}", rules.len());
+        assert!(rules.len() >= 35, "expected 35+ rules, got {}", rules.len());
     }
 
     #[test]
@@ -331,8 +337,8 @@ mod tests {
         let rules = default_rules();
         let cwe_ids: std::collections::HashSet<_> = rules.iter().map(|r| r.cwe_id).collect();
         assert!(
-            cwe_ids.len() >= 8,
-            "expected 8+ unique CWEs, got {}",
+            cwe_ids.len() >= 20,
+            "expected 20+ unique CWEs, got {}",
             cwe_ids.len()
         );
     }

@@ -6,6 +6,142 @@ use pf_agent::result::{AgentFinding, AgentResult, AgentStatus};
 use pf_types::weakness::Severity;
 use pf_workflow::{WorkflowDef, WorkflowPattern};
 use std::collections::HashMap;
+use std::time::Duration;
+
+const AZ_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// List all accessible subscription IDs via `az account list`.
+///
+/// Returns an empty vec when az CLI is unavailable or fails.
+pub async fn enumerate_all_subscriptions(config_dir: Option<&str>) -> Vec<String> {
+    let mut cmd = tokio::process::Command::new("az");
+    cmd.args(["account", "list", "--output", "json", "--query", "[].id"]);
+    if let Some(dir) = config_dir {
+        cmd.env("AZURE_CONFIG_DIR", dir);
+    }
+    let output = match tokio::time::timeout(AZ_TIMEOUT, cmd.output()).await {
+        Ok(Ok(o)) if o.status.success() => o,
+        Ok(Ok(o)) => {
+            tracing::warn!(
+                "az account list failed: {}",
+                String::from_utf8_lossy(&o.stderr).trim()
+            );
+            return Vec::new();
+        }
+        Ok(Err(e)) => {
+            tracing::warn!("az account list exec error: {e}");
+            return Vec::new();
+        }
+        Err(_) => {
+            tracing::warn!("az account list timed out");
+            return Vec::new();
+        }
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    match serde_json::from_str::<Vec<String>>(&stdout) {
+        Ok(subs) => subs,
+        Err(e) => {
+            tracing::warn!("az account list returned invalid JSON: {e}");
+            Vec::new()
+        }
+    }
+}
+/// Enumerate resources across multiple subscriptions, merging results.
+pub(crate) async fn enumerate_across_subscriptions(
+    az_config: Option<&str>,
+    subscriptions: &[String],
+) -> Vec<AzureResource> {
+    if subscriptions.is_empty() {
+        return match enumerate_azure_resources(az_config, None).await {
+            Ok(r) => r,
+            Err(e) => {
+                tracing::warn!(error = %e, "Azure enumeration failed, falling back to samples");
+                sample_resources()
+            }
+        };
+    }
+
+    let mut all = Vec::new();
+    for sub in subscriptions {
+        match enumerate_azure_resources(az_config, Some(sub)).await {
+            Ok(r) => {
+                tracing::info!(subscription = %sub, count = r.len(), "Enumerated resources");
+                all.extend(r);
+            }
+            Err(e) => {
+                tracing::warn!(subscription = %sub, error = %e, "Subscription enumeration failed");
+            }
+        }
+    }
+    if all.is_empty() {
+        tracing::warn!("No resources found across subscriptions, falling back to samples");
+        sample_resources()
+    } else {
+        all
+    }
+}
+
+/// Check if az CLI is available and authenticated.
+pub(crate) async fn check_az_auth(config_dir: Option<&str>) -> bool {
+    let mut cmd = tokio::process::Command::new("az");
+    cmd.args(["account", "show", "--output", "json"]);
+    if let Some(dir) = config_dir {
+        cmd.env("AZURE_CONFIG_DIR", dir);
+    }
+    match tokio::time::timeout(AZ_TIMEOUT, cmd.output()).await {
+        Ok(Ok(output)) => output.status.success(),
+        _ => false,
+    }
+}
+/// Enumerate resources from Azure using `az resource list`.
+async fn enumerate_azure_resources(
+    config_dir: Option<&str>,
+    subscription: Option<&str>,
+) -> Result<Vec<AzureResource>, String> {
+    let mut cmd = tokio::process::Command::new("az");
+    cmd.args(["resource", "list", "--output", "json"]);
+    if let Some(sub) = subscription {
+        cmd.args(["--subscription", sub]);
+    }
+    if let Some(dir) = config_dir {
+        cmd.env("AZURE_CONFIG_DIR", dir);
+    }
+
+    let output = tokio::time::timeout(AZ_TIMEOUT, cmd.output())
+        .await
+        .map_err(|_| format!("az resource list timed out after {}s", AZ_TIMEOUT.as_secs()))?
+        .map_err(|e| format!("Failed to run az CLI: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("az resource list failed: {stderr}"));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let raw: Vec<serde_json::Value> =
+        serde_json::from_str(&stdout).map_err(|e| format!("Failed to parse az output: {e}"))?;
+    Ok(raw
+        .iter()
+        .filter_map(|v| {
+            Some(AzureResource {
+                resource_id: v.get("id")?.as_str()?.to_string(),
+                resource_type: v.get("type")?.as_str()?.to_string(),
+                name: v.get("name")?.as_str()?.to_string(),
+                resource_group: v
+                    .get("resourceGroup")
+                    .and_then(|r| r.as_str())
+                    .unwrap_or("unknown")
+                    .to_string(),
+                location: v
+                    .get("location")
+                    .and_then(|l| l.as_str())
+                    .unwrap_or("unknown")
+                    .to_string(),
+                properties: HashMap::new(),
+            })
+        })
+        .collect())
+}
 
 pub(crate) fn count_severity(findings: &[Finding], sev: Severity) -> usize {
     findings.iter().filter(|f| f.severity == sev).count()
