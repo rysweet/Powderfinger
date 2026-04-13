@@ -13,7 +13,10 @@ mod helpers;
 use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
-use helpers::{build_workflow_def, count_severity, findings_to_agent_result, sample_resources};
+use helpers::{
+    build_workflow_def, count_severity, findings_to_agent_result, sample_resources,
+    select_debate_agents, select_specialists,
+};
 use pf_agent::Agent;
 use pf_agent::card::AgentCard;
 use pf_agent::context::{AzureResource, InvestigationContext};
@@ -50,9 +53,10 @@ pub async fn run_investigation(
     let workflow_id = uuid::Uuid::new_v4().to_string();
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
     let az_config = config.azure_config_dir.as_deref();
+    let az_available = check_az_auth(az_config).await;
 
     // 2. Azure resource enumeration (multi-subscription aware)
-    let resources = if check_az_auth(az_config).await {
+    let resources = if az_available {
         tracing::info!("Azure CLI authenticated — enumerating real resources");
         let subscriptions = resolve_subscriptions(config, az_config).await;
         enumerate_across_subscriptions(az_config, &subscriptions).await
@@ -64,7 +68,7 @@ pub async fn run_investigation(
     tracing::info!(count = resources.len(), "Resources ready for scanning");
 
     // 2b. Enrich scannable resources with properties via az resource show
-    let enriched = if check_az_auth(az_config).await {
+    let enriched = if az_available {
         enrich_resource_properties(&resources, az_config).await
     } else {
         resources
@@ -82,27 +86,97 @@ pub async fn run_investigation(
         ctx.add_finding(f.clone());
     }
 
-    // 4. Build agent instances and run workflow
+    // 4. Build agent instances and run workflow (Phase 2: Agentic Swarm)
     let wf_def = build_workflow_def(&cards, &config.pattern);
-    let agent_results =
-        match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
-            Ok(agents) => {
-                tracing::info!(
-                    agents = agents.len(),
-                    pattern = %config.pattern,
-                    "Running agentic workflow via RustyClawd"
-                );
-                let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
-                wf.agent_results
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "LLM backend unavailable — static analysis only");
-                vec![findings_to_agent_result("static-scanner", &scan_findings)]
-            }
-        };
+    let mut all_agent_results = vec![findings_to_agent_result("static-scanner", &scan_findings)];
 
-    // 5. Build results
-    let merged_findings = ctx.findings.clone();
+    match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
+        Ok(agents) => {
+            tracing::info!(
+                agents = agents.len(),
+                pattern = %config.pattern,
+                "Phase 2: Running agentic swarm via RustyClawd"
+            );
+            let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
+            all_agent_results.extend(wf.agent_results);
+
+            // Phase 3: Triage initial findings to identify deep-dive targets
+            let triaged = crate::phases::run_triage(&all_agent_results);
+            let targets = crate::phases::select_deepdive_targets(&triaged, 5);
+            let needs_xval = crate::phases::needs_cross_validation(&triaged);
+
+            tracing::info!(
+                raw_findings = all_agent_results
+                    .iter()
+                    .map(|r| r.findings.len())
+                    .sum::<usize>(),
+                triaged = triaged.len(),
+                deepdive_targets = targets.len(),
+                needs_cross_validation = needs_xval.len(),
+                "Phase 3: Triage complete"
+            );
+
+            // Phase 4: Targeted deep-dive on critical findings
+            if !targets.is_empty() && config.max_depth > 1 {
+                let deepdive_context = crate::phases::findings_as_context(&triaged);
+                ctx.metadata
+                    .insert("prior_findings".into(), deepdive_context);
+
+                let specialist_names: Vec<String> = select_specialists(&cards, &targets);
+                match build_investigation_agents(&cards, &specialist_names, az_config).await {
+                    Ok(specialists) => {
+                        tracing::info!(
+                            specialists = specialists.len(),
+                            "Phase 4: Running targeted deep-dive"
+                        );
+                        let spec_def = pf_workflow::WorkflowDef::swarm(
+                            "deep-dive",
+                            specialist_names.iter().map(|s| s.as_str()).collect(),
+                        );
+                        let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
+                        all_agent_results.extend(spec_wf.agent_results);
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "Phase 4: Failed to build specialists, skipping deep-dive");
+                    }
+                }
+            }
+
+            // Phase 4b: Cross-validation for high-sev single-agent findings
+            if !needs_xval.is_empty() && config.max_depth > 1 && cards.len() >= 3 {
+                let xval_ctx: Vec<_> = needs_xval
+                    .iter()
+                    .map(|f| format!("{}: {}", f.finding.cwe_id, f.finding.title))
+                    .collect();
+                ctx.metadata
+                    .insert("cross_validate".into(), xval_ctx.join("; "));
+                let [pro, con, synth] = select_debate_agents(&cards);
+                let debate_names = vec![pro.clone(), con.clone(), synth.clone()];
+                match build_investigation_agents(&cards, &debate_names, az_config).await {
+                    Ok(validators) => {
+                        tracing::info!(disputed = needs_xval.len(), "Phase 4b: Cross-validating");
+                        let xval_def = pf_workflow::WorkflowDef::debate(
+                            "cross-validation",
+                            &pro,
+                            &con,
+                            &synth,
+                        );
+                        let xval_wf = engine::run_workflow(&xval_def, &validators, &mut ctx).await;
+                        all_agent_results.extend(xval_wf.agent_results);
+                    }
+                    Err(e) => tracing::warn!(error = %e, "Phase 4b: Skipping cross-validation"),
+                }
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "LLM backend unavailable — static analysis only");
+        }
+    };
+
+    // Phase 5: Final triage with all results
+    let final_triaged = crate::phases::run_triage(&all_agent_results);
+    let merged_findings: Vec<pf_agent::context::Finding> =
+        final_triaged.iter().map(|m| m.finding.clone()).collect();
     let duration_ms = start.elapsed().as_millis() as u64;
 
     let summary = InvestigationSummary {
@@ -114,17 +188,22 @@ pub async fn run_investigation(
         high_count: count_severity(&merged_findings, Severity::High),
         medium_count: count_severity(&merged_findings, Severity::Medium),
         low_count: count_severity(&merged_findings, Severity::Low),
-        total_cost_usd: agent_results.iter().map(|r| r.cost_usd).sum(),
+        total_cost_usd: all_agent_results.iter().map(|r| r.cost_usd).sum(),
         duration_ms,
     };
+
+    let total_tokens: u64 = all_agent_results
+        .iter()
+        .map(|r| u64::from(r.total_tokens()))
+        .sum();
 
     let wf_result = WorkflowResult {
         workflow_id,
         pattern: config.pattern.clone(),
-        agent_results,
+        agent_results: all_agent_results,
         merged_findings,
         total_cost_usd: summary.total_cost_usd,
-        total_tokens: 0,
+        total_tokens,
         duration_ms,
         status: WorkflowStatus::Complete,
     };
@@ -274,7 +353,7 @@ async fn enumerate_azure_resources(
 
     let output = tokio::time::timeout(AZ_TIMEOUT, cmd.output())
         .await
-        .map_err(|_| "az resource list timed out after 30s".to_string())?
+        .map_err(|_| format!("az resource list timed out after {}s", AZ_TIMEOUT.as_secs()))?
         .map_err(|e| format!("Failed to run az CLI: {e}"))?;
 
     if !output.status.success() {

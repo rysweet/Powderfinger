@@ -11,6 +11,78 @@ pub(crate) fn count_severity(findings: &[Finding], sev: Severity) -> usize {
     findings.iter().filter(|f| f.severity == sev).count()
 }
 
+/// Select specialist agents for deep-dive based on finding targets.
+pub(crate) fn select_specialists(
+    cards: &[AgentCard],
+    targets: &[crate::phases::DeepDiveTarget],
+) -> Vec<String> {
+    let mut specialists = Vec::new();
+    let cwes: Vec<&str> = targets.iter().map(|t| t.cwe_id.as_str()).collect();
+
+    if cwes.iter().any(|c| {
+        matches!(
+            *c,
+            "CWE-311" | "CWE-312" | "CWE-319" | "CWE-326" | "CWE-327" | "CWE-522" | "CWE-798"
+        )
+    }) {
+        specialists.push("secrets-auditor");
+    }
+    if cwes.iter().any(|c| {
+        matches!(
+            *c,
+            "CWE-284"
+                | "CWE-285"
+                | "CWE-269"
+                | "CWE-276"
+                | "CWE-287"
+                | "CWE-306"
+                | "CWE-862"
+                | "CWE-863"
+        )
+    }) {
+        specialists.push("iam-path-analyst");
+    }
+    if cwes.iter().any(|c| *c == "CWE-693" || *c == "CWE-400") {
+        specialists.push("network-exposure-mapper");
+    }
+    specialists.push("attack-path-synthesizer");
+
+    let available: Vec<String> = specialists
+        .into_iter()
+        .filter(|name| cards.iter().any(|c| c.name == *name))
+        .map(String::from)
+        .collect();
+    if available.is_empty() {
+        cards.iter().take(3).map(|c| c.name.clone()).collect()
+    } else {
+        available
+    }
+}
+
+/// Select debate agents for cross-validation (pro, con, synthesizer).
+///
+/// # Panics
+/// Panics if `cards` has fewer than 3 elements.
+pub(crate) fn select_debate_agents(cards: &[AgentCard]) -> [String; 3] {
+    assert!(
+        cards.len() >= 3,
+        "select_debate_agents requires ≥3 agent cards, got {}",
+        cards.len()
+    );
+    let find = |name: &str, fallback: usize| -> String {
+        cards
+            .iter()
+            .find(|c| c.name == name)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| cards[fallback].name.clone())
+    };
+    [
+        find("finding-triage", 0),
+        find("red-team-agent", 1),
+        find("verdict-synthesizer", 2),
+    ]
+}
+
 /// Build a workflow definition from loaded agent cards (used for Tier 2).
 pub(crate) fn build_workflow_def(cards: &[AgentCard], pattern: &WorkflowPattern) -> WorkflowDef {
     let names: Vec<&str> = cards.iter().map(|c| c.name.as_str()).collect();
@@ -46,7 +118,9 @@ pub(crate) fn findings_to_agent_result(agent_name: &str, findings: &[Finding]) -
     let avg_conf = if agent_findings.is_empty() {
         0.0
     } else {
-        agent_findings.iter().map(|f| f.confidence).sum::<f64>() / agent_findings.len() as f64
+        let avg =
+            agent_findings.iter().map(|f| f.confidence).sum::<f64>() / agent_findings.len() as f64;
+        if avg.is_finite() { avg } else { 0.0 }
     };
 
     AgentResult {
