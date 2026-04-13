@@ -121,7 +121,6 @@ pub async fn run_investigation(
                 ctx.metadata
                     .insert("prior_findings".into(), deepdive_context);
 
-                // Select specialist agents for deep-dive
                 let specialist_names: Vec<String> = select_specialists(&cards, &targets);
                 if let Ok(specialists) =
                     build_investigation_agents(&cards, &specialist_names, az_config).await
@@ -136,6 +135,34 @@ pub async fn run_investigation(
                     );
                     let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
                     all_agent_results.extend(spec_wf.agent_results);
+                }
+            }
+
+            // Phase 4b: Cross-validation for high-sev single-agent findings
+            if !needs_xval.is_empty() && config.max_depth > 1 && cards.len() >= 3 {
+                let xval_context = needs_xval
+                    .iter()
+                    .map(|f| format!("{}: {}", f.finding.cwe_id, f.finding.title))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                ctx.metadata.insert("cross_validate".into(), xval_context);
+
+                // Debate: pro defends finding, con challenges, synthesizer decides
+                let pro = cards[0].name.as_str();
+                let con = cards[1].name.as_str();
+                let synth = cards[2].name.as_str();
+                let debate_names = vec![pro.to_string(), con.to_string(), synth.to_string()];
+                if let Ok(validators) =
+                    build_investigation_agents(&cards, &debate_names, az_config).await
+                {
+                    tracing::info!(
+                        disputed = needs_xval.len(),
+                        "Phase 4b: Cross-validating disputed findings"
+                    );
+                    let xval_def =
+                        pf_workflow::WorkflowDef::debate("cross-validation", pro, con, synth);
+                    let xval_wf = engine::run_workflow(&xval_def, &validators, &mut ctx).await;
+                    all_agent_results.extend(xval_wf.agent_results);
                 }
             }
         }
@@ -163,13 +190,18 @@ pub async fn run_investigation(
         duration_ms,
     };
 
+    let total_tokens: u64 = all_agent_results
+        .iter()
+        .map(|r| u64::from(r.total_tokens()))
+        .sum();
+
     let wf_result = WorkflowResult {
         workflow_id,
         pattern: config.pattern.clone(),
         agent_results: all_agent_results,
         merged_findings,
         total_cost_usd: summary.total_cost_usd,
-        total_tokens: 0,
+        total_tokens,
         duration_ms,
         status: WorkflowStatus::Complete,
     };
