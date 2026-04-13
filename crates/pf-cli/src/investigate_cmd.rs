@@ -85,13 +85,12 @@ pub fn list_patterns() {
 /// List saved investigation snapshots.
 pub fn history() -> Result<()> {
     let store_path = std::path::Path::new("outputs/investigations");
-    let store =
-        pf_investigate::persistence::InvestigationStore::new(store_path).map_err(|e| {
-            anyhow::anyhow!(
-                "Cannot open investigation store at {}: {e}",
-                store_path.display()
-            )
-        })?;
+    let store = pf_investigate::persistence::InvestigationStore::new(store_path).map_err(|e| {
+        anyhow::anyhow!(
+            "Cannot open investigation store at {}: {e}",
+            store_path.display()
+        )
+    })?;
     let ids = store.list()?;
     if ids.is_empty() {
         println!("No saved investigations. Run `investigate run` first.");
@@ -106,12 +105,8 @@ pub fn history() -> Result<()> {
     for id in &ids {
         match store.load(id) {
             Ok(snap) => {
-                let tenant_display: String = snap
-                    .config_summary
-                    .tenant_id
-                    .chars()
-                    .take(12)
-                    .collect();
+                let tenant_display: String =
+                    snap.config_summary.tenant_id.chars().take(12).collect();
                 println!(
                     "{:<40} {:<12} {:>8} {:>6} {:>6}",
                     snap.id,

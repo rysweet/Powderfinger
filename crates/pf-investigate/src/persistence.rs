@@ -107,9 +107,7 @@ impl InvestigationStore {
             .collect();
         // Sort by modification time (newest first), falling back to filename.
         entries.sort_by(|a, b| {
-            let mtime = |e: &std::fs::DirEntry| {
-                e.metadata().ok().and_then(|m| m.modified().ok())
-            };
+            let mtime = |e: &std::fs::DirEntry| e.metadata().ok().and_then(|m| m.modified().ok());
             mtime(b).cmp(&mtime(a))
         });
         Ok(entries
