@@ -241,3 +241,40 @@ fn test_nan_confidence_defaults_to_zero() {
     assert!(merged[0].consensus_confidence >= 0.0);
     assert!(merged[0].consensus_confidence <= 1.0);
 }
+
+#[test]
+fn test_inf_confidence_defaults_to_zero() {
+    let config = MergeConfig::default();
+    let results = vec![make_result("a", vec![("CWE-89", "r1", f64::INFINITY)])];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert_eq!(merged.len(), 1);
+    assert!(merged[0].consensus_confidence.is_finite());
+    assert!(merged[0].consensus_confidence >= 0.0);
+    assert!(merged[0].consensus_confidence <= 1.0);
+}
+
+#[test]
+fn test_neg_inf_confidence_defaults_to_zero() {
+    let config = MergeConfig::default();
+    let results = vec![make_result("a", vec![("CWE-89", "r1", f64::NEG_INFINITY)])];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert_eq!(merged.len(), 1);
+    assert!(merged[0].consensus_confidence.is_finite());
+    assert!(merged[0].consensus_confidence >= 0.0);
+}
+
+#[test]
+fn test_nan_does_not_shadow_valid_confidence() {
+    let config = MergeConfig {
+        enable_fuzzy_dedup: false,
+        ..Default::default()
+    };
+    let results = vec![
+        make_result("a", vec![("CWE-89", "r1", f64::NAN)]),
+        make_result("b", vec![("CWE-89", "r1", 0.9)]),
+    ];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert_eq!(merged.len(), 1);
+    // The valid 0.9 confidence should win, not the NaN defaulting to 0.0
+    assert!(merged[0].consensus_confidence >= 0.9);
+}

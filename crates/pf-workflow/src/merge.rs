@@ -119,7 +119,16 @@ fn build_merged_finding(
         .max_by(|a, b| {
             a.1.confidence
                 .partial_cmp(&b.1.confidence)
-                .unwrap_or(std::cmp::Ordering::Equal)
+                .unwrap_or_else(|| {
+                    // NaN: prefer whichever side is finite
+                    if a.1.confidence.is_finite() {
+                        std::cmp::Ordering::Greater
+                    } else if b.1.confidence.is_finite() {
+                        std::cmp::Ordering::Less
+                    } else {
+                        std::cmp::Ordering::Equal
+                    }
+                })
         })
         .expect("group is non-empty");
 

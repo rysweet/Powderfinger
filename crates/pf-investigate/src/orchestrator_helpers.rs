@@ -27,10 +27,13 @@ pub(crate) fn select_specialists(
     }) {
         specialists.push("secrets-auditor");
     }
-    if cwes
-        .iter()
-        .any(|c| matches!(*c, "CWE-284" | "CWE-269" | "CWE-276" | "CWE-287"))
-    {
+    if cwes.iter().any(|c| {
+        matches!(
+            *c,
+            "CWE-284" | "CWE-285" | "CWE-269" | "CWE-276" | "CWE-287" | "CWE-306" | "CWE-862"
+                | "CWE-863"
+        )
+    }) {
         specialists.push("iam-path-analyst");
     }
     if cwes.iter().any(|c| *c == "CWE-693" || *c == "CWE-400") {
@@ -51,7 +54,15 @@ pub(crate) fn select_specialists(
 }
 
 /// Select debate agents for cross-validation (pro, con, synthesizer).
+///
+/// # Panics
+/// Panics if `cards` has fewer than 3 elements.
 pub(crate) fn select_debate_agents(cards: &[AgentCard]) -> [String; 3] {
+    assert!(
+        cards.len() >= 3,
+        "select_debate_agents requires ≥3 agent cards, got {}",
+        cards.len()
+    );
     let find = |name: &str, fallback: usize| -> String {
         cards
             .iter()
@@ -101,7 +112,9 @@ pub(crate) fn findings_to_agent_result(agent_name: &str, findings: &[Finding]) -
     let avg_conf = if agent_findings.is_empty() {
         0.0
     } else {
-        agent_findings.iter().map(|f| f.confidence).sum::<f64>() / agent_findings.len() as f64
+        let avg =
+            agent_findings.iter().map(|f| f.confidence).sum::<f64>() / agent_findings.len() as f64;
+        if avg.is_finite() { avg } else { 0.0 }
     };
 
     AgentResult {

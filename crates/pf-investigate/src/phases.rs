@@ -190,6 +190,17 @@ mod tests {
     }
 
     #[test]
+    fn test_findings_as_context_multibyte() {
+        let mut f = make_merged("CWE-79", Severity::High, 0.9, 1);
+        // 300 CJK chars — each is 3 bytes, so byte-slicing at 200 would panic
+        f.finding.evidence = "漢".repeat(300);
+        let ctx = findings_as_context(&[f]);
+        assert!(ctx.contains("CWE-79"));
+        // Should have truncated to 200 chars, not panicked
+        assert!(ctx.len() < "漢".repeat(300).len() + 500);
+    }
+
+    #[test]
     fn test_run_triage() {
         let mut r1 = AgentResult::empty("scanner", "gpt-4o");
         r1.findings.push(AgentFinding {
