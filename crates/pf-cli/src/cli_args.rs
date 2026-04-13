@@ -217,6 +217,9 @@ pub enum InvestigateAction {
         /// Path to Azure config dir (e.g., ~/.azure-cybergym11)
         #[arg(long)]
         azure_config_dir: Option<String>,
+        /// Stream findings to stdout as they are discovered
+        #[arg(long)]
+        stream: bool,
     },
     /// List available investigation patterns
     Patterns,

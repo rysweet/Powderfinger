@@ -3,6 +3,7 @@
 //! Implements Pipeline, Debate, Swarm, Hierarchical, MapReduce, Consensus,
 //! and Iterative patterns inspired by how human security teams organize work.
 
+pub mod bus;
 pub mod engine;
 pub mod merge;
 pub mod patterns;

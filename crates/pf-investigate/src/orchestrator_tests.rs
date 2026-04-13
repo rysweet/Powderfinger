@@ -13,6 +13,7 @@ async fn test_run_investigation_no_agents_dir() {
         agents_dir: "/nonexistent/agents".into(),
         max_depth: 1,
         azure_config_dir: None,
+        message_bus: None,
     };
     let result = run_investigation(&config).await;
     assert!(result.is_err());
@@ -160,7 +161,42 @@ async fn test_resolve_subscriptions_uses_filter() {
         agents_dir: "agents".into(),
         max_depth: 1,
         azure_config_dir: None,
+        message_bus: None,
     };
     let subs = resolve_subscriptions(&config, None).await;
     assert_eq!(subs, vec!["sub-1", "sub-2"]);
+}
+
+#[test]
+fn test_publish_agent_results_to_bus() {
+    use pf_agent::result::{AgentFinding, AgentResult};
+    use pf_workflow::bus::MessageBus;
+
+    let bus = MessageBus::new();
+    let results = vec![AgentResult {
+        agent_name: "test-agent".into(),
+        model: "test".into(),
+        status: AgentStatus::Success,
+        findings: vec![AgentFinding {
+            cwe_id: "CWE-89".into(),
+            title: "SQL injection".into(),
+            description: "test".into(),
+            severity: pf_types::weakness::Severity::High,
+            resource_id: "r1".into(),
+            resource_type: "vm".into(),
+            evidence: "e".into(),
+            remediation: None,
+            confidence: 0.9,
+        }],
+        confidence: 0.9,
+        prompt_tokens: 0,
+        completion_tokens: 0,
+        cost_usd: 0.0,
+        duration_ms: 100,
+        reasoning: None,
+    }];
+    helpers::publish_agent_results(&Some(bus.clone()), &results, "test-phase");
+    assert_eq!(bus.message_count(), 2); // 1 finding + 1 complete
+    assert_eq!(bus.findings().len(), 1);
+    assert_eq!(bus.findings()[0].cwe_id, "CWE-89");
 }

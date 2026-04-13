@@ -234,3 +234,31 @@ pub(crate) fn save_snapshot(
         }
     }
 }
+
+/// Publish agent results to the message bus (findings + completion).
+pub(crate) fn publish_agent_results(
+    bus: &Option<pf_workflow::bus::MessageBus>,
+    results: &[AgentResult],
+    phase: &str,
+) {
+    let Some(b) = bus else { return };
+    for ar in results {
+        for f in &ar.findings {
+            let finding = Finding {
+                id: format!("{}-{}", ar.agent_name, f.cwe_id),
+                cwe_id: f.cwe_id.clone(),
+                title: f.title.clone(),
+                description: f.description.clone(),
+                severity: f.severity.clone(),
+                resource_id: f.resource_id.clone(),
+                resource_type: f.resource_type.clone(),
+                evidence: f.evidence.clone(),
+                remediation: f.remediation.clone(),
+                confidence: f.confidence,
+                agent_name: ar.agent_name.clone(),
+            };
+            b.publish_finding(&ar.agent_name, phase, finding);
+        }
+        b.publish_complete(&ar.agent_name, phase, ar.findings.len(), ar.duration_ms);
+    }
+}

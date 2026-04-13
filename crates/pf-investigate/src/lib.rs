@@ -15,6 +15,7 @@ pub mod scanner_rules;
 pub mod scanner_rules_ext;
 
 use pf_workflow::WorkflowPattern;
+use pf_workflow::bus::MessageBus;
 use serde::{Deserialize, Serialize};
 
 /// Configuration for a tenant investigation.
@@ -28,6 +29,9 @@ pub struct InvestigationConfig {
     pub max_depth: u32,
     /// Optional path to Azure CLI config dir (for multi-tenant scenarios).
     pub azure_config_dir: Option<String>,
+    /// Optional message bus for streaming findings.
+    #[serde(skip)]
+    pub message_bus: Option<MessageBus>,
 }
 
 impl InvestigationConfig {
@@ -40,6 +44,7 @@ impl InvestigationConfig {
             agents_dir: "agents".into(),
             max_depth: 3,
             azure_config_dir: None,
+            message_bus: None,
         }
     }
 

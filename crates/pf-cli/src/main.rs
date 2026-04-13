@@ -119,6 +119,7 @@ async fn main() -> Result<()> {
                 subscription,
                 output_dir,
                 azure_config_dir,
+                stream,
             } => {
                 investigate_cmd::run(
                     &tenant_id,
@@ -126,6 +127,7 @@ async fn main() -> Result<()> {
                     subscription.as_deref(),
                     &output_dir,
                     azure_config_dir.as_deref(),
+                    stream,
                 )
                 .await?
             }

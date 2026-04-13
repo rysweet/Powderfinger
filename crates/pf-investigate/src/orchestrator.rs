@@ -14,8 +14,8 @@ use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use helpers::{
-    build_workflow_def, count_severity, findings_to_agent_result, sample_resources, save_snapshot,
-    select_debate_agents, select_specialists,
+    build_workflow_def, count_severity, findings_to_agent_result, publish_agent_results,
+    sample_resources, save_snapshot, select_debate_agents, select_specialists,
 };
 use pf_agent::Agent;
 use pf_agent::card::AgentCard;
@@ -69,42 +69,47 @@ pub async fn run_investigation(
     ctx.resources = enriched;
 
     // 3. Static analysis (always runs)
+    let bus = config.message_bus.clone();
+    if let Some(ref b) = bus {
+        b.publish_phase("static-scan", 0);
+    }
     let scanner = StaticScanner::new();
     let scan_findings = scanner.scan(&ctx.resources);
     tracing::info!(findings = scan_findings.len(), "Static scan complete");
-
     for f in &scan_findings {
+        if let Some(ref b) = bus {
+            b.publish_finding("static-scanner", "static-scan", f.clone());
+        }
         ctx.add_finding(f.clone());
     }
 
     // 4. Build agent instances and run workflow (Phase 2: Agentic Swarm)
     let wf_def = build_workflow_def(&cards, &config.pattern);
     let mut all_agent_results = vec![findings_to_agent_result("static-scanner", &scan_findings)];
+    if let Some(ref b) = bus {
+        b.publish_phase("agentic-swarm", wf_def.agent_names.len());
+    }
 
     match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
         Ok(agents) => {
             tracing::info!(
                 agents = agents.len(),
-                pattern = %config.pattern,
-                "Phase 2: Running agentic swarm via RustyClawd"
+                "Phase 2: Agentic swarm via RustyClawd"
             );
             let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
+            publish_agent_results(&bus, &wf.agent_results, "agentic-swarm");
             all_agent_results.extend(wf.agent_results);
 
             // Phase 3: Triage initial findings to identify deep-dive targets
             let triaged = crate::phases::run_triage(&all_agent_results);
             let targets = crate::phases::select_deepdive_targets(&triaged, 5);
             let needs_xval = crate::phases::needs_cross_validation(&triaged);
-
+            let raw: usize = all_agent_results.iter().map(|r| r.findings.len()).sum();
             tracing::info!(
-                raw_findings = all_agent_results
-                    .iter()
-                    .map(|r| r.findings.len())
-                    .sum::<usize>(),
+                raw,
                 triaged = triaged.len(),
-                deepdive_targets = targets.len(),
-                needs_cross_validation = needs_xval.len(),
-                "Phase 3: Triage complete"
+                targets = targets.len(),
+                "Phase 3: Triage"
             );
 
             // Phase 4: Targeted deep-dive on critical findings
@@ -125,6 +130,7 @@ pub async fn run_investigation(
                             specialist_names.iter().map(|s| s.as_str()).collect(),
                         );
                         let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
+                        publish_agent_results(&bus, &spec_wf.agent_results, "deep-dive");
                         all_agent_results.extend(spec_wf.agent_results);
                     }
                     Err(e) => {
@@ -153,6 +159,7 @@ pub async fn run_investigation(
                             &synth,
                         );
                         let xval_wf = engine::run_workflow(&xval_def, &validators, &mut ctx).await;
+                        publish_agent_results(&bus, &xval_wf.agent_results, "cross-validation");
                         all_agent_results.extend(xval_wf.agent_results);
                     }
                     Err(e) => tracing::warn!(error = %e, "Phase 4b: Skipping cross-validation"),
@@ -386,10 +393,6 @@ async fn enumerate_azure_resources(
         })
         .collect())
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 #[cfg(test)]
 #[path = "orchestrator_tests.rs"]

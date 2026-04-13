@@ -15,6 +15,7 @@ pub async fn run(
     subscription: Option<&str>,
     output_dir: &str,
     azure_config_dir: Option<&str>,
+    stream: bool,
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
@@ -35,7 +36,42 @@ pub async fn run(
         println!("║ Azure Config: {dir}");
     }
     println!("║ Output:       {output_dir}");
+    if stream {
+        println!("║ Streaming:    enabled");
+    }
     println!("╚════════════════════════════════╝\n");
+
+    // Set up streaming subscriber only when requested
+    if stream {
+        use pf_workflow::bus::MessageKind;
+        let bus = pf_workflow::bus::MessageBus::new();
+        bus.subscribe(std::sync::Arc::new(
+            |msg: &pf_workflow::bus::AgentMessage| match &msg.kind {
+                MessageKind::FindingDiscovered(f) => {
+                    eprintln!(
+                        "  🔍 [{:?}] {} — {} ({})",
+                        f.severity, f.cwe_id, f.title, msg.sender
+                    );
+                }
+                MessageKind::AgentComplete {
+                    findings_count,
+                    duration_ms,
+                } => {
+                    eprintln!(
+                        "  ✓ {} complete: {} findings in {}ms",
+                        msg.sender, findings_count, duration_ms
+                    );
+                }
+                MessageKind::PhaseStarted { phase, agent_count } => {
+                    eprintln!("\n▶ Phase: {} ({} agents)", phase, agent_count);
+                }
+                MessageKind::Progress { message } => {
+                    eprintln!("  ℹ {message}");
+                }
+            },
+        ));
+        config.message_bus = Some(bus);
+    }
 
     let (wf_result, summary) = pf_investigate::orchestrator::run_investigation(&config)
         .await
