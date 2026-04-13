@@ -220,6 +220,15 @@ pub enum InvestigateAction {
     },
     /// List available investigation patterns
     Patterns,
+    /// List saved investigation snapshots
+    History,
+    /// Compare two investigation snapshots
+    Compare {
+        /// Baseline snapshot ID (or "latest" for most recent)
+        baseline: String,
+        /// Current snapshot ID
+        current: String,
+    },
 }
 
 #[derive(Subcommand)]

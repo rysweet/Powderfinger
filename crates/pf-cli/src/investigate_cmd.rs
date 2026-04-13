@@ -82,6 +82,94 @@ pub fn list_patterns() {
     println!("  iterative     — Repeated passes until convergence");
 }
 
+/// List saved investigation snapshots.
+pub fn history() -> Result<()> {
+    let store = pf_investigate::persistence::InvestigationStore::new(std::path::Path::new(
+        "outputs/investigations",
+    ))?;
+    let ids = store.list()?;
+    if ids.is_empty() {
+        println!("No saved investigations. Run `investigate run` first.");
+        return Ok(());
+    }
+    println!("Saved investigations ({}):\n", ids.len());
+    println!(
+        "{:<40} {:<12} {:>8} {:>6} {:>6}",
+        "ID", "Tenant", "Findings", "Crit", "High"
+    );
+    println!("{}", "-".repeat(76));
+    for id in &ids {
+        if let Ok(snap) = store.load(id) {
+            println!(
+                "{:<40} {:<12} {:>8} {:>6} {:>6}",
+                snap.id,
+                &snap.config_summary.tenant_id[..snap.config_summary.tenant_id.len().min(12)],
+                snap.summary.findings_count,
+                snap.summary.critical_count,
+                snap.summary.high_count,
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Compare two investigation snapshots.
+pub fn compare(baseline_id: &str, current_id: &str) -> Result<()> {
+    let store = pf_investigate::persistence::InvestigationStore::new(std::path::Path::new(
+        "outputs/investigations",
+    ))?;
+    let baseline = if baseline_id == "latest" {
+        store
+            .latest()?
+            .ok_or_else(|| anyhow::anyhow!("No saved investigations"))?
+    } else {
+        store.load(baseline_id)?
+    };
+    let current = store.load(current_id)?;
+    let diff = pf_investigate::persistence::diff_snapshots(&baseline, &current);
+
+    println!("╔══ Investigation Comparison ══╗");
+    println!("║ Baseline: {}", diff.baseline_id);
+    println!("║ Current:  {}", diff.current_id);
+    println!("╠════════════════════════════════╣");
+    println!("║ Findings Δ:  {:+}", diff.summary_delta.findings_delta);
+    println!("║ Critical Δ:  {:+}", diff.summary_delta.critical_delta);
+    println!("║ High Δ:      {:+}", diff.summary_delta.high_delta);
+    println!("║ Resources Δ: {:+}", diff.summary_delta.resources_delta);
+    println!("╚════════════════════════════════╝\n");
+
+    if !diff.new_findings.is_empty() {
+        println!("🔴 New findings ({}):", diff.new_findings.len());
+        for f in &diff.new_findings {
+            println!("  [{:?}] {} — {}", f.severity, f.cwe_id, f.title);
+        }
+        println!();
+    }
+    if !diff.resolved_findings.is_empty() {
+        println!("🟢 Resolved findings ({}):", diff.resolved_findings.len());
+        for f in &diff.resolved_findings {
+            println!("  [{:?}] {} — {}", f.severity, f.cwe_id, f.title);
+        }
+        println!();
+    }
+    if !diff.severity_changes.is_empty() {
+        println!("🟡 Severity changes ({}):", diff.severity_changes.len());
+        for c in &diff.severity_changes {
+            println!(
+                "  {} on {}: {:?} → {:?}",
+                c.cwe_id, c.resource_id, c.old_severity, c.new_severity
+            );
+        }
+    }
+    if diff.new_findings.is_empty()
+        && diff.resolved_findings.is_empty()
+        && diff.severity_changes.is_empty()
+    {
+        println!("No changes between investigations.");
+    }
+    Ok(())
+}
+
 fn parse_pattern(s: &str) -> Result<WorkflowPattern> {
     match s.to_lowercase().as_str() {
         "pipeline" => Ok(WorkflowPattern::Pipeline),

@@ -7,6 +7,7 @@
 pub mod bridge;
 pub mod enrichment;
 pub mod orchestrator;
+pub mod persistence;
 pub mod phases;
 pub mod report;
 pub mod scanner;
