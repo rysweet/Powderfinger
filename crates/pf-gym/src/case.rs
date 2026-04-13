@@ -29,6 +29,7 @@ impl GymCase {
             .cloned()
             .unwrap_or_else(|| "unknown".into());
         let phase = cwe_to_default_phase(&cwe);
+        let severity = cwe_to_default_severity(&cwe);
         Self {
             id: format!(
                 "catalog-{}",
@@ -39,7 +40,7 @@ impl GymCase {
             input_type: InputType::TerraformHcl,
             expected_cwe: cwe,
             expected_phase: phase,
-            expected_severity: Severity::Medium,
+            expected_severity: severity,
             expected_outputs: vec![],
             expected_resources: vec![],
             expected_connections: vec![],
@@ -59,6 +60,25 @@ fn cwe_to_default_phase(cwe: &str) -> KillchainPhase {
         "CWE-532" | "CWE-778" | "CWE-200" => KillchainPhase::Discovery,
         "CWE-918" => KillchainPhase::LateralMovement,
         _ => KillchainPhase::InitialAccess,
+    }
+}
+
+/// Map CWE to a default severity based on typical impact.
+fn cwe_to_default_severity(cwe: &str) -> Severity {
+    match cwe {
+        // Critical: injection, code execution, privilege escalation
+        "CWE-89" | "CWE-94" | "CWE-78" | "CWE-77" | "CWE-269" => Severity::Critical,
+        // High: auth bypass, credential exposure, SSRF
+        "CWE-287" | "CWE-306" | "CWE-522" | "CWE-798" | "CWE-918" | "CWE-862" | "CWE-863" => {
+            Severity::High
+        }
+        // Medium: weak crypto, info disclosure, logging issues
+        "CWE-311" | "CWE-319" | "CWE-327" | "CWE-532" | "CWE-284" | "CWE-732" | "CWE-285" => {
+            Severity::Medium
+        }
+        // Low: informational exposure, insufficient logging
+        "CWE-200" | "CWE-778" => Severity::Low,
+        _ => Severity::Medium,
     }
 }
 

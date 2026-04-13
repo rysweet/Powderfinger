@@ -1,7 +1,9 @@
-//! CLI handlers for `powderfinger gym external` and `powderfinger gym apply`.
+//! CLI handlers for `powderfinger gym external`, `powderfinger gym apply`, and test scenarios.
 
 use anyhow::Result;
 use pf_gym::levels::{DetectionLevel, eval_detection_level};
+use pf_types::killchain::{Killchain, KillchainPhase, KillchainStep, StepConnection};
+use pf_types::weakness::Weakness;
 
 /// Load external benchmark corpus and display summary.
 pub fn run_external(source: &str, repo_dir: Option<&str>) -> Result<()> {
@@ -125,4 +127,65 @@ pub fn run_apply(agents_dir: &str) -> Result<()> {
     println!("╚══════════════════════════╝");
 
     Ok(())
+}
+
+/// Build the secret-chain evaluation killchain (CWE-532 → CWE-522 → CWE-269 → CWE-94).
+pub fn secret_chain() -> Killchain {
+    let mut kc = Killchain::new(
+        "eval-c-secret-chain",
+        "CWE-532 → CWE-522 → CWE-269 → CWE-94",
+    );
+    let steps = [
+        (
+            "step-1-log-exposure",
+            "CWE-532",
+            KillchainPhase::InitialAccess,
+            "exposed_secret",
+        ),
+        (
+            "step-2-credential-harvest",
+            "CWE-522",
+            KillchainPhase::CredentialAccess,
+            "stolen_cred",
+        ),
+        (
+            "step-3-privesc",
+            "CWE-269",
+            KillchainPhase::PrivilegeEscalation,
+            "elevated_access",
+        ),
+        (
+            "step-4-code-exec",
+            "CWE-94",
+            KillchainPhase::Execution,
+            "code_execution",
+        ),
+    ];
+
+    for (i, (id, cwe, phase, output)) in steps.iter().enumerate() {
+        kc.add_step(KillchainStep {
+            id: id.to_string(),
+            weakness: Weakness::new(*cwe, format!("Step {}", i + 1)).with_cwe(*cwe),
+            phase: phase.clone(),
+            prerequisites: if i > 0 {
+                vec![steps[i - 1].0.into()]
+            } else {
+                vec![]
+            },
+            outputs: vec![output.to_string()],
+            order: (i + 1) as u32,
+            expected_resources: vec![],
+        });
+
+        if i > 0 {
+            kc.add_connection(StepConnection {
+                from_step: steps[i - 1].0.into(),
+                to_step: id.to_string(),
+                data_flow: steps[i - 1].3.into(),
+                description: format!("{} → {}", steps[i - 1].0, id),
+                alternatives: vec![],
+            });
+        }
+    }
+    kc
 }

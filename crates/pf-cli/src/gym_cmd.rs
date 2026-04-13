@@ -4,8 +4,6 @@ use anyhow::Result;
 use pf_gym::levels::{DetectionLevel, eval_detection_level};
 use pf_gym::negative::{corpus_summary, generate_all_hardened_cases};
 use pf_gym::runner::{DetectorType, GymConfig, GymRunner};
-use pf_types::killchain::{Killchain, KillchainPhase, KillchainStep, StepConnection};
-use pf_types::weakness::Weakness;
 
 /// Run gym eval at a specific D-level.
 pub fn run_level(level: u32) -> Result<()> {
@@ -85,8 +83,12 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
         let status = if result.passed { "✓" } else { "✗" };
         // Accumulate scores for history
         aggregate_score.cwe_f1 += result.score.cwe_f1;
+        aggregate_score.cwe_precision += result.score.cwe_precision;
+        aggregate_score.cwe_recall += result.score.cwe_recall;
         aggregate_score.phase_coverage += result.score.phase_coverage;
         aggregate_score.connection_recall += result.score.connection_recall;
+        aggregate_score.resource_accuracy += result.score.resource_accuracy;
+        aggregate_score.severity_accuracy += result.score.severity_accuracy;
         aggregate_score.false_positive_rate += result.score.false_positive_rate;
 
         println!(
@@ -102,8 +104,12 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
     if total > 0 {
         let n = total as f64;
         aggregate_score.cwe_f1 /= n;
+        aggregate_score.cwe_precision /= n;
+        aggregate_score.cwe_recall /= n;
         aggregate_score.phase_coverage /= n;
         aggregate_score.connection_recall /= n;
+        aggregate_score.resource_accuracy /= n;
+        aggregate_score.severity_accuracy /= n;
         aggregate_score.false_positive_rate /= n;
     }
 
@@ -150,7 +156,7 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
 
 /// Run gym against the eval-c secret chain scenario.
 pub fn run_secret_chain() -> Result<()> {
-    let kc = secret_chain();
+    let kc = crate::gym_ext_cmd::secret_chain();
     let runner = GymRunner::new(GymConfig {
         suite_name: "eval-c-secret-chain".into(),
         include_negatives: true,
@@ -326,66 +332,6 @@ pub fn run_improve() -> Result<()> {
     println!("╚══════════════════════════════════════╝");
 
     Ok(())
-}
-
-fn secret_chain() -> Killchain {
-    let mut kc = Killchain::new(
-        "eval-c-secret-chain",
-        "CWE-532 → CWE-522 → CWE-269 → CWE-94",
-    );
-    let steps = [
-        (
-            "step-1-log-exposure",
-            "CWE-532",
-            KillchainPhase::InitialAccess,
-            "exposed_secret",
-        ),
-        (
-            "step-2-credential-harvest",
-            "CWE-522",
-            KillchainPhase::CredentialAccess,
-            "stolen_cred",
-        ),
-        (
-            "step-3-privesc",
-            "CWE-269",
-            KillchainPhase::PrivilegeEscalation,
-            "elevated_access",
-        ),
-        (
-            "step-4-code-exec",
-            "CWE-94",
-            KillchainPhase::Execution,
-            "code_execution",
-        ),
-    ];
-
-    for (i, (id, cwe, phase, output)) in steps.iter().enumerate() {
-        kc.add_step(KillchainStep {
-            id: id.to_string(),
-            weakness: Weakness::new(*cwe, format!("Step {}", i + 1)).with_cwe(*cwe),
-            phase: phase.clone(),
-            prerequisites: if i > 0 {
-                vec![steps[i - 1].0.into()]
-            } else {
-                vec![]
-            },
-            outputs: vec![output.to_string()],
-            order: (i + 1) as u32,
-            expected_resources: vec![],
-        });
-
-        if i > 0 {
-            kc.add_connection(StepConnection {
-                from_step: steps[i - 1].0.into(),
-                to_step: id.to_string(),
-                data_flow: steps[i - 1].3.into(),
-                description: format!("{} → {}", steps[i - 1].0, id),
-                alternatives: vec![],
-            });
-        }
-    }
-    kc
 }
 
 /// Load external benchmark corpus and display summary.

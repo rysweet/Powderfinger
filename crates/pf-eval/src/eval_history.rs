@@ -53,13 +53,15 @@ impl EvalHistory {
     pub fn insert(&self, run_id: &str, result: &EvalResult) -> Result<(), rusqlite::Error> {
         let details_json =
             serde_json::to_string(&result.details).unwrap_or_else(|_| "[]".to_string());
+        let level_json =
+            serde_json::to_string(&result.level).unwrap_or_else(|_| "\"L1CweLookup\"".to_string());
         self.conn.execute(
             "INSERT INTO eval_runs
              (run_id, level, passed, total_tests, passed_tests, failed_tests, details_json, timestamp)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 run_id,
-                format!("{:?}", result.level),
+                level_json,
                 result.passed as i32,
                 result.total_tests as i64,
                 result.passed_tests as i64,
@@ -79,7 +81,13 @@ impl EvalHistory {
         )?;
         let rows = stmt.query_map(params![run_id], |row| {
             let level_str: String = row.get(0)?;
-            let level = parse_eval_level(&level_str);
+            let level: EvalLevel = serde_json::from_str(&level_str).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    Box::new(e),
+                )
+            })?;
             let passed: bool = row.get::<_, i32>(1)? != 0;
             let total_tests = row.get::<_, i64>(2)? as usize;
             let passed_tests = row.get::<_, i64>(3)? as usize;
@@ -88,7 +96,10 @@ impl EvalHistory {
             let ts_str: String = row.get(6)?;
             let timestamp = chrono::DateTime::parse_from_rfc3339(&ts_str)
                 .map(|dt| dt.with_timezone(&Utc))
-                .unwrap_or_else(|_| Utc::now());
+                .unwrap_or_else(|e| {
+                    eprintln!("Warning: corrupt timestamp '{ts_str}' in eval history: {e}");
+                    Utc::now()
+                });
             let details: Vec<String> = serde_json::from_str(&details_json).unwrap_or_default();
 
             Ok(EvalResult {
@@ -154,24 +165,6 @@ impl EvalHistory {
             .query_row("SELECT COUNT(*) FROM eval_runs", [], |row| {
                 row.get::<_, i64>(0).map(|n| n as usize)
             })
-    }
-}
-
-fn parse_eval_level(s: &str) -> EvalLevel {
-    match s {
-        "L1CweLookup" => EvalLevel::L1CweLookup,
-        "L2CweAnalysis" => EvalLevel::L2CweAnalysis,
-        "L3ResourcePlanning" => EvalLevel::L3ResourcePlanning,
-        "L4MisconfigReasoning" => EvalLevel::L4MisconfigReasoning,
-        "L5TerraformGeneration" => EvalLevel::L5TerraformGeneration,
-        "L6TemplateValidation" => EvalLevel::L6TemplateValidation,
-        "L7SingleWeaknessDeploy" => EvalLevel::L7SingleWeaknessDeploy,
-        "L8WeaknessVerification" => EvalLevel::L8WeaknessVerification,
-        "L9KillchainComposition" => EvalLevel::L9KillchainComposition,
-        "L10KillchainDeploy" => EvalLevel::L10KillchainDeploy,
-        "L11EndToEndValidation" => EvalLevel::L11EndToEndValidation,
-        "L12ReferenceMatch" => EvalLevel::L12ReferenceMatch,
-        _ => EvalLevel::L1CweLookup,
     }
 }
 

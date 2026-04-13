@@ -163,7 +163,10 @@ impl SqliteHistory {
         let ts_str: String = row.get("timestamp")?;
         let timestamp = DateTime::parse_from_rfc3339(&ts_str)
             .map(|dt| dt.with_timezone(&Utc))
-            .unwrap_or_else(|_| Utc::now());
+            .unwrap_or_else(|e| {
+                eprintln!("Warning: corrupt timestamp '{ts_str}' in gym history: {e}");
+                Utc::now()
+            });
 
         let score_json: String = row.get("score_json")?;
         let score: GymScore = serde_json::from_str(&score_json).unwrap_or_else(|_| GymScore {
