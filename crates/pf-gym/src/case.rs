@@ -20,6 +20,41 @@ pub struct GymCase {
     pub is_negative: bool,
 }
 
+impl GymCase {
+    /// Build a GymCase from a pf-catalog CatalogEntry (Issue #43 Part 6 item 3).
+    pub fn from_catalog_entry(entry: &pf_catalog::CatalogEntry) -> Self {
+        let cwe = entry.cwe_ids.first().cloned().unwrap_or_else(|| "unknown".into());
+        let phase = cwe_to_default_phase(&cwe);
+        Self {
+            id: format!("catalog-{}", entry.content_hash.chars().take(12).collect::<String>()),
+            source_eval: "pf-catalog".into(),
+            source_step_id: entry.name.clone(),
+            input_type: InputType::TerraformHcl,
+            expected_cwe: cwe,
+            expected_phase: phase,
+            expected_severity: Severity::Medium,
+            expected_outputs: vec![],
+            expected_resources: vec![],
+            expected_connections: vec![],
+            is_negative: false,
+        }
+    }
+}
+
+/// Map CWE to a default KillchainPhase for catalog entries without chain context.
+fn cwe_to_default_phase(cwe: &str) -> KillchainPhase {
+    match cwe {
+        "CWE-284" | "CWE-287" | "CWE-306" | "CWE-862" | "CWE-863" => KillchainPhase::InitialAccess,
+        "CWE-269" | "CWE-732" | "CWE-285" => KillchainPhase::PrivilegeEscalation,
+        "CWE-522" | "CWE-320" | "CWE-798" => KillchainPhase::CredentialAccess,
+        "CWE-89" | "CWE-94" | "CWE-78" | "CWE-77" => KillchainPhase::Execution,
+        "CWE-311" | "CWE-319" | "CWE-327" => KillchainPhase::Collection,
+        "CWE-532" | "CWE-778" | "CWE-200" => KillchainPhase::Discovery,
+        "CWE-918" => KillchainPhase::LateralMovement,
+        _ => KillchainPhase::InitialAccess,
+    }
+}
+
 /// Type of input provided to the detection pipeline.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum InputType {
@@ -67,6 +102,15 @@ impl CaseManifest {
 
     pub fn negative_count(&self) -> usize {
         self.cases.iter().filter(|c| c.is_negative).count()
+    }
+
+    /// Build a manifest from all entries in a pf-catalog TemplateCatalog.
+    pub fn from_catalog(catalog: &pf_catalog::TemplateCatalog) -> Self {
+        let mut manifest = Self::new("pf-catalog-snapshot");
+        for entry in catalog.entries() {
+            manifest.cases.push(GymCase::from_catalog_entry(entry));
+        }
+        manifest
     }
 }
 
@@ -212,5 +256,40 @@ mod tests {
         let triple = ConnectionTriple::from_connection(&conn);
         assert_eq!(triple.from_step, "a");
         assert_eq!(triple.data_flow, "token");
+    }
+
+    #[test]
+    fn test_from_catalog_entry() {
+        use pf_catalog::{CatalogEntry, CatalogEntryKind};
+        use pf_types::terraform::TerraformTemplate;
+        let template = TerraformTemplate::new("resource \"azurerm_storage_account\" \"s\" {}");
+        let entry = CatalogEntry::new(CatalogEntryKind::Weakness, "test-vuln", "A test", template)
+            .with_cwes(vec!["CWE-311".into()]);
+        let case = GymCase::from_catalog_entry(&entry);
+        assert_eq!(case.expected_cwe, "CWE-311");
+        assert_eq!(case.expected_phase, KillchainPhase::Collection);
+        assert!(!case.is_negative);
+        assert!(case.id.starts_with("catalog-"));
+    }
+
+    #[test]
+    fn test_manifest_from_catalog() {
+        use pf_catalog::{CatalogEntry, CatalogEntryKind, TemplateCatalog};
+        use pf_types::terraform::TerraformTemplate;
+        let mut catalog = TemplateCatalog::new();
+        let t1 = TerraformTemplate::new("resource \"azurerm_storage_account\" \"s\" {}");
+        let t2 = TerraformTemplate::new("resource \"azurerm_key_vault\" \"kv\" {}");
+        catalog.insert(
+            CatalogEntry::new(CatalogEntryKind::Weakness, "vuln1", "d1", t1)
+                .with_cwes(vec!["CWE-311".into()]),
+        );
+        catalog.insert(
+            CatalogEntry::new(CatalogEntryKind::Weakness, "vuln2", "d2", t2)
+                .with_cwes(vec!["CWE-522".into()]),
+        );
+        let manifest = CaseManifest::from_catalog(&catalog);
+        assert_eq!(manifest.cases.len(), 2);
+        assert!(manifest.cases.iter().any(|c| c.expected_cwe == "CWE-311"));
+        assert!(manifest.cases.iter().any(|c| c.expected_cwe == "CWE-522"));
     }
 }

@@ -21,6 +21,7 @@ pub mod levels_investigation;
 pub mod negative;
 pub mod runner;
 pub mod scorer;
+pub mod sqlite_history;
 
 // Re-export key types for convenience
 pub use case::{CaseManifest, GymCase, KillchainCaseBuilder};
@@ -34,3 +35,4 @@ pub use levels::{DetectionLevel, DetectionLevelResult, eval_detection_level};
 pub use negative::{HardenedCase, generate_hardened_cases};
 pub use runner::{DetectorType, GymConfig, GymRunResult, GymRunner};
 pub use scorer::{DetectionFinding, GymScore, GymScorer};
+pub use sqlite_history::SqliteHistory;
