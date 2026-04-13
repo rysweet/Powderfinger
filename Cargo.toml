@@ -65,3 +65,24 @@ opentelemetry = { version = "0.28", default-features = false, features = ["trace
 opentelemetry_sdk = { version = "0.28", features = ["rt-tokio"] }
 opentelemetry-otlp = { version = "0.28", features = ["grpc-tonic"] }
 tracing-opentelemetry = "0.29"
+
+# ── Build Profiles ───────────────────────────────────────────────────
+# Dev: line-tables-only debug info (2-5× smaller than full DWARF)
+[profile.dev]
+debug = "line-tables-only"
+incremental = true
+
+# Dev dependencies (test-only crates): no debug info needed
+[profile.dev.package."*"]
+debug = false
+
+# Test: same as dev but no debug info at all (tests don't need debugger)
+[profile.test]
+debug = false
+incremental = true
+
+# Release: thin LTO for smaller binaries, strip symbols
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

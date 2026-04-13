@@ -12,6 +12,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-Dwarnings"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   check:
@@ -34,8 +36,14 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
           restore-keys: cargo-${{ runner.os }}-
+
+      - name: Clean stale build artifacts
+        run: |
+          cargo clean --doc 2>/dev/null || true
+          find target -name "*.d" -mtime +7 -delete 2>/dev/null || true
+          df -h / | tail -1
 
       - name: Check
         run: cargo check --workspace
@@ -94,7 +102,7 @@ jobs:
       - name: Free disk space for gym runs
         run: |
           rm -rf /tmp/pf-ci-deploy /tmp/pf-scenario
-          cargo clean -p pf-cli --release 2>/dev/null || true
+          df -h / | tail -1
 
       - name: Gym D1-D10 evaluation (seed history for D11/D12)
         run: |
