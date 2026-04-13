@@ -59,8 +59,7 @@ impl SqliteHistory {
 
     /// Insert a gym run record.
     pub fn insert(&self, record: &GymRunRecord) -> Result<(), rusqlite::Error> {
-        let score_json =
-            serde_json::to_string(&record.score).unwrap_or_else(|_| "{}".to_string());
+        let score_json = serde_json::to_string(&record.score).unwrap_or_else(|_| "{}".to_string());
         self.conn.execute(
             "INSERT OR REPLACE INTO gym_runs
              (id, eval_id, detector_version, timestamp, case_count,
@@ -92,9 +91,7 @@ impl SqliteHistory {
 
     /// Get a record by ID.
     pub fn get(&self, id: &str) -> Result<Option<GymRunRecord>, rusqlite::Error> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT * FROM gym_runs WHERE id = ?1")?;
+        let mut stmt = self.conn.prepare("SELECT * FROM gym_runs WHERE id = ?1")?;
         let mut rows = stmt.query_map(params![id], |row| self.row_to_record(row))?;
         match rows.next() {
             Some(Ok(r)) => Ok(Some(r)),
@@ -105,9 +102,9 @@ impl SqliteHistory {
 
     /// Get all runs for a specific eval, ordered by timestamp.
     pub fn runs_for_eval(&self, eval_id: &str) -> Result<Vec<GymRunRecord>, rusqlite::Error> {
-        let mut stmt = self.conn.prepare(
-            "SELECT * FROM gym_runs WHERE eval_id = ?1 ORDER BY timestamp",
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT * FROM gym_runs WHERE eval_id = ?1 ORDER BY timestamp")?;
         let rows = stmt.query_map(params![eval_id], |row| self.row_to_record(row))?;
         rows.collect()
     }
@@ -122,7 +119,11 @@ impl SqliteHistory {
     }
 
     /// Compute delta between two runs.
-    pub fn delta(&self, older_id: &str, newer_id: &str) -> Result<Option<ScoreDelta>, rusqlite::Error> {
+    pub fn delta(
+        &self,
+        older_id: &str,
+        newer_id: &str,
+    ) -> Result<Option<ScoreDelta>, rusqlite::Error> {
         let older = self.get(older_id)?;
         let newer = self.get(newer_id)?;
         match (older, newer) {
@@ -137,7 +138,11 @@ impl SqliteHistory {
     }
 
     /// Check regression between runs.
-    pub fn has_regression(&self, older_id: &str, newer_id: &str) -> Result<Option<bool>, rusqlite::Error> {
+    pub fn has_regression(
+        &self,
+        older_id: &str,
+        newer_id: &str,
+    ) -> Result<Option<bool>, rusqlite::Error> {
         Ok(self.delta(older_id, newer_id)?.map(|d| {
             d.cwe_f1_delta < -0.01
                 || d.phase_coverage_delta < -0.01
@@ -232,9 +237,23 @@ mod tests {
     #[test]
     fn test_sqlite_runs_for_eval() {
         let store = SqliteHistory::in_memory().unwrap();
-        store.insert(&mock_record("r1", "eval-a", mock_score(0.7, 0.8, 0.6, 0.05))).unwrap();
-        store.insert(&mock_record("r2", "eval-a", mock_score(0.85, 0.9, 0.75, 0.03))).unwrap();
-        store.insert(&mock_record("r3", "eval-b", mock_score(0.6, 0.7, 0.5, 0.1))).unwrap();
+        store
+            .insert(&mock_record(
+                "r1",
+                "eval-a",
+                mock_score(0.7, 0.8, 0.6, 0.05),
+            ))
+            .unwrap();
+        store
+            .insert(&mock_record(
+                "r2",
+                "eval-a",
+                mock_score(0.85, 0.9, 0.75, 0.03),
+            ))
+            .unwrap();
+        store
+            .insert(&mock_record("r3", "eval-b", mock_score(0.6, 0.7, 0.5, 0.1)))
+            .unwrap();
         let runs = store.runs_for_eval("eval-a").unwrap();
         assert_eq!(runs.len(), 2);
     }
@@ -242,8 +261,20 @@ mod tests {
     #[test]
     fn test_sqlite_delta() {
         let store = SqliteHistory::in_memory().unwrap();
-        store.insert(&mock_record("r1", "eval-a", mock_score(0.7, 0.8, 0.6, 0.05))).unwrap();
-        store.insert(&mock_record("r2", "eval-a", mock_score(0.85, 0.9, 0.75, 0.03))).unwrap();
+        store
+            .insert(&mock_record(
+                "r1",
+                "eval-a",
+                mock_score(0.7, 0.8, 0.6, 0.05),
+            ))
+            .unwrap();
+        store
+            .insert(&mock_record(
+                "r2",
+                "eval-a",
+                mock_score(0.85, 0.9, 0.75, 0.03),
+            ))
+            .unwrap();
         let delta = store.delta("r1", "r2").unwrap().unwrap();
         assert!((delta.cwe_f1_delta - 0.15).abs() < 0.001);
         assert!(delta.improved());
@@ -252,8 +283,20 @@ mod tests {
     #[test]
     fn test_sqlite_regression() {
         let store = SqliteHistory::in_memory().unwrap();
-        store.insert(&mock_record("r1", "eval-a", mock_score(0.9, 0.9, 0.8, 0.02))).unwrap();
-        store.insert(&mock_record("r2", "eval-a", mock_score(0.85, 0.7, 0.8, 0.02))).unwrap();
+        store
+            .insert(&mock_record(
+                "r1",
+                "eval-a",
+                mock_score(0.9, 0.9, 0.8, 0.02),
+            ))
+            .unwrap();
+        store
+            .insert(&mock_record(
+                "r2",
+                "eval-a",
+                mock_score(0.85, 0.7, 0.8, 0.02),
+            ))
+            .unwrap();
         assert_eq!(store.has_regression("r1", "r2").unwrap(), Some(true));
     }
 
@@ -261,7 +304,9 @@ mod tests {
     fn test_sqlite_count() {
         let store = SqliteHistory::in_memory().unwrap();
         assert_eq!(store.count().unwrap(), 0);
-        store.insert(&mock_record("r1", "e", mock_score(0.5, 0.5, 0.5, 0.1))).unwrap();
+        store
+            .insert(&mock_record("r1", "e", mock_score(0.5, 0.5, 0.5, 0.1)))
+            .unwrap();
         assert_eq!(store.count().unwrap(), 1);
     }
 
@@ -271,7 +316,13 @@ mod tests {
         let db_path = dir.path().join("gym-history.db");
         {
             let store = SqliteHistory::open(&db_path).unwrap();
-            store.insert(&mock_record("r1", "eval-a", mock_score(0.8, 0.9, 0.7, 0.03))).unwrap();
+            store
+                .insert(&mock_record(
+                    "r1",
+                    "eval-a",
+                    mock_score(0.8, 0.9, 0.7, 0.03),
+                ))
+                .unwrap();
         }
         // Reopen and verify persistence
         let store = SqliteHistory::open(&db_path).unwrap();

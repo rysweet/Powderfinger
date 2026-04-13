@@ -23,10 +23,17 @@ pub struct GymCase {
 impl GymCase {
     /// Build a GymCase from a pf-catalog CatalogEntry (Issue #43 Part 6 item 3).
     pub fn from_catalog_entry(entry: &pf_catalog::CatalogEntry) -> Self {
-        let cwe = entry.cwe_ids.first().cloned().unwrap_or_else(|| "unknown".into());
+        let cwe = entry
+            .cwe_ids
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "unknown".into());
         let phase = cwe_to_default_phase(&cwe);
         Self {
-            id: format!("catalog-{}", entry.content_hash.chars().take(12).collect::<String>()),
+            id: format!(
+                "catalog-{}",
+                entry.content_hash.chars().take(12).collect::<String>()
+            ),
             source_eval: "pf-catalog".into(),
             source_step_id: entry.name.clone(),
             input_type: InputType::TerraformHcl,
