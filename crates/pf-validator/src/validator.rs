@@ -1,11 +1,12 @@
 use pf_types::killchain::Killchain;
 use pf_types::validation::{ValidationReport, ValidationResult, ValidationStatus};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::executor::{ExecutionContext, execute_probes};
 use crate::probes::{Probe, ProbeResult, probes_for_cwe};
 
-#[derive(Error, Debug)]
+#[derive(Error, Serialize, Deserialize, Debug, Clone)]
 pub enum ValidationError {
     #[error("No CWEs to validate")]
     NoCwes,

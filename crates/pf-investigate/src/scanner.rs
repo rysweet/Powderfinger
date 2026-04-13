@@ -34,6 +34,8 @@ pub enum PropertyCheck {
 }
 
 /// A single CWE-based scan rule.
+///
+/// Cannot derive `Debug` automatically because [`PropertyCheck`] may contain closures.
 pub struct ScanRule {
     pub cwe_id: &'static str,
     pub resource_type_patterns: &'static [&'static str],
@@ -44,6 +46,16 @@ pub struct ScanRule {
     pub remediation: Option<&'static str>,
 }
 
+impl std::fmt::Debug for ScanRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ScanRule")
+            .field("cwe_id", &self.cwe_id)
+            .field("severity", &self.severity)
+            .field("title", &self.title)
+            .finish()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Scanner
 // ---------------------------------------------------------------------------
@@ -51,6 +63,14 @@ pub struct ScanRule {
 /// Static scanner that applies CWE rules to Azure resources.
 pub struct StaticScanner {
     rules: Vec<ScanRule>,
+}
+
+impl std::fmt::Debug for StaticScanner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StaticScanner")
+            .field("rule_count", &self.rules.len())
+            .finish()
+    }
 }
 
 impl StaticScanner {

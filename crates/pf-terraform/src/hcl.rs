@@ -1,9 +1,9 @@
 //! HCL text builder for generating valid Terraform configurations.
-
-use std::fmt::Write;
+use serde::{Deserialize, Serialize};
+use std::fmt::{self, Write};
 
 /// A single HCL block (resource, data, variable, output, provider, terraform, or nested).
-#[derive(Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct HclBlock {
     pub block_type: String,
     pub labels: Vec<String>,
@@ -13,7 +13,7 @@ pub struct HclBlock {
 }
 
 /// Values that can appear on the right-hand side of an HCL attribute.
-#[derive(Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum HclValue {
     /// A quoted string: `"value"`
     String(String),
@@ -202,72 +202,77 @@ impl HclBlock {
     /// Render this block to valid HCL text.
     pub fn render(&self) -> String {
         let mut buf = String::new();
-        self.render_to(&mut buf, 0);
+        self.render_to(&mut buf, 0)
+            .expect("fmt::Write to String is infallible");
         buf
     }
 
-    fn render_to(&self, buf: &mut String, indent: usize) {
+    fn render_to(&self, buf: &mut String, indent: usize) -> fmt::Result {
         let pad = "  ".repeat(indent);
         for comment in &self.comments {
-            let _ = writeln!(buf, "{pad}# {comment}");
+            writeln!(buf, "{pad}# {comment}")?;
         }
-        let _ = write!(buf, "{pad}{}", self.block_type);
+        write!(buf, "{pad}{}", self.block_type)?;
         for label in &self.labels {
-            let _ = write!(buf, " \"{}\"", sanitize_hcl_label(label));
+            write!(buf, " \"{}\"", sanitize_hcl_label(label))?;
         }
-        let _ = writeln!(buf, " {{");
+        writeln!(buf, " {{")?;
         let inner_pad = "  ".repeat(indent + 1);
         for (key, value) in &self.attributes {
-            let _ = writeln!(
+            writeln!(
                 buf,
                 "{inner_pad}{key} = {}",
-                render_value(value, indent + 1)
-            );
+                render_value(value, indent + 1)?
+            )?;
         }
         if !self.attributes.is_empty() && !self.nested_blocks.is_empty() {
-            let _ = writeln!(buf);
+            writeln!(buf)?;
         }
         for (i, nested) in self.nested_blocks.iter().enumerate() {
-            nested.render_to(buf, indent + 1);
+            nested.render_to(buf, indent + 1)?;
             if i < self.nested_blocks.len() - 1 {
-                let _ = writeln!(buf);
+                writeln!(buf)?;
             }
         }
-        let _ = writeln!(buf, "{pad}}}");
+        writeln!(buf, "{pad}}}")?;
+        Ok(())
     }
 }
 
-fn render_value(value: &HclValue, indent: usize) -> String {
+fn render_value(value: &HclValue, indent: usize) -> Result<String, fmt::Error> {
     match value {
-        HclValue::String(s) => format!("\"{}\"", escape_hcl_string(s)),
-        HclValue::Number(n) => format!("{n}"),
-        HclValue::Int(n) => format!("{n}"),
-        HclValue::Bool(b) => format!("{b}"),
-        HclValue::Reference(r) => sanitize_hcl_reference(r),
+        HclValue::String(s) => Ok(format!("\"{}\"", escape_hcl_string(s))),
+        HclValue::Number(n) => Ok(format!("{n}")),
+        HclValue::Int(n) => Ok(format!("{n}")),
+        HclValue::Bool(b) => Ok(format!("{b}")),
+        HclValue::Reference(r) => Ok(sanitize_hcl_reference(r)),
         HclValue::Interpolated(s) => {
             let escaped = s.replace('\\', "\\\\").replace('"', "\\\"");
-            format!("\"{escaped}\"")
+            Ok(format!("\"{escaped}\""))
         }
         HclValue::List(items) => {
             if items.is_empty() {
-                return "[]".into();
+                return Ok("[]".into());
             }
-            let inner: Vec<String> = items.iter().map(|v| render_value(v, indent)).collect();
-            format!("[{}]", inner.join(", "))
+            let inner: Vec<String> = items
+                .iter()
+                .map(|v| render_value(v, indent))
+                .collect::<Result<_, _>>()?;
+            Ok(format!("[{}]", inner.join(", ")))
         }
         HclValue::Map(entries) => {
             if entries.is_empty() {
-                return "{}".into();
+                return Ok("{}".into());
             }
             let pad = "  ".repeat(indent + 1);
             let closing_pad = "  ".repeat(indent);
             let mut buf = String::from("{\n");
             for (k, v) in entries {
-                let rendered = render_value(v, indent + 1);
-                let _ = writeln!(buf, "{pad}{k} = {rendered}");
+                let rendered = render_value(v, indent + 1)?;
+                writeln!(buf, "{pad}{k} = {rendered}")?;
             }
-            let _ = write!(buf, "{closing_pad}}}");
-            buf
+            write!(buf, "{closing_pad}}}")?;
+            Ok(buf)
         }
     }
 }
@@ -296,8 +301,7 @@ pub fn sanitize_hcl_label(label: &str) -> String {
         .collect()
 }
 
-/// Sanitize an HCL reference — allows alphanumeric, dots, underscores, hyphens,
-/// brackets, and parentheses. Strips anything else to prevent injection.
+/// Sanitize an HCL reference — only allows safe chars to prevent injection.
 fn sanitize_hcl_reference(r: &str) -> String {
     r.chars()
         .filter(|c| {
