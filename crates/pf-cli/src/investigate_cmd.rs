@@ -82,6 +82,112 @@ pub fn list_patterns() {
     println!("  iterative     — Repeated passes until convergence");
 }
 
+/// List saved investigation snapshots.
+pub fn history() -> Result<()> {
+    let store_path = std::path::Path::new("outputs/investigations");
+    let store = pf_investigate::persistence::InvestigationStore::new(store_path).map_err(|e| {
+        anyhow::anyhow!(
+            "Cannot open investigation store at {}: {e}",
+            store_path.display()
+        )
+    })?;
+    let ids = store.list()?;
+    if ids.is_empty() {
+        println!("No saved investigations. Run `investigate run` first.");
+        return Ok(());
+    }
+    println!("Saved investigations ({}):\n", ids.len());
+    println!(
+        "{:<40} {:<12} {:>8} {:>6} {:>6}",
+        "ID", "Tenant", "Findings", "Crit", "High"
+    );
+    println!("{}", "-".repeat(76));
+    for id in &ids {
+        match store.load(id) {
+            Ok(snap) => {
+                let tenant_display: String =
+                    snap.config_summary.tenant_id.chars().take(12).collect();
+                println!(
+                    "{:<40} {:<12} {:>8} {:>6} {:>6}",
+                    snap.id,
+                    tenant_display,
+                    snap.summary.findings_count,
+                    snap.summary.critical_count,
+                    snap.summary.high_count,
+                );
+            }
+            Err(e) => {
+                eprintln!("  Warning: failed to load snapshot '{id}': {e}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Compare two investigation snapshots.
+pub fn compare(baseline_id: &str, current_id: &str) -> Result<()> {
+    let store = pf_investigate::persistence::InvestigationStore::new(std::path::Path::new(
+        "outputs/investigations",
+    ))?;
+
+    let resolve = |id: &str| -> Result<pf_investigate::persistence::InvestigationSnapshot> {
+        if id == "latest" {
+            store
+                .latest()?
+                .ok_or_else(|| anyhow::anyhow!("No saved investigations"))
+        } else {
+            store
+                .load(id)
+                .map_err(|e| anyhow::anyhow!("Failed to load snapshot '{id}': {e}"))
+        }
+    };
+
+    let baseline = resolve(baseline_id)?;
+    let current = resolve(current_id)?;
+    let diff = pf_investigate::persistence::diff_snapshots(&baseline, &current);
+
+    println!("╔══ Investigation Comparison ══╗");
+    println!("║ Baseline: {}", diff.baseline_id);
+    println!("║ Current:  {}", diff.current_id);
+    println!("╠════════════════════════════════╣");
+    println!("║ Findings Δ:  {:+}", diff.summary_delta.findings_delta);
+    println!("║ Critical Δ:  {:+}", diff.summary_delta.critical_delta);
+    println!("║ High Δ:      {:+}", diff.summary_delta.high_delta);
+    println!("║ Resources Δ: {:+}", diff.summary_delta.resources_delta);
+    println!("╚════════════════════════════════╝\n");
+
+    if !diff.new_findings.is_empty() {
+        println!("🔴 New findings ({}):", diff.new_findings.len());
+        for f in &diff.new_findings {
+            println!("  [{:?}] {} — {}", f.severity, f.cwe_id, f.title);
+        }
+        println!();
+    }
+    if !diff.resolved_findings.is_empty() {
+        println!("🟢 Resolved findings ({}):", diff.resolved_findings.len());
+        for f in &diff.resolved_findings {
+            println!("  [{:?}] {} — {}", f.severity, f.cwe_id, f.title);
+        }
+        println!();
+    }
+    if !diff.severity_changes.is_empty() {
+        println!("🟡 Severity changes ({}):", diff.severity_changes.len());
+        for c in &diff.severity_changes {
+            println!(
+                "  {} on {}: {:?} → {:?}",
+                c.cwe_id, c.resource_id, c.old_severity, c.new_severity
+            );
+        }
+    }
+    if diff.new_findings.is_empty()
+        && diff.resolved_findings.is_empty()
+        && diff.severity_changes.is_empty()
+    {
+        println!("No changes between investigations.");
+    }
+    Ok(())
+}
+
 fn parse_pattern(s: &str) -> Result<WorkflowPattern> {
     match s.to_lowercase().as_str() {
         "pipeline" => Ok(WorkflowPattern::Pipeline),

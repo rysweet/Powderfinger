@@ -130,6 +130,10 @@ async fn main() -> Result<()> {
                 .await?
             }
             InvestigateAction::Patterns => investigate_cmd::list_patterns(),
+            InvestigateAction::History => investigate_cmd::history()?,
+            InvestigateAction::Compare { baseline, current } => {
+                investigate_cmd::compare(&baseline, &current)?
+            }
         },
         Commands::Improve { action } => match action {
             ImproveAction::Run { target, agents_dir } => {

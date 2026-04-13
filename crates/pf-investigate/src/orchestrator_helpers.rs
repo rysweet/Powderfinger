@@ -215,3 +215,22 @@ pub(crate) fn azure_resource(
         properties,
     }
 }
+
+/// Best-effort snapshot persistence (non-fatal on failure).
+pub(crate) fn save_snapshot(
+    config: &crate::InvestigationConfig,
+    summary: &crate::InvestigationSummary,
+    findings: &[Finding],
+    total_tokens: u64,
+    agent_count: usize,
+) {
+    let snap =
+        crate::persistence::build_snapshot(config, summary, findings, agent_count, total_tokens);
+    let path = std::path::PathBuf::from("outputs/investigations");
+    if let Ok(store) = crate::persistence::InvestigationStore::new(&path) {
+        match store.save(&snap) {
+            Ok(p) => tracing::info!(path = %p.display(), "Snapshot saved"),
+            Err(e) => tracing::warn!(error = %e, "Failed to save snapshot"),
+        }
+    }
+}

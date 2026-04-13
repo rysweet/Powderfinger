@@ -14,7 +14,7 @@ use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use helpers::{
-    build_workflow_def, count_severity, findings_to_agent_result, sample_resources,
+    build_workflow_def, count_severity, findings_to_agent_result, sample_resources, save_snapshot,
     select_debate_agents, select_specialists,
 };
 use pf_agent::Agent;
@@ -43,12 +43,7 @@ pub async fn run_investigation(
     let cards =
         AgentCard::load_all(agents_path).map_err(|e| format!("Failed to load agents: {e}"))?;
 
-    tracing::info!(
-        tenant = %config.tenant_id,
-        pattern = %config.pattern,
-        agents = cards.len(),
-        "Starting investigation"
-    );
+    tracing::info!(tenant = %config.tenant_id, pattern = %config.pattern, agents = cards.len(), "Starting investigation");
 
     let workflow_id = uuid::Uuid::new_v4().to_string();
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
@@ -57,7 +52,6 @@ pub async fn run_investigation(
 
     // 2. Azure resource enumeration (multi-subscription aware)
     let resources = if az_available {
-        tracing::info!("Azure CLI authenticated — enumerating real resources");
         let subscriptions = resolve_subscriptions(config, az_config).await;
         enumerate_across_subscriptions(az_config, &subscriptions).await
     } else {
@@ -65,16 +59,13 @@ pub async fn run_investigation(
         sample_resources()
     };
 
-    tracing::info!(count = resources.len(), "Resources ready for scanning");
-
-    // 2b. Enrich scannable resources with properties via az resource show
+    // 2b. Enrich scannable resources with properties
     let enriched = if az_available {
         enrich_resource_properties(&resources, az_config).await
     } else {
         resources
     };
-
-    tracing::info!(count = enriched.len(), "Resources enriched");
+    tracing::info!(count = enriched.len(), "Resources enumerated and enriched");
     ctx.resources = enriched;
 
     // 3. Static analysis (always runs)
@@ -212,8 +203,16 @@ pub async fn run_investigation(
         resources = summary.resources_scanned,
         findings = summary.findings_count,
         critical = summary.critical_count,
-        duration_ms = summary.duration_ms,
-        "Investigation complete"
+        "Investigation complete ({}ms)",
+        summary.duration_ms,
+    );
+
+    save_snapshot(
+        config,
+        &summary,
+        &wf_result.merged_findings,
+        total_tokens,
+        wf_result.agent_results.len(),
     );
 
     Ok((wf_result, summary))
