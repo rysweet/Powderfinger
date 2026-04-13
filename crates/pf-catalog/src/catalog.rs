@@ -212,6 +212,11 @@ impl TemplateCatalog {
         self.entries.is_empty()
     }
 
+    /// Iterate over all catalog entries.
+    pub fn entries(&self) -> impl Iterator<Item = &CatalogEntry> {
+        self.entries.values()
+    }
+
     /// Export catalog as JSON
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         let entries: Vec<&CatalogEntry> = self.entries.values().collect();

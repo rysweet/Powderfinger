@@ -4,8 +4,6 @@ use anyhow::Result;
 use pf_gym::levels::{DetectionLevel, eval_detection_level};
 use pf_gym::negative::{corpus_summary, generate_all_hardened_cases};
 use pf_gym::runner::{DetectorType, GymConfig, GymRunner};
-use pf_types::killchain::{Killchain, KillchainPhase, KillchainStep, StepConnection};
-use pf_types::weakness::Weakness;
 
 /// Run gym eval at a specific D-level.
 pub fn run_level(level: u32) -> Result<()> {
@@ -85,8 +83,12 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
         let status = if result.passed { "✓" } else { "✗" };
         // Accumulate scores for history
         aggregate_score.cwe_f1 += result.score.cwe_f1;
+        aggregate_score.cwe_precision += result.score.cwe_precision;
+        aggregate_score.cwe_recall += result.score.cwe_recall;
         aggregate_score.phase_coverage += result.score.phase_coverage;
         aggregate_score.connection_recall += result.score.connection_recall;
+        aggregate_score.resource_accuracy += result.score.resource_accuracy;
+        aggregate_score.severity_accuracy += result.score.severity_accuracy;
         aggregate_score.false_positive_rate += result.score.false_positive_rate;
 
         println!(
@@ -102,8 +104,12 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
     if total > 0 {
         let n = total as f64;
         aggregate_score.cwe_f1 /= n;
+        aggregate_score.cwe_precision /= n;
+        aggregate_score.cwe_recall /= n;
         aggregate_score.phase_coverage /= n;
         aggregate_score.connection_recall /= n;
+        aggregate_score.resource_accuracy /= n;
+        aggregate_score.severity_accuracy /= n;
         aggregate_score.false_positive_rate /= n;
     }
 
@@ -112,11 +118,9 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
     println!("╚═══════════════════════════════╝");
 
     // Save run to history for D11/D12 tracking
-    let history_path = ".pf-gym-history.json";
-    let mut history = RunHistory::load(history_path).unwrap_or_default();
     let run_id = format!("run-{}", chrono::Utc::now().format("%Y%m%d-%H%M%S"));
-    history.add(GymRunRecord {
-        id: run_id,
+    let record = GymRunRecord {
+        id: run_id.clone(),
         eval_id: format!("D1-D{max_level}"),
         detector_version: "static-hcl-v1".into(),
         timestamp: chrono::Utc::now(),
@@ -124,9 +128,27 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
         case_count: total as usize,
         positive_count: passed as usize,
         negative_count: (total - passed) as usize,
-    });
+    };
+
+    // Save to SQLite (primary)
+    let db_path = std::path::Path::new(".pf-gym-history.db");
+    match pf_gym::SqliteHistory::open(db_path) {
+        Ok(store) => {
+            if let Err(e) = store.insert(&record) {
+                eprintln!("Warning: could not save to SQLite history: {e}");
+            } else {
+                println!("History saved to .pf-gym-history.db (run: {run_id})");
+            }
+        }
+        Err(e) => eprintln!("Warning: could not open SQLite history: {e}"),
+    }
+
+    // Save to JSON history (backward compat)
+    let history_path = ".pf-gym-history.json";
+    let mut history = RunHistory::load(history_path).unwrap_or_default();
+    history.add(record);
     if let Err(e) = history.save(history_path) {
-        eprintln!("Warning: could not save gym history: {e}");
+        eprintln!("Warning: could not save JSON history: {e}");
     }
 
     Ok(())
@@ -134,7 +156,7 @@ pub fn run_all_levels(max_level: u32) -> Result<()> {
 
 /// Run gym against the eval-c secret chain scenario.
 pub fn run_secret_chain() -> Result<()> {
-    let kc = secret_chain();
+    let kc = crate::gym_ext_cmd::secret_chain();
     let runner = GymRunner::new(GymConfig {
         suite_name: "eval-c-secret-chain".into(),
         include_negatives: true,
@@ -232,6 +254,7 @@ pub fn run_benchmark(suite: &str) -> Result<()> {
 /// Analyze gym failures and generate improvement proposals.
 pub fn run_improve() -> Result<()> {
     use pf_gym::improve;
+    use pf_gym::reviewer::OverfittingReviewer;
 
     println!("╔══ pf-gym Self-Improvement Analysis ══╗");
 
@@ -259,7 +282,7 @@ pub fn run_improve() -> Result<()> {
         println!("║   D{level}: {}", result.actual);
     }
 
-    // Build mock case results for failure analysis
+    // Build case results for failure analysis
     let case_results: Vec<pf_gym::runner::CaseResult> = failed_levels
         .iter()
         .map(|(level, result)| pf_gym::runner::CaseResult {
@@ -271,10 +294,12 @@ pub fn run_improve() -> Result<()> {
         })
         .collect();
 
-    let patterns = improve::analyze_failures(&case_results);
-    let proposals = improve::generate_proposals(&patterns);
+    // Use OverfittingReviewer for structured review
+    let reviewer = OverfittingReviewer::new();
+    let (proposals, reviews, summary) = reviewer.review_from_failures(&case_results);
 
     println!("╠══ Failure Patterns ═══════════════════╣");
+    let patterns = improve::analyze_failures(&case_results);
     for p in &patterns {
         println!(
             "║ {:?}: {} occurrence(s) — CWEs: {}",
@@ -284,74 +309,29 @@ pub fn run_improve() -> Result<()> {
         );
     }
 
-    println!("╠══ Improvement Proposals ══════════════╣");
-    for prop in &proposals {
-        println!("║ Agent: {}", prop.agent_name);
+    println!("╠══ Overfitting Review ═════════════════╣");
+    println!("║ Total proposals: {}", summary.total);
+    println!("║ Approved:        {}", summary.approved);
+    println!("║ Rejected:        {}", summary.rejected);
+    println!("║ Needs review:    {}", summary.needs_review);
+
+    println!("╠══ Proposal Details ═══════════════════╣");
+    for (prop, review) in proposals.iter().zip(reviews.iter()) {
+        let verdict = match review.verdict {
+            pf_gym::ReviewVerdict::Approve => "✓ APPROVED",
+            pf_gym::ReviewVerdict::Reject => "✗ REJECTED",
+            pf_gym::ReviewVerdict::NeedsReview => "? NEEDS REVIEW",
+        };
+        println!("║ Agent: {} [{verdict}]", prop.agent_name);
+        println!("║   Score: {:.2}", review.generalizability_score);
         println!("║   {}", prop.suggested_change);
+        for reason in &review.reasons {
+            println!("║     · {reason}");
+        }
     }
     println!("╚══════════════════════════════════════╝");
 
     Ok(())
-}
-
-fn secret_chain() -> Killchain {
-    let mut kc = Killchain::new(
-        "eval-c-secret-chain",
-        "CWE-532 → CWE-522 → CWE-269 → CWE-94",
-    );
-    let steps = [
-        (
-            "step-1-log-exposure",
-            "CWE-532",
-            KillchainPhase::InitialAccess,
-            "exposed_secret",
-        ),
-        (
-            "step-2-credential-harvest",
-            "CWE-522",
-            KillchainPhase::CredentialAccess,
-            "stolen_cred",
-        ),
-        (
-            "step-3-privesc",
-            "CWE-269",
-            KillchainPhase::PrivilegeEscalation,
-            "elevated_access",
-        ),
-        (
-            "step-4-code-exec",
-            "CWE-94",
-            KillchainPhase::Execution,
-            "code_execution",
-        ),
-    ];
-
-    for (i, (id, cwe, phase, output)) in steps.iter().enumerate() {
-        kc.add_step(KillchainStep {
-            id: id.to_string(),
-            weakness: Weakness::new(*cwe, format!("Step {}", i + 1)).with_cwe(*cwe),
-            phase: phase.clone(),
-            prerequisites: if i > 0 {
-                vec![steps[i - 1].0.into()]
-            } else {
-                vec![]
-            },
-            outputs: vec![output.to_string()],
-            order: (i + 1) as u32,
-            expected_resources: vec![],
-        });
-
-        if i > 0 {
-            kc.add_connection(StepConnection {
-                from_step: steps[i - 1].0.into(),
-                to_step: id.to_string(),
-                data_flow: steps[i - 1].3.into(),
-                description: format!("{} → {}", steps[i - 1].0, id),
-                alternatives: vec![],
-            });
-        }
-    }
-    kc
 }
 
 /// Load external benchmark corpus and display summary.
