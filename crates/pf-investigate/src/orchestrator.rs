@@ -13,7 +13,10 @@ mod helpers;
 use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
-use helpers::{build_workflow_def, count_severity, findings_to_agent_result, sample_resources};
+use helpers::{
+    build_workflow_def, count_severity, findings_to_agent_result, sample_resources,
+    select_specialists,
+};
 use pf_agent::Agent;
 use pf_agent::card::AgentCard;
 use pf_agent::context::{AzureResource, InvestigationContext};
@@ -82,27 +85,69 @@ pub async fn run_investigation(
         ctx.add_finding(f.clone());
     }
 
-    // 4. Build agent instances and run workflow
+    // 4. Build agent instances and run workflow (Phase 2: Agentic Swarm)
     let wf_def = build_workflow_def(&cards, &config.pattern);
-    let agent_results =
-        match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
-            Ok(agents) => {
-                tracing::info!(
-                    agents = agents.len(),
-                    pattern = %config.pattern,
-                    "Running agentic workflow via RustyClawd"
-                );
-                let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
-                wf.agent_results
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "LLM backend unavailable — static analysis only");
-                vec![findings_to_agent_result("static-scanner", &scan_findings)]
-            }
-        };
+    let mut all_agent_results = vec![findings_to_agent_result("static-scanner", &scan_findings)];
 
-    // 5. Build results
-    let merged_findings = ctx.findings.clone();
+    match build_investigation_agents(&cards, &wf_def.agent_names, az_config).await {
+        Ok(agents) => {
+            tracing::info!(
+                agents = agents.len(),
+                pattern = %config.pattern,
+                "Phase 2: Running agentic swarm via RustyClawd"
+            );
+            let wf = engine::run_workflow(&wf_def, &agents, &mut ctx).await;
+            all_agent_results.extend(wf.agent_results);
+
+            // Phase 3: Triage initial findings to identify deep-dive targets
+            let triaged = crate::phases::run_triage(&all_agent_results);
+            let targets = crate::phases::select_deepdive_targets(&triaged, 5);
+            let needs_xval = crate::phases::needs_cross_validation(&triaged);
+
+            tracing::info!(
+                raw_findings = all_agent_results
+                    .iter()
+                    .map(|r| r.findings.len())
+                    .sum::<usize>(),
+                triaged = triaged.len(),
+                deepdive_targets = targets.len(),
+                needs_cross_validation = needs_xval.len(),
+                "Phase 3: Triage complete"
+            );
+
+            // Phase 4: Targeted deep-dive on critical findings
+            if !targets.is_empty() && config.max_depth > 1 {
+                let deepdive_context = crate::phases::findings_as_context(&triaged);
+                ctx.metadata
+                    .insert("prior_findings".into(), deepdive_context);
+
+                // Select specialist agents for deep-dive
+                let specialist_names: Vec<String> = select_specialists(&cards, &targets);
+                if let Ok(specialists) =
+                    build_investigation_agents(&cards, &specialist_names, az_config).await
+                {
+                    tracing::info!(
+                        specialists = specialists.len(),
+                        "Phase 4: Running targeted deep-dive"
+                    );
+                    let spec_def = pf_workflow::WorkflowDef::swarm(
+                        "deep-dive",
+                        specialist_names.iter().map(|s| s.as_str()).collect(),
+                    );
+                    let spec_wf = engine::run_workflow(&spec_def, &specialists, &mut ctx).await;
+                    all_agent_results.extend(spec_wf.agent_results);
+                }
+            }
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "LLM backend unavailable — static analysis only");
+        }
+    };
+
+    // Phase 5: Final triage with all results
+    let final_triaged = crate::phases::run_triage(&all_agent_results);
+    let merged_findings: Vec<pf_agent::context::Finding> =
+        final_triaged.iter().map(|m| m.finding.clone()).collect();
     let duration_ms = start.elapsed().as_millis() as u64;
 
     let summary = InvestigationSummary {
@@ -114,14 +159,14 @@ pub async fn run_investigation(
         high_count: count_severity(&merged_findings, Severity::High),
         medium_count: count_severity(&merged_findings, Severity::Medium),
         low_count: count_severity(&merged_findings, Severity::Low),
-        total_cost_usd: agent_results.iter().map(|r| r.cost_usd).sum(),
+        total_cost_usd: all_agent_results.iter().map(|r| r.cost_usd).sum(),
         duration_ms,
     };
 
     let wf_result = WorkflowResult {
         workflow_id,
         pattern: config.pattern.clone(),
-        agent_results,
+        agent_results: all_agent_results,
         merged_findings,
         total_cost_usd: summary.total_cost_usd,
         total_tokens: 0,
