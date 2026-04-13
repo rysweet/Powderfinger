@@ -84,9 +84,14 @@ pub fn list_patterns() {
 
 /// List saved investigation snapshots.
 pub fn history() -> Result<()> {
-    let store = pf_investigate::persistence::InvestigationStore::new(std::path::Path::new(
-        "outputs/investigations",
-    ))?;
+    let store_path = std::path::Path::new("outputs/investigations");
+    let store =
+        pf_investigate::persistence::InvestigationStore::new(store_path).map_err(|e| {
+            anyhow::anyhow!(
+                "Cannot open investigation store at {}: {e}",
+                store_path.display()
+            )
+        })?;
     let ids = store.list()?;
     if ids.is_empty() {
         println!("No saved investigations. Run `investigate run` first.");
@@ -99,15 +104,26 @@ pub fn history() -> Result<()> {
     );
     println!("{}", "-".repeat(76));
     for id in &ids {
-        if let Ok(snap) = store.load(id) {
-            println!(
-                "{:<40} {:<12} {:>8} {:>6} {:>6}",
-                snap.id,
-                &snap.config_summary.tenant_id[..snap.config_summary.tenant_id.len().min(12)],
-                snap.summary.findings_count,
-                snap.summary.critical_count,
-                snap.summary.high_count,
-            );
+        match store.load(id) {
+            Ok(snap) => {
+                let tenant_display: String = snap
+                    .config_summary
+                    .tenant_id
+                    .chars()
+                    .take(12)
+                    .collect();
+                println!(
+                    "{:<40} {:<12} {:>8} {:>6} {:>6}",
+                    snap.id,
+                    tenant_display,
+                    snap.summary.findings_count,
+                    snap.summary.critical_count,
+                    snap.summary.high_count,
+                );
+            }
+            Err(e) => {
+                eprintln!("  Warning: failed to load snapshot '{id}': {e}");
+            }
         }
     }
     Ok(())
@@ -118,14 +134,21 @@ pub fn compare(baseline_id: &str, current_id: &str) -> Result<()> {
     let store = pf_investigate::persistence::InvestigationStore::new(std::path::Path::new(
         "outputs/investigations",
     ))?;
-    let baseline = if baseline_id == "latest" {
-        store
-            .latest()?
-            .ok_or_else(|| anyhow::anyhow!("No saved investigations"))?
-    } else {
-        store.load(baseline_id)?
+
+    let resolve = |id: &str| -> Result<pf_investigate::persistence::InvestigationSnapshot> {
+        if id == "latest" {
+            store
+                .latest()?
+                .ok_or_else(|| anyhow::anyhow!("No saved investigations"))
+        } else {
+            store
+                .load(id)
+                .map_err(|e| anyhow::anyhow!("Failed to load snapshot '{id}': {e}"))
+        }
     };
-    let current = store.load(current_id)?;
+
+    let baseline = resolve(baseline_id)?;
+    let current = resolve(current_id)?;
     let diff = pf_investigate::persistence::diff_snapshots(&baseline, &current);
 
     println!("╔══ Investigation Comparison ══╗");

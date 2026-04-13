@@ -172,7 +172,11 @@ fn test_diff_empty_to_empty() {
 fn test_snapshot_id_format() {
     let id = snapshot_id("test-tenant-123");
     assert!(id.starts_with("test-tenant-"));
-    assert!(id.len() > 20);
+    // Format: {tenant12}-{YYYYMMDD-HHMMSS.mmm}-{xxxx}
+    assert!(id.len() > 25, "ID too short: {id}");
+    // Must not panic on multi-byte tenant IDs
+    let id2 = snapshot_id("漢字テナントIDです");
+    assert!(id2.starts_with("漢字テナントIDです"));
 }
 
 #[test]

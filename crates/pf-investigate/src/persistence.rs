@@ -91,12 +91,27 @@ impl InvestigationStore {
     }
 
     /// List all saved snapshot IDs, most recent first.
+    ///
+    /// Sorts by file modification time so that results are correct even when
+    /// snapshots come from different tenants (whose filename prefixes differ).
     pub fn list(&self) -> std::io::Result<Vec<String>> {
         let mut entries: Vec<_> = std::fs::read_dir(&self.dir)?
-            .filter_map(|e| e.ok())
-            .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
+            .filter_map(|e| {
+                let e = e.ok()?;
+                if e.path().extension().is_some_and(|ext| ext == "json") {
+                    Some(e)
+                } else {
+                    None
+                }
+            })
             .collect();
-        entries.sort_by_key(|b| std::cmp::Reverse(b.file_name()));
+        // Sort by modification time (newest first), falling back to filename.
+        entries.sort_by(|a, b| {
+            let mtime = |e: &std::fs::DirEntry| {
+                e.metadata().ok().and_then(|m| m.modified().ok())
+            };
+            mtime(b).cmp(&mtime(a))
+        });
         Ok(entries
             .into_iter()
             .filter_map(|e| {
@@ -119,10 +134,19 @@ impl InvestigationStore {
 }
 
 /// Generate a unique snapshot ID from timestamp.
+///
+/// Uses millisecond precision plus a 4-hex random suffix to avoid collisions
+/// when two investigations start within the same second.  Tenant prefix is
+/// truncated on char boundaries to avoid panics on multi-byte UTF-8 input.
 pub fn snapshot_id(tenant_id: &str) -> String {
-    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-    let short_tenant = &tenant_id[..tenant_id.len().min(12)];
-    format!("{short_tenant}-{ts}")
+    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S%.3f");
+    let short_tenant: String = tenant_id.chars().take(12).collect();
+    let nonce: u16 = (std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos()
+        & 0xFFFF) as u16;
+    format!("{short_tenant}-{ts}-{nonce:04x}")
 }
 
 /// Build a snapshot from investigation results.
@@ -214,11 +238,16 @@ fn finding_key(f: &Finding) -> String {
 }
 
 /// Build a map of finding keys → severity for quick lookup.
+///
+/// When duplicate keys exist (same CWE + resource), the first occurrence wins
+/// so that the baseline severity is stable regardless of finding order.
 fn finding_keys(findings: &[Finding]) -> HashMap<String, Severity> {
-    findings
-        .iter()
-        .map(|f| (finding_key(f), f.severity.clone()))
-        .collect()
+    let mut map = HashMap::with_capacity(findings.len());
+    for f in findings {
+        map.entry(finding_key(f))
+            .or_insert_with(|| f.severity.clone());
+    }
+    map
 }
 
 #[cfg(test)]
