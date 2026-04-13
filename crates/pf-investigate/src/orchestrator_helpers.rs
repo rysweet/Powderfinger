@@ -30,7 +30,13 @@ pub(crate) fn select_specialists(
     if cwes.iter().any(|c| {
         matches!(
             *c,
-            "CWE-284" | "CWE-285" | "CWE-269" | "CWE-276" | "CWE-287" | "CWE-306" | "CWE-862"
+            "CWE-284"
+                | "CWE-285"
+                | "CWE-269"
+                | "CWE-276"
+                | "CWE-287"
+                | "CWE-306"
+                | "CWE-862"
                 | "CWE-863"
         )
     }) {
