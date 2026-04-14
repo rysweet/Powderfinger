@@ -69,48 +69,26 @@ Each finding includes:
 
 ## Static Scanner
 
-The investigation system includes a built-in static scanner with 22 rules across 10 CWE types. No LLM access required — all checks are property-based.
+The investigation system includes a built-in static scanner with **80 CWE-specific rules** across **14 resource domains**. No LLM access required — all checks are property-based.
 
-### Core Rules (Storage, Key Vault, Logging)
+### Resource Domain Coverage
 
-| CWE | What's Checked |
-|-----|----------------|
-| CWE-532 | Log analytics workspace retention < 90 days |
-| CWE-522 | Key Vault soft-delete or purge protection disabled |
-| CWE-284 | Storage account public blob access enabled |
-| CWE-311 | Storage TLS < 1.2, HTTPS-only not enforced |
-| CWE-798 | Hardcoded credentials in resource properties |
-
-### Network Rules
-
-| CWE | What's Checked |
-|-----|----------------|
-| CWE-284 | NSG inbound allow-all (0.0.0.0/0 or *) on sensitive ports |
-| CWE-200 | Static public IP addresses exposed |
-| CWE-918 | Missing IP restrictions on web/function apps |
-
-### Identity Rules
-
-| CWE | What's Checked |
-|-----|----------------|
-| CWE-269 | Over-privileged roles: Owner, Contributor, User Access Administrator at subscription scope |
-| CWE-287 | Key Vault not using RBAC authorization model |
-
-### Data Protection Rules
-
-| CWE | What's Checked |
-|-----|----------------|
-| CWE-311 | SQL Server TLS < 1.2, public network access enabled |
-| CWE-311 | Managed disk encryption not enabled |
-| CWE-284 | Cosmos DB public network access enabled |
-
-### Compute Rules
-
-| CWE | What's Checked |
-|-----|----------------|
-| CWE-200 | App Service HTTPS-only not enforced, client certificates not required |
-| CWE-284 | App Service public network access enabled |
-| CWE-284 | AKS RBAC not enabled, network policy not configured |
+| Domain | CWEs | What's Checked |
+|--------|------|----------------|
+| Storage | CWE-284, CWE-311, CWE-319 | Public blob access, TLS < 1.2, HTTPS-only, network rules |
+| Key Vault | CWE-522, CWE-320 | Soft-delete, purge protection, RBAC authorization |
+| SQL | CWE-89, CWE-311, CWE-312 | Public access, TLS, auditing, transparent data encryption |
+| Network | CWE-284, CWE-200, CWE-918 | NSG allow-all rules, public IPs, missing IP restrictions |
+| Identity | CWE-269, CWE-287, CWE-250 | Over-privileged roles, RBAC gaps, excessive permissions |
+| Crypto | CWE-327, CWE-328, CWE-330 | Weak algorithms, insufficient key sizes, weak hashing |
+| Containers | CWE-250, CWE-284 | Privileged containers, missing network policies, RBAC |
+| API Management | CWE-284, CWE-319 | Missing auth, HTTP backends, subscription key requirements |
+| Messaging | CWE-311, CWE-284 | Unencrypted transport, public access, missing auth |
+| Monitoring | CWE-532, CWE-778 | Log retention, diagnostic settings, missing alerts |
+| Cosmos DB | CWE-284, CWE-311 | Public access, network restrictions |
+| Web Apps | CWE-200, CWE-284, CWE-319 | HTTPS-only, client certs, managed identity |
+| Caching | CWE-311, CWE-319 | Non-TLS connections, minimum TLS version |
+| IAM | CWE-269, CWE-732 | Subscription-level Owner/Contributor, custom role gaps |
 
 ## Evaluate Investigation Quality
 

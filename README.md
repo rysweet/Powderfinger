@@ -8,15 +8,17 @@
 
 Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs), OWASP categories, or narrative attack scenarios and:
 
-1. **Analyzes** the weakness via a CWE knowledge graph (215 CWEs, ATT&CK technique mapping, 100% OWASP Top 10:2025)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (100+ CWEs with terrain rules)
+1. **Analyzes** the weakness via a CWE knowledge graph (959 CWEs — full MITRE Research Concepts, ATT&CK technique mapping, 100% OWASP Top 10:2025)
+2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (223 CWEs with terrain rules)
 3. **Generates** Terraform templates to provision intentionally vulnerable resources
 4. **Composes** individual weakness templates into multi-step killchains
 5. **Deploys** composed killchains to Azure with exploit probes and validation
 6. **Evaluates** detection quality via the pf-gym D1-D15 progressive harness
-7. **Investigates** existing Azure tenants for cloud weaknesses using multiagent patterns
-8. **Improves** agent prompts via self-improvement loop with failure analysis
-9. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
+7. **Investigates** existing Azure tenants for cloud weaknesses using 29 agents, 80-CWE static scanner, and 7 multiagent workflow patterns
+8. **Remediates** with Terraform fix templates and az CLI commands, validated end-to-end
+9. **Improves** agent prompts via self-improvement loop with failure analysis
+10. **Benchmarks** against OWASP Benchmark v1.2 (2,740 test cases across 11 CWE categories)
+11. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
 
 ## Architecture
 
@@ -40,7 +42,7 @@ graph TD
 
     subgraph Pipeline["Data Flow Pipeline"]
         direction LR
-        D2["pf-cwe<br/>Knowledge Graph<br/>(215 CWEs)"]
+        D2["pf-cwe<br/>Knowledge Graph<br/>(959 CWEs)"]
         D3["pf-terrain<br/>Resource Planning"]
         D4["pf-terraform<br/>HCL Generation"]
         D5[("pf-catalog<br/>Flashcard Store")]
@@ -81,18 +83,18 @@ graph TD
 | Crate | Purpose |
 |-------|---------|
 | `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
-| `pf-cwe` | CWE knowledge graph — 215 CWEs, OWASP Top 10:2025 complete |
-| `pf-terrain` | CWE → Azure resource planning (100+ CWEs, identity + infra) |
+| `pf-cwe` | CWE knowledge graph — 959 CWEs (full MITRE), OWASP Top 10:2025 complete |
+| `pf-terrain` | CWE → Azure resource planning (223 CWEs, identity + infra) |
 | `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
 | `pf-catalog` | Content-addressed template catalog with flashcards |
 | `pf-composer` | Multi-step killchain composition |
 | `pf-deployer` | Azure deployment via Terraform |
 | `pf-validator` | Deployment validation and exploit probes |
-| `pf-eval` | L1-L12 progressive evaluation framework |
+| `pf-eval` | L1-L12 progressive evaluation + OWASP Benchmark v1.2 (2,740 test cases) |
 | `pf-gym` | D1-D15 detection evaluation harness with benchmarks |
 | `pf-otel` | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
 | `pf-agent` | Agent runtime (trait, cards, LLM client, tools) |
-| `pf-workflow` | 7 multiagent patterns (pipeline, debate, swarm, etc.) |
+| `pf-workflow` | 7 multiagent patterns (pipeline, debate, swarm, etc.) + remediation lifecycle |
 | `pf-investigate` | Cloud investigation orchestrator + reports |
 | `pf-improve` | Self-improvement gym-climbing loop |
 | `pf-cli` | CLI binary (`powderfinger`) |
@@ -103,7 +105,7 @@ graph TD
 # Build
 cargo build
 
-# Run tests (750+ tests)
+# Run tests (910+ tests)
 cargo test
 
 # Analyze a CWE
@@ -216,7 +218,11 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 | Consensus | Vote-based finding validation |
 | Iterative | Repeated passes until convergence |
 
-**Investigation agents** (9): tenant-scanner, config-extractor, drift-detector, vuln-correlator, attack-path-builder, remediation-advisor, exploit-analyst, defense-analyst, verdict-synthesizer
+**Static scanner**: 80 CWE-specific rules across 14 resource domains (SQL, storage, network, identity, crypto, containers, API management, messaging, monitoring, Key Vault, Cosmos DB, web apps, caching, IAM). No LLM access required — all checks are property-based.
+
+**Investigation agents** (29 total): tenant-scanner, config-extractor, drift-detector, vuln-correlator, attack-path-builder, remediation-advisor, exploit-analyst, defense-analyst, verdict-synthesizer, posture-mapper, iam-path-analyst, credential-chain-analyst, misconfig-auditor, attack-path-synthesizer, and 15 more specialists.
+
+**Remediation module**: Plan → Apply → Verify lifecycle with Terraform fix templates (8 known patterns: storage, SQL, Key Vault, NSG, web app, container, identity, monitoring) and az CLI commands. Status tracking from Planned through Verified/Failed/RolledBack.
 
 **Self-improvement loop**: deploy known-vulnerable → investigate → score vs pf-gym → analyze failures → generate proposals → apply → verify no regressions
 
@@ -224,7 +230,7 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 
 ## OWASP Coverage
 
-**215/215 CWEs** across all OWASP Top 10:2025 categories:
+**959 CWEs** in the knowledge graph, covering all OWASP Top 10:2025 categories:
 
 | Category | CWEs |
 |----------|------|
@@ -240,6 +246,23 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 | A10 SSRF | 1 |
 | Cross-cutting | 69 |
 
+### OWASP Benchmark v1.2
+
+Full integration with the OWASP Benchmark (2,740 test cases across 11 CWE categories):
+
+```bash
+# Show benchmark summary
+powderfinger owasp benchmark all
+
+# Query by CWE
+powderfinger owasp benchmark CWE-89
+
+# Query by category name
+powderfinger owasp benchmark "SQL injection"
+```
+
+Categories: SQL Injection (CWE-89), Command Injection (CWE-78), XSS (CWE-79), Path Traversal (CWE-22), LDAP Injection (CWE-90), Weak Crypto (CWE-327), Weak Hash (CWE-328), Weak Random (CWE-330), Trust Boundary (CWE-501), Secure Cookie (CWE-614), XPath Injection (CWE-643).
+
 ## Evaluation Framework (pf-eval)
 
 | Level | Test | Target |
@@ -252,18 +275,19 @@ Multi-agent cloud weakness investigation with 7 workflow patterns:
 
 ## Detection Agents
 
-| Agent | Role |
-|-------|------|
-| Posture Mapper | Map security posture of generated templates |
-| IAM Path Analyst | Trace privilege escalation and lateral movement |
-| Credential Chain Analyst | Track secret lifecycle and exposure |
-| Misconfig Auditor | Compare configs against CIS/OWASP baselines |
-| Attack Path Synthesizer | Compose findings into ordered attack paths |
+29 agents across offensive and defensive operations:
+
+| Category | Count | Key Agents |
+|----------|-------|------------|
+| Core (killchain generation) | 17 | cwe-analyst, terrain-planner, terraform-expert, killchain-composer, deployment-agent |
+| Investigation (tenant scanning) | 12 | posture-mapper, iam-path-analyst, credential-chain-analyst, misconfig-auditor, attack-path-synthesizer, exploit-analyst, defense-analyst, verdict-synthesizer, remediation-advisor, tenant-scanner, config-extractor, drift-detector |
+
+See [Agent Reference](https://cloud-ecosystem-security.github.io/Powderfinger/reference/agents/) for full details.
 
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: 750+ tests)
+- Test coverage ≥ 70% (current: 910+ tests)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 - Never push to main — feature branch → PR → squash merge

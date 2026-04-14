@@ -46,7 +46,7 @@ Foundation types used across the workspace.
 
 ### pf-cwe
 
-CWE knowledge graph with 215 entries.
+CWE knowledge graph with 959 entries.
 
 - ATT&CK technique mapping via `technique_to_cwe()`
 - OWASP category associations
@@ -55,7 +55,7 @@ CWE knowledge graph with 215 entries.
 
 ### pf-terrain
 
-Maps CWEs to Azure resource requirements (100+ CWEs with terrain rules).
+Maps CWEs to Azure resource requirements (223 CWEs with terrain rules).
 
 - `TerrainRule` — Defines which Azure resources a CWE needs
 - Rules split across `catalog/mod.rs` and `catalog/ext*.rs` modules

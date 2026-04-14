@@ -1,6 +1,6 @@
 # Agent Reference
 
-Powderfinger uses 26 agent definitions. Each agent is a markdown file in `agents/` with a system prompt, capabilities, and interaction patterns.
+Powderfinger uses 29 agent definitions. Each agent is a markdown file in `agents/` with a system prompt, capabilities, and interaction patterns.
 
 ## Core Agents (17)
 
@@ -26,7 +26,7 @@ These agents handle killchain generation and evaluation:
 | `regression-tracker` | Track quality regression over time |
 | `benchmark-runner` | Execute OWASP benchmark test suites |
 
-## Investigation Agents (9)
+## Investigation Agents (12)
 
 These agents handle Azure tenant investigation:
 
@@ -41,6 +41,9 @@ These agents handle Azure tenant investigation:
 | `defense-analyst` | Evaluate defensive coverage: NSGs, WAF, Defender, logging |
 | `verdict-synthesizer` | Produce final investigation verdict from all agent inputs |
 | `remediation-advisor` | Generate prioritized fix recommendations with implementation guidance |
+| `tenant-scanner` | Static property-based scanning of Azure resources against 80 CWE rules |
+| `network-exposure-mapper` | Map network attack surface: public IPs, open ports, missing NSG rules |
+| `secrets-auditor` | Detect exposed secrets, weak Key Vault configs, credential leakage |
 
 ## Agent Card Format
 

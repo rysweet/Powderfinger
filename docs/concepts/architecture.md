@@ -70,7 +70,7 @@ This keeps production code readable while maintaining comprehensive test coverag
 
 ## CWE Knowledge Graph
 
-The `pf-cwe` crate maintains a knowledge graph of 215 CWEs with:
+The `pf-cwe` crate maintains a knowledge graph of 959 CWEs with:
 
 - **Weakness metadata**: Description, severity, affected platforms
 - **ATT&CK mapping**: `technique_to_cwe()` maps MITRE techniques to CWE IDs
@@ -96,10 +96,10 @@ graph TD
 
     StaticFindings --> Merge[Finding Merger]
     LLMFindings --> Merge
-    Merge --> Bridge[Gym Bridge]
-    Bridge --> D13[D13: Coverage]
-    Bridge --> D14[D14: FP Rate]
-    Bridge --> D15[D15: Remediation]
+    Merge --> EVAL[Gym Evaluation]
+    EVAL --> D13[D13: Coverage]
+    EVAL --> D14[D14: FP Rate]
+    EVAL --> D15[D15: Remediation]
 
     Merge --> Report[Investigation Report]
 ```
