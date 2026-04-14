@@ -18,6 +18,22 @@ const SCANNABLE_TYPES: &[&str] = &[
     "Microsoft.Network/networkSecurityGroups",
     "Microsoft.OperationalInsights/workspaces",
     "Microsoft.Web/sites",
+    "Microsoft.Sql/servers",
+    "Microsoft.Sql/servers/databases",
+    "Microsoft.DocumentDB/databaseAccounts",
+    "Microsoft.ContainerRegistry/registries",
+    "Microsoft.ContainerService/managedClusters",
+    "Microsoft.Cache/Redis",
+    "Microsoft.EventHub/namespaces",
+    "Microsoft.ServiceBus/namespaces",
+    "Microsoft.ApiManagement/service",
+    "Microsoft.Network/frontDoors",
+    "Microsoft.Network/applicationGateways",
+    "Microsoft.Network/azureFirewalls",
+    "Microsoft.Network/virtualNetworks",
+    "Microsoft.Network/publicIPAddresses",
+    "Microsoft.Insights/components",
+    "Microsoft.Compute/disks",
 ];
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
