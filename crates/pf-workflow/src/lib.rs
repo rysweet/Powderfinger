@@ -7,6 +7,7 @@ pub mod bus;
 pub mod engine;
 pub mod merge;
 pub mod patterns;
+pub mod remediation;
 
 use pf_agent::result::AgentResult;
 use serde::{Deserialize, Serialize};
