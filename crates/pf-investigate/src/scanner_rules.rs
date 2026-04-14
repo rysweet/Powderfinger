@@ -1,7 +1,4 @@
 //! Scanner rule catalog — CWE-based rules for Azure resource analysis.
-//!
-//! Each rule targets specific Azure resource types and checks properties
-//! for security misconfigurations.
 
 use crate::scanner::{PropertyCheck, ScanRule};
 use crate::{
@@ -385,7 +382,11 @@ mod tests {
     #[test]
     fn test_cwe_ids_valid_format() {
         for rule in &default_rules() {
-            assert!(rule.cwe_id.starts_with("CWE-"), "Missing CWE- prefix: {}", rule.cwe_id);
+            assert!(
+                rule.cwe_id.starts_with("CWE-"),
+                "Missing CWE- prefix: {}",
+                rule.cwe_id
+            );
             let num = &rule.cwe_id[4..];
             assert!(
                 num.chars().all(|c| c.is_ascii_digit()) && !num.is_empty(),
