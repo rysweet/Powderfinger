@@ -1,6 +1,7 @@
 //! CLI handler for `powderfinger owasp` subcommands.
 
 use anyhow::Result;
+use pf_eval::benchmark_index;
 use pf_eval::owasp;
 use pf_eval::owasp_top10;
 
@@ -18,6 +19,7 @@ pub fn run(action: OwaspAction) -> Result<()> {
             output_dir,
             action,
         } => deploy_owasp(&query, &output_dir, &action),
+        OwaspAction::Benchmark { query } => show_benchmark(&query),
     }
 }
 
@@ -272,5 +274,58 @@ fn show_top10(filter: Option<&str>) -> Result<()> {
         );
     }
     println!("\nUse: powderfinger owasp top10 <category> for details");
+    Ok(())
+}
+
+fn show_benchmark(query: &str) -> Result<()> {
+    let summaries = benchmark_index::benchmark_summary();
+    if query == "all" || query == "summary" {
+        println!("OWASP Benchmark v1.2 — 2,740 test cases\n");
+        println!(
+            "{:<10} {:<25} {:>6} {:>6} {:>6} {:>10}",
+            "CWE", "Category", "Total", "TP", "FP", "Deployable"
+        );
+        println!("{}", "-".repeat(72));
+        for s in &summaries {
+            println!(
+                "{:<10} {:<25} {:>6} {:>6} {:>6} {:>10}",
+                s.cwe_id,
+                s.category,
+                s.total_cases,
+                s.true_positives,
+                s.false_positives,
+                if s.deployable { "yes" } else { "no" }
+            );
+        }
+        let total: u32 = summaries.iter().map(|s| s.total_cases).sum();
+        let deployable = summaries.iter().filter(|s| s.deployable).count();
+        println!(
+            "\nTotal: {} cases, {}/{} categories deployable",
+            total,
+            deployable,
+            summaries.len()
+        );
+        return Ok(());
+    }
+
+    let results = benchmark_index::search_test_cases(query);
+    if results.is_empty() {
+        println!("No OWASP Benchmark test cases found for: {query}");
+        return Ok(());
+    }
+    println!("OWASP Benchmark test cases matching '{query}':\n");
+    for r in &results {
+        let total = r.true_positives + r.false_positives;
+        println!(
+            "  {} ({}): tests {}-{} ({} total, {} TP, {} FP)",
+            r.cwe_id,
+            r.category,
+            r.start,
+            r.end,
+            total,
+            r.true_positives,
+            r.false_positives
+        );
+    }
     Ok(())
 }
