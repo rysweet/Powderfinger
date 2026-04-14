@@ -193,6 +193,7 @@ powderfinger owasp <SUBCOMMAND>
 | `list` | List all benchmark test cases |
 | `top10` | Show OWASP Top 10:2025 coverage |
 | `deploy` | Deploy OWASP test cases |
+| `benchmark <QUERY>` | Query OWASP Benchmark v1.2 test cases by CWE, category, or `all` |
 
 ---
 

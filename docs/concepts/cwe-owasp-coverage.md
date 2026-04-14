@@ -4,19 +4,37 @@ Powderfinger integrates three major security frameworks to provide comprehensive
 
 ## CWE Knowledge Graph
 
-The `pf-cwe` crate maintains a knowledge graph of **215 CWEs** organized by:
+The `pf-cwe` crate maintains a knowledge graph of **959 CWEs** — the full MITRE CWE Research Concepts list (View 1000). These are organized by:
 
-- **Weakness families**: Grouped by root cause (injection, auth, crypto, etc.)
+- **Weakness families**: 23 categories (injection, access-control, cryptography, memory, authentication, input-validation, resource-management, error-handling, configuration, information-disclosure, etc.)
 - **Severity levels**: Critical, High, Medium, Low
-- **Platform applicability**: Azure-specific resource mappings
+- **Platform applicability**: Azure-specific resource mappings (237 CWEs with Azure resource type mappings)
 - **ATT&CK techniques**: Bidirectional mapping via `technique_to_cwe()`
+- **Hierarchy**: Full parent/child relationships from MITRE (Pillar → Class → Base → Variant)
+
+### Coverage Tiers
+
+| Tier | Count | Description |
+|------|-------|-------------|
+| Catalog | 959 | Full MITRE CWE Research Concepts — metadata, hierarchy, categories |
+| Terrain | 223 | Azure resource planning rules for Terraform deployment |
+| Scanner | 80 | Static property-based detection rules (14 resource domains) |
+| Agent | 23+ | LLM-detectable via investigation agents |
 
 ### Terrain Coverage
 
-Of the 215 CWEs in the knowledge graph, **100+** have direct terrain rules that map to specific Azure resource configurations. The terrain rule catalog is split across multiple modules to stay within the 400-line limit:
+Of the 959 CWEs in the knowledge graph, **223** have direct terrain rules that map to specific Azure resource configurations. The terrain rule catalog is split across multiple modules to stay within the 400-line limit:
 
 - `catalog/mod.rs` — 9 foundational CWEs
 - `catalog/ext.rs` through `catalog/ext11c.rs` — Extended CWE coverage
+
+### Static Scanner Coverage
+
+The investigation system includes **80 CWE-specific scanner rules** across **14 resource domains**:
+
+- SQL, Storage, Network, Identity, Crypto
+- Containers, API Management, Messaging, Monitoring
+- Key Vault, Cosmos DB, Web Apps, Caching, IAM
 
 ## OWASP Top 10:2025
 
@@ -46,6 +64,37 @@ powderfinger owasp coverage
 
 # List benchmark test cases for a category
 powderfinger owasp list
+```
+
+## OWASP Benchmark v1.2
+
+Powderfinger integrates the full OWASP Benchmark v1.2 — **2,740 test cases** across 11 CWE categories:
+
+| CWE | Category | Test Cases | True Positives | False Positives |
+|-----|----------|-----------|----------------|-----------------|
+| CWE-22 | Path Traversal | 268 | 133 | 135 |
+| CWE-78 | Command Injection | 251 | 126 | 125 |
+| CWE-79 | Cross-Site Scripting | 455 | 246 | 209 |
+| CWE-89 | SQL Injection | 504 | 272 | 232 |
+| CWE-90 | LDAP Injection | 59 | 32 | 27 |
+| CWE-327 | Weak Crypto | 246 | 152 | 94 |
+| CWE-328 | Weak Hash | 236 | 129 | 107 |
+| CWE-330 | Weak Random | 493 | 275 | 218 |
+| CWE-501 | Trust Boundary | 83 | 35 | 48 |
+| CWE-614 | Secure Cookie | 67 | 36 | 31 |
+| CWE-643 | XPath Injection | 35 | 15 | 20 |
+
+Query test cases via the CLI:
+
+```bash
+# Full summary
+powderfinger owasp benchmark all
+
+# Search by CWE
+powderfinger owasp benchmark CWE-89
+
+# Search by category name
+powderfinger owasp benchmark "SQL injection"
 ```
 
 ## MITRE ATT&CK Mapping

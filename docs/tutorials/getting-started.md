@@ -25,7 +25,7 @@ Start by analyzing a single weakness:
 powderfinger analyze CWE-79
 ```
 
-This queries the CWE knowledge graph (215 CWEs) and returns:
+This queries the CWE knowledge graph (959 CWEs) and returns:
 
 - Weakness description and severity
 - MITRE ATT&CK technique mappings
