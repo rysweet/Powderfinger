@@ -209,3 +209,61 @@ fn test_d15_via_dispatch() {
         result.actual
     );
 }
+
+// --- Hierarchy-aware tests ---
+
+#[test]
+fn test_cwe_hierarchy_exact_match() {
+    let catalog = pf_cwe::embedded_catalog();
+    assert!(cwe_matches_with_hierarchy("CWE-89", "CWE-89", catalog));
+}
+
+#[test]
+fn test_cwe_hierarchy_child_matches_parent() {
+    let catalog = pf_cwe::embedded_catalog();
+    // CWE-89 is descendant of CWE-74 (injection)
+    assert!(cwe_matches_with_hierarchy("CWE-89", "CWE-74", catalog));
+}
+
+#[test]
+fn test_cwe_hierarchy_unrelated_no_match() {
+    let catalog = pf_cwe::embedded_catalog();
+    // CWE-89 (SQL injection) and CWE-400 (resource exhaustion) are unrelated
+    assert!(!cwe_matches_with_hierarchy("CWE-89", "CWE-400", catalog));
+}
+
+#[test]
+fn test_d13_hierarchy_with_child_cwes() {
+    // Findings with child CWEs should match parent ground truth
+    let findings = vec![
+        make_finding("CWE-532", Some("Fix log exposure by redacting secrets")),
+        make_finding("CWE-522", Some("Rotate credentials and enforce policy")),
+        make_finding("CWE-269", Some("Remove excessive privileges from role")),
+        make_finding("CWE-284", Some("Restrict access control on resource")),
+        make_finding(
+            "CWE-200",
+            Some("Remove sensitive data from public endpoint"),
+        ),
+        make_finding("CWE-918", Some("Validate and restrict outbound URLs")),
+    ];
+    let result = eval_d13_hierarchy(&findings);
+    assert!(
+        result.passed,
+        "D13 hierarchy should pass: {}",
+        result.actual
+    );
+}
+
+#[test]
+fn test_severity_weight() {
+    assert_eq!(severity_weight(&Severity::Critical), 4.0);
+    assert_eq!(severity_weight(&Severity::High), 3.0);
+    assert_eq!(severity_weight(&Severity::Medium), 2.0);
+    assert_eq!(severity_weight(&Severity::Low), 1.0);
+}
+
+#[test]
+fn test_load_findings_nonexistent_file() {
+    let findings = load_findings_from_report(std::path::Path::new("/nonexistent.json"));
+    assert!(!findings.is_empty(), "Should fall back to sample findings");
+}

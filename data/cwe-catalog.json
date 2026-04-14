@@ -111,7 +111,7 @@
     ],
     "parent_id": "CWE-20",
     "cwe_type": "Base",
-    "category": "configuration"
+    "category": "input-validation"
   },
   {
     "id": "CWE-16",
@@ -183,7 +183,8 @@
       "CWE-601"
     ],
     "cwe_type": "Class",
-    "category": "input-validation"
+    "category": "input-validation",
+    "parent_id": null
   },
   {
     "id": "CWE-22",
@@ -296,7 +297,10 @@
       "Restrict to relative paths",
       "Canonicalize",
       "Chroot jail"
-    ]
+    ],
+    "parent_id": "CWE-22",
+    "cwe_type": "Variant",
+    "category": "input-validation"
   },
   {
     "id": "CWE-59",
@@ -1052,7 +1056,10 @@
       "Validate XML against XSD",
       "Disable DTD processing",
       "Use JSON where possible"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-113",
@@ -1174,7 +1181,10 @@
       "Use memory-safe languages",
       "Bounds checking",
       "ASLR and stack canaries"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Class",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-120",
@@ -1199,7 +1209,10 @@
       "Safe string functions",
       "Bounds checking",
       "Memory-safe languages"
-    ]
+    ],
+    "parent_id": "CWE-119",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-125",
@@ -1225,7 +1238,10 @@
       "Bounds checking",
       "Safe memory APIs",
       "Memory-safe languages"
-    ]
+    ],
+    "parent_id": "CWE-119",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-138",
@@ -1334,7 +1350,10 @@
       "Test regex thoroughly",
       "Use regex analysis tools",
       "Limit input length"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-190",
@@ -1361,7 +1380,8 @@
       "Use larger data types"
     ],
     "parent_id": "CWE-682",
-    "cwe_type": "Base"
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-200",
@@ -1406,7 +1426,8 @@
     "azure_resources": [
       "Microsoft.Storage/storageAccounts",
       "Microsoft.KeyVault/vaults"
-    ]
+    ],
+    "parent_id": null
   },
   {
     "id": "CWE-201",
@@ -1487,7 +1508,10 @@
       "Generic error messages",
       "Structured logging",
       "Custom error handlers"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-213",
@@ -1512,7 +1536,10 @@
       "Harmonize access policies across components",
       "Implement uniform data classification",
       "Centralized policy management"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-215",
@@ -1566,7 +1593,10 @@
       "Store sensitive files outside web root",
       "Restrict direct file access via server config",
       "Use application-controlled file serving"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-223",
@@ -1592,7 +1622,10 @@
       "Log all security-relevant events",
       "Enable comprehensive diagnostic logging",
       "Implement centralized log management with alerting"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-235",
@@ -1617,7 +1650,10 @@
       "Reject requests with unexpected parameters",
       "Use strict parameter schemas",
       "Validate parameter count and names"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-248",
@@ -1643,7 +1679,10 @@
       "Implement global exception handlers",
       "Catch and handle all expected exceptions",
       "Fail securely on unhandled exceptions"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-250",
@@ -1705,7 +1744,10 @@
       "Check all return values",
       "Use compiler warnings for unchecked returns",
       "Implement error propagation patterns"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-255",
@@ -1732,7 +1774,10 @@
       "Use centralized credential management",
       "Implement credential rotation",
       "Store credentials in Azure Key Vault"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Class",
+    "category": "authentication"
   },
   {
     "id": "CWE-256",
@@ -1757,7 +1802,10 @@
       "Hash passwords with bcrypt/argon2",
       "Use secret management systems",
       "Never store plaintext passwords"
-    ]
+    ],
+    "parent_id": "CWE-255",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-257",
@@ -1783,7 +1831,10 @@
       "Use one-way hashing (bcrypt, argon2)",
       "Never encrypt passwords reversibly",
       "Salt all password hashes"
-    ]
+    ],
+    "parent_id": "CWE-255",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-259",
@@ -1811,7 +1862,10 @@
       "Use Azure Key Vault",
       "Environment variables",
       "Secret management systems"
-    ]
+    ],
+    "parent_id": "CWE-798",
+    "cwe_type": "Variant",
+    "category": "authentication"
   },
   {
     "id": "CWE-260",
@@ -1836,7 +1890,10 @@
       "Use secret management services",
       "Encrypt sensitive configuration",
       "Inject secrets via environment variables"
-    ]
+    ],
+    "parent_id": "CWE-522",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-261",
@@ -1861,7 +1918,10 @@
       "Use bcrypt/argon2 for passwords",
       "Never use base64/encoding as protection",
       "Follow OWASP password storage guidelines"
-    ]
+    ],
+    "parent_id": "CWE-310",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-264",
@@ -1888,7 +1948,10 @@
       "Implement least privilege",
       "Use role-based access control",
       "Regular permission audits"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Class",
+    "category": "access-control"
   },
   {
     "id": "CWE-266",
@@ -1978,7 +2041,10 @@
       "Drop privileges as soon as possible",
       "Separate privileged and unprivileged code",
       "Verify privilege state after dropping"
-    ]
+    ],
+    "parent_id": "CWE-269",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-272",
@@ -2003,7 +2069,10 @@
       "Apply least privilege everywhere",
       "Regular permission reviews",
       "Automated policy enforcement"
-    ]
+    ],
+    "parent_id": "CWE-269",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-275",
@@ -2028,7 +2097,10 @@
       "Implement restrictive default permissions",
       "Audit resource permissions regularly",
       "Automate permission enforcement"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-276",
@@ -2088,7 +2160,10 @@
       "Fail securely when privileges are insufficient",
       "Log privilege failures",
       "Implement proper error handling for access denials"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-284",
@@ -2136,7 +2211,8 @@
       "Microsoft.Network/networkSecurityGroups",
       "Microsoft.Web/sites",
       "Microsoft.Web/serverfarms"
-    ]
+    ],
+    "parent_id": null
   },
   {
     "id": "CWE-285",
@@ -2271,7 +2347,10 @@
       "Use cryptographic authentication",
       "Do not rely on IP-based trust",
       "Implement mutual TLS"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-294",
@@ -2298,7 +2377,10 @@
       "Use nonces and timestamps in auth tokens",
       "Implement token binding",
       "Short token lifetimes"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-295",
@@ -2359,7 +2441,10 @@
       "Validate full certificate chain including intermediates",
       "Pin trusted root CAs",
       "Reject self-signed certificates in production"
-    ]
+    ],
+    "parent_id": "CWE-295",
+    "cwe_type": "Variant",
+    "category": "web-security"
   },
   {
     "id": "CWE-297",
@@ -2413,7 +2498,10 @@
       "Use authenticated and encrypted channels",
       "Implement mutual TLS",
       "Verify endpoint identity"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Class",
+    "category": "web-security"
   },
   {
     "id": "CWE-302",
@@ -2438,7 +2526,10 @@
       "Never trust client-side data for auth decisions",
       "Use server-side session management",
       "Implement cryptographic integrity checks"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-304",
@@ -2463,7 +2554,10 @@
       "Implement complete multi-step authentication",
       "Verify all authentication factors",
       "Test the entire authentication flow"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-306",
@@ -2598,7 +2692,8 @@
     "azure_resources": [
       "Microsoft.KeyVault/vaults",
       "Microsoft.Storage/storageAccounts"
-    ]
+    ],
+    "parent_id": null
   },
   {
     "id": "CWE-311",
@@ -2696,7 +2791,10 @@
       "Encrypt sensitive data at rest",
       "Use Azure Key Vault for secrets",
       "Implement file-level encryption"
-    ]
+    ],
+    "parent_id": "CWE-312",
+    "cwe_type": "Variant",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-315",
@@ -2721,7 +2819,10 @@
       "Encrypt sensitive cookie data",
       "Avoid storing sensitive data in cookies",
       "Use server-side sessions"
-    ]
+    ],
+    "parent_id": "CWE-312",
+    "cwe_type": "Variant",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-316",
@@ -2746,7 +2847,10 @@
       "Clear sensitive data from memory after use",
       "Use secure memory allocation",
       "Encrypt sensitive data in memory"
-    ]
+    ],
+    "parent_id": "CWE-312",
+    "cwe_type": "Variant",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-319",
@@ -2806,7 +2910,10 @@
       "Key management systems",
       "HSMs",
       "Rotate keys via automation"
-    ]
+    ],
+    "parent_id": "CWE-798",
+    "cwe_type": "Variant",
+    "category": "authentication"
   },
   {
     "id": "CWE-322",
@@ -2831,7 +2938,10 @@
       "Authenticate entities before key exchange",
       "Use authenticated key agreement protocols",
       "Implement mutual TLS"
-    ]
+    ],
+    "parent_id": "CWE-320",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-323",
@@ -2856,7 +2966,10 @@
       "Generate unique nonces per operation",
       "Implement proper key rotation",
       "Use cryptographic libraries that enforce uniqueness"
-    ]
+    ],
+    "parent_id": "CWE-320",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-324",
@@ -2913,7 +3026,10 @@
       "Follow complete cryptographic protocol specifications",
       "Use high-level crypto APIs",
       "Perform cryptographic code review"
-    ]
+    ],
+    "parent_id": "CWE-310",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-326",
@@ -3036,7 +3152,10 @@
       "Use cryptographically random IVs",
       "Consider GCM mode instead of CBC",
       "Use secure random number generators"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-330",
@@ -3096,7 +3215,10 @@
       "Use CSPRNG",
       "Sufficient seed entropy",
       "Follow NIST SP 800-90"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-335",
@@ -3121,7 +3243,10 @@
       "Use system entropy sources for seeding",
       "Avoid fixed or time-based seeds",
       "Use cryptographically secure PRNGs"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-336",
@@ -3146,7 +3271,10 @@
       "Use unique seeds per instance",
       "Derive seeds from secure entropy",
       "Implement proper seed management"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-337",
@@ -3171,7 +3299,10 @@
       "Use cryptographic entropy sources",
       "Avoid predictable seed values",
       "Use OS-provided secure random generators"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-338",
@@ -3228,7 +3359,10 @@
       "Use seeds with at least 128 bits of entropy",
       "Use cryptographic PRNGs",
       "Avoid custom PRNG implementations"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-340",
@@ -3253,7 +3387,10 @@
       "Use cryptographically secure random generators",
       "Implement UUIDs for identifiers",
       "Avoid sequential or time-based identifiers"
-    ]
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-345",
@@ -3400,7 +3537,10 @@
       "Implement checksums/hashes",
       "Digital signatures",
       "Immutable audit logs"
-    ]
+    ],
+    "parent_id": "CWE-345",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-354",
@@ -3425,7 +3565,10 @@
       "Use constant-time comparison",
       "Validate check source",
       "Protect integrity keys"
-    ]
+    ],
+    "parent_id": "CWE-345",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-359",
@@ -3452,7 +3595,10 @@
       "Data classification and labeling",
       "PII minimization",
       "Privacy-by-design"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Class",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-362",
@@ -3479,7 +3625,10 @@
       "Proper locking mechanisms",
       "Atomic operations",
       "Transactional resource access"
-    ]
+    ],
+    "parent_id": "CWE-691",
+    "cwe_type": "Class",
+    "category": "concurrency"
   },
   {
     "id": "CWE-367",
@@ -3504,7 +3653,10 @@
       "Atomic operations",
       "File locking",
       "Minimize check-use gap"
-    ]
+    ],
+    "parent_id": "CWE-362",
+    "cwe_type": "Base",
+    "category": "concurrency"
   },
   {
     "id": "CWE-377",
@@ -3529,7 +3681,10 @@
       "Use mkstemp or equivalent secure APIs",
       "Set restrictive permissions on temp files",
       "Use secure temporary directories"
-    ]
+    ],
+    "parent_id": "CWE-362",
+    "cwe_type": "Base",
+    "category": "concurrency"
   },
   {
     "id": "CWE-384",
@@ -3582,7 +3737,10 @@
       "Check all error returns",
       "Fail securely",
       "Comprehensive error handling"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-395",
@@ -3607,7 +3765,10 @@
       "Use explicit null checks",
       "Adopt null-safety language features",
       "Apply defensive programming patterns"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-396",
@@ -3632,7 +3793,10 @@
       "Catch specific exception types",
       "Handle each error condition appropriately",
       "Log and rethrow unknown exceptions"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-397",
@@ -3657,7 +3821,10 @@
       "Declare specific exception types",
       "Document exception conditions",
       "Use custom exception hierarchies"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-400",
@@ -3721,7 +3888,10 @@
       "Clear sensitive data during domain transitions",
       "Implement proper resource cleanup",
       "Validate data boundaries"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-416",
@@ -3747,7 +3917,10 @@
       "Memory-safe languages",
       "Smart pointers",
       "Null after free"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-419",
@@ -3773,7 +3946,10 @@
       "Encrypt all communications with TLS",
       "Implement certificate validation",
       "Use authenticated channels"
-    ]
+    ],
+    "parent_id": "CWE-311",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-421",
@@ -3797,7 +3973,10 @@
       "Synchronized access",
       "Channel isolation",
       "Transactional operations"
-    ]
+    ],
+    "parent_id": "CWE-362",
+    "cwe_type": "Base",
+    "category": "concurrency"
   },
   {
     "id": "CWE-425",
@@ -3823,7 +4002,10 @@
       "Implement authorization on all resources",
       "Use indirect object references",
       "Access control on all handlers"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-426",
@@ -3848,7 +4030,10 @@
       "Use absolute paths for resource loading",
       "Validate search path entries",
       "Restrict write access to search path directories"
-    ]
+    ],
+    "parent_id": "CWE-669",
+    "cwe_type": "Variant",
+    "category": "api-abuse"
   },
   {
     "id": "CWE-430",
@@ -3873,7 +4058,10 @@
       "Validate handler-to-resource mappings",
       "Use explicit handler registration",
       "Test handler routing"
-    ]
+    ],
+    "parent_id": "CWE-691",
+    "cwe_type": "Base",
+    "category": "concurrency"
   },
   {
     "id": "CWE-434",
@@ -3927,7 +4115,10 @@
       "Standardize data interpretation",
       "Use strict parsers",
       "Validate at each boundary"
-    ]
+    ],
+    "parent_id": "CWE-707",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-441",
@@ -3959,7 +4150,8 @@
     "children": [
       "CWE-918"
     ],
-    "cwe_type": "Base"
+    "cwe_type": "Base",
+    "category": "api-abuse"
   },
   {
     "id": "CWE-444",
@@ -3984,7 +4176,10 @@
       "Normalize HTTP parsing across components",
       "Use HTTP/2",
       "Reject ambiguous requests"
-    ]
+    ],
+    "parent_id": "CWE-436",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-451",
@@ -4015,7 +4210,8 @@
     "children": [
       "CWE-1021"
     ],
-    "cwe_type": "Base"
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-470",
@@ -4040,7 +4236,10 @@
       "Allowlist permitted classes",
       "Avoid reflection with user input",
       "Sandboxing"
-    ]
+    ],
+    "parent_id": "CWE-913",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-471",
@@ -4066,7 +4265,10 @@
       "Server-side state management",
       "Integrity checks on data",
       "Dont trust client-side data"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-472",
@@ -4118,7 +4320,10 @@
       "Null checks before dereference",
       "Option/Result types",
       "Static analysis tools"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-489",
@@ -4177,7 +4382,10 @@
       "Verify digital signatures on downloads",
       "Use package manager integrity checks",
       "Pin dependency versions"
-    ]
+    ],
+    "parent_id": "CWE-669",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-497",
@@ -4202,7 +4410,10 @@
       "Suppress detailed error information in production",
       "Use generic error messages",
       "Implement proper error handling"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-501",
@@ -4227,7 +4438,10 @@
       "Validate at all trust boundaries",
       "Defense in depth",
       "Data classification"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-502",
@@ -4281,7 +4495,10 @@
       "Minimize use of impersonation",
       "Restrict impersonation scope",
       "Use least-privilege service accounts"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-521",
@@ -4373,7 +4590,10 @@
       "TLS for all credential transport",
       "HSTS enforcement",
       "Prevent HTTP fallback"
-    ]
+    ],
+    "parent_id": "CWE-311",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-525",
@@ -4398,7 +4618,10 @@
       "Set Cache-Control: no-store for sensitive pages",
       "Use Pragma: no-cache headers",
       "Clear sensitive data from DOM"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-526",
@@ -4423,7 +4646,10 @@
       "Use secret management services",
       "Inject secrets at runtime",
       "Restrict process listing permissions"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-532",
@@ -4482,7 +4708,10 @@
       "Customize error pages",
       "Sanitize exception messages",
       "Log detailed errors server-side only"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-538",
@@ -4538,7 +4767,10 @@
       "Use session cookies for sensitive data",
       "Encrypt cookie contents",
       "Set appropriate cookie lifetimes"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-540",
@@ -4563,7 +4795,10 @@
       "Use secret management services",
       "Code review for embedded secrets",
       "Automated secret scanning in CI"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-541",
@@ -4588,7 +4823,10 @@
       "Store include files outside web root",
       "Use proper access controls on includes",
       "Move sensitive data to secret stores"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-547",
@@ -4613,7 +4851,10 @@
       "Externalize security-relevant constants",
       "Use configuration management",
       "Implement proper secret rotation"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-548",
@@ -4638,7 +4879,10 @@
       "Disable directory listing",
       "Add index files to directories",
       "Configure web server to deny directory browsing"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-552",
@@ -4664,7 +4908,10 @@
       "Disable public access by default",
       "Use private endpoints",
       "Regular exposure scanning"
-    ]
+    ],
+    "parent_id": "CWE-668",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-564",
@@ -4690,7 +4937,10 @@
       "Use parameterized HQL/Criteria queries",
       "Validate input before ORM operations",
       "Use named parameters in Hibernate queries"
-    ]
+    ],
+    "parent_id": "CWE-89",
+    "cwe_type": "Variant",
+    "category": "injection"
   },
   {
     "id": "CWE-565",
@@ -4715,7 +4965,10 @@
       "Validate cookie integrity server-side",
       "Use signed cookies",
       "Session management best practices"
-    ]
+    ],
+    "parent_id": "CWE-784",
+    "cwe_type": "Variant",
+    "category": "web-security"
   },
   {
     "id": "CWE-566",
@@ -4740,7 +4993,10 @@
       "Use server-managed identifiers for authorization",
       "Implement indirect reference maps",
       "Verify ownership server-side"
-    ]
+    ],
+    "parent_id": "CWE-863",
+    "cwe_type": "Variant",
+    "category": "access-control"
   },
   {
     "id": "CWE-579",
@@ -4765,7 +5021,10 @@
       "Ensure all session objects are serializable",
       "Use lightweight session data",
       "Implement proper session management"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-598",
@@ -4790,7 +5049,10 @@
       "Use POST for sensitive data",
       "Avoid putting secrets in URL parameters",
       "Implement proper HTTP method selection"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-601",
@@ -4843,7 +5105,10 @@
       "Enforce all controls server-side",
       "Client checks are UX only",
       "Never trust client validation"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-610",
@@ -4873,7 +5138,8 @@
     "children": [
       "CWE-441"
     ],
-    "cwe_type": "Class"
+    "cwe_type": "Class",
+    "category": "api-abuse"
   },
   {
     "id": "CWE-611",
@@ -4989,7 +5255,10 @@
       "Require current password for changes",
       "Verify identity before credential changes",
       "Notify user of changes"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-639",
@@ -5022,7 +5291,10 @@
       "Use short-lived tokens with audience validation",
       "Enable managed identity credential rotation",
       "Monitor for token replay"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-640",
@@ -5047,7 +5319,10 @@
       "Use secure random tokens for reset",
       "Time-limit reset tokens",
       "Require identity verification"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-641",
@@ -5072,7 +5347,10 @@
       "Sanitize file names",
       "Use system-generated names",
       "Restrict characters"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-642",
@@ -5097,7 +5375,10 @@
       "Store critical state server-side",
       "Implement integrity checks on state",
       "Use cryptographic signing for state data"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-643",
@@ -5124,7 +5405,10 @@
       "Parameterize XPath queries",
       "Escape special XML characters",
       "Input validation and allowlisting"
-    ]
+    ],
+    "parent_id": "CWE-91",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-644",
@@ -5149,7 +5433,10 @@
       "Sanitize all header values",
       "Use framework APIs",
       "Response header validation"
-    ]
+    ],
+    "parent_id": "CWE-116",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-646",
@@ -5174,7 +5461,10 @@
       "Validate file content via magic bytes",
       "Use content-type validation",
       "Rename uploaded files"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-650",
@@ -5199,7 +5489,10 @@
       "Enforce allowed HTTP methods server-side",
       "Reject unexpected methods",
       "Implement method-based access controls"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-651",
@@ -5224,7 +5517,10 @@
       "Restrict WSDL access",
       "Remove sensitive details from public WSDL",
       "Use authentication for WSDL endpoints"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-652",
@@ -5249,7 +5545,10 @@
       "Parameterize XQuery expressions",
       "Validate and sanitize inputs",
       "Use prepared XQuery statements"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-653",
@@ -5275,7 +5574,10 @@
       "Network segmentation",
       "Separate subscriptions per tenant",
       "Azure Private Endpoints"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "api-abuse"
   },
   {
     "id": "CWE-656",
@@ -5300,7 +5602,10 @@
       "Implement proper security controls",
       "Use defense in depth",
       "Do not rely on hidden interfaces"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-657",
@@ -5325,7 +5630,10 @@
       "Follow OWASP secure design principles",
       "Implement defense in depth",
       "Apply least privilege throughout"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-668",
@@ -5352,7 +5660,10 @@
       "Restrict resource access to intended scope",
       "Private endpoints",
       "Azure Private Link"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Class",
+    "category": "resource-management"
   },
   {
     "id": "CWE-669",
@@ -5383,7 +5694,8 @@
       "CWE-434",
       "CWE-829"
     ],
-    "cwe_type": "Class"
+    "cwe_type": "Class",
+    "category": "resource-management"
   },
   {
     "id": "CWE-671",
@@ -5408,7 +5720,10 @@
       "Provide configurable security settings",
       "Azure Policy custom definitions",
       "Infrastructure as Code"
-    ]
+    ],
+    "parent_id": "CWE-691",
+    "cwe_type": "Class",
+    "category": "concurrency"
   },
   {
     "id": "CWE-693",
@@ -5446,7 +5761,9 @@
       "Microsoft.Network/networkSecurityGroups",
       "Microsoft.Web/sites",
       "Microsoft.Web/serverfarms"
-    ]
+    ],
+    "parent_id": null,
+    "category": "web-security"
   },
   {
     "id": "CWE-706",
@@ -5504,7 +5821,10 @@
       "Use TLS for all communications",
       "Enforce HTTPS",
       "Certificate validation"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Class",
+    "category": "configuration"
   },
   {
     "id": "CWE-732",
@@ -5562,7 +5882,10 @@
       "Check all return values",
       "Fail securely on errors",
       "Comprehensive exception handling"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Class",
+    "category": "error-handling"
   },
   {
     "id": "CWE-755",
@@ -5587,7 +5910,10 @@
       "Handle all exceptional conditions",
       "Fail securely",
       "Implement comprehensive error handling"
-    ]
+    ],
+    "parent_id": "CWE-703",
+    "cwe_type": "Class",
+    "category": "error-handling"
   },
   {
     "id": "CWE-756",
@@ -5612,7 +5938,10 @@
       "Implement custom error pages",
       "Suppress server information",
       "Return generic error messages"
-    ]
+    ],
+    "parent_id": "CWE-755",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-757",
@@ -5637,7 +5966,10 @@
       "Enforce minimum algorithm strength",
       "Disable weak cipher suites",
       "Use TLS 1.3 where possible"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-759",
@@ -5662,7 +5994,10 @@
       "Always salt password hashes",
       "Use bcrypt, scrypt, or argon2",
       "Use unique salts per hash"
-    ]
+    ],
+    "parent_id": "CWE-916",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-760",
@@ -5687,7 +6022,10 @@
       "Use cryptographically random salts",
       "Generate unique salt per entry",
       "Use password hashing libraries"
-    ]
+    ],
+    "parent_id": "CWE-916",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-770",
@@ -5771,7 +6109,10 @@
       "Log all authentication events",
       "Enable Azure diagnostic logging",
       "Implement SIEM with alerting"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "error-handling"
   },
   {
     "id": "CWE-779",
@@ -5796,7 +6137,10 @@
       "Log only necessary events",
       "Implement log levels",
       "Automated log scrubbing"
-    ]
+    ],
+    "parent_id": "CWE-400",
+    "cwe_type": "Base",
+    "category": "resource-management"
   },
   {
     "id": "CWE-780",
@@ -5821,7 +6165,10 @@
       "Use RSA-OAEP for encryption",
       "Migrate from PKCS#1 v1.5 padding",
       "Follow cryptographic best practices"
-    ]
+    ],
+    "parent_id": "CWE-327",
+    "cwe_type": "Variant",
+    "category": "crypto"
   },
   {
     "id": "CWE-784",
@@ -5846,7 +6193,10 @@
       "Signed cookies",
       "Server-side state",
       "Integrity validation"
-    ]
+    ],
+    "parent_id": "CWE-807",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-787",
@@ -5872,7 +6222,10 @@
       "Bounds checking",
       "Memory-safe languages",
       "Safe APIs"
-    ]
+    ],
+    "parent_id": "CWE-119",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-789",
@@ -5897,7 +6250,10 @@
       "Validate allocation sizes",
       "Set maximum limits",
       "Graceful failure"
-    ]
+    ],
+    "parent_id": "CWE-770",
+    "cwe_type": "Variant",
+    "category": "resource-management"
   },
   {
     "id": "CWE-798",
@@ -5962,7 +6318,10 @@
       "Rate limiting on all endpoints",
       "Progressive penalties",
       "API gateway throttling"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-807",
@@ -5987,7 +6346,10 @@
       "Validate all inputs used in security decisions",
       "Use server-side trusted data",
       "Implement cryptographic integrity checks"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-818",
@@ -6012,7 +6374,10 @@
       "Enforce TLS 1.2 or higher",
       "Use strong cipher suites",
       "Implement certificate pinning where appropriate"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-825",
@@ -6037,7 +6402,10 @@
       "Memory-safe languages",
       "Pointer nulling after free",
       "Lifetime tracking"
-    ]
+    ],
+    "parent_id": "CWE-119",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-829",
@@ -6069,7 +6437,8 @@
     "children": [
       "CWE-830"
     ],
-    "cwe_type": "Class"
+    "cwe_type": "Class",
+    "category": "web-security"
   },
   {
     "id": "CWE-830",
@@ -6097,7 +6466,8 @@
       "Assess third-party vendor security"
     ],
     "parent_id": "CWE-829",
-    "cwe_type": "Base"
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-840",
@@ -6122,7 +6492,10 @@
       "Validate complete business workflows",
       "Implement server-side workflow enforcement",
       "Test edge cases in business processes"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-841",
@@ -6147,7 +6520,10 @@
       "Implement server-side workflow state management",
       "Enforce step ordering",
       "Validate state transitions"
-    ]
+    ],
+    "parent_id": "CWE-691",
+    "cwe_type": "Base",
+    "category": "concurrency"
   },
   {
     "id": "CWE-843",
@@ -6172,7 +6548,10 @@
       "Strong typing",
       "Runtime type checks",
       "Memory-safe languages"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "memory-safety"
   },
   {
     "id": "CWE-862",
@@ -6279,7 +6658,8 @@
     "children": [
       "CWE-502"
     ],
-    "cwe_type": "Class"
+    "cwe_type": "Class",
+    "category": "api-abuse"
   },
   {
     "id": "CWE-915",
@@ -6304,7 +6684,10 @@
       "Use allowlists for assignable properties",
       "DTO pattern",
       "Input validation"
-    ]
+    ],
+    "parent_id": "CWE-913",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-916",
@@ -6329,7 +6712,10 @@
       "Use bcrypt/scrypt/argon2 for passwords",
       "Use SHA-256+ for integrity",
       "Follow NIST guidelines"
-    ]
+    ],
+    "parent_id": "CWE-328",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-917",
@@ -6355,7 +6741,10 @@
       "Avoid user input in expression language",
       "Use parameterized expressions",
       "Implement strict input validation"
-    ]
+    ],
+    "parent_id": "CWE-94",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-918",
@@ -6447,7 +6836,10 @@
       "Use explicit intents for sensitive communication",
       "Set exported=false on sensitive components",
       "Validate intent sources"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-937",
@@ -6474,7 +6866,9 @@
       "Pin base image versions",
       "Regular dependency updates"
     ],
-    "cwe_type": "Category"
+    "cwe_type": "Category",
+    "parent_id": null,
+    "category": "code-quality"
   },
   {
     "id": "CWE-940",
@@ -6499,7 +6893,10 @@
       "Authenticate communication sources",
       "Implement mutual TLS",
       "Verify certificates and identities"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-942",
@@ -6524,7 +6921,10 @@
       "Restrictive CORS policies",
       "Explicit origin allowlists",
       "Avoid wildcard origins"
-    ]
+    ],
+    "parent_id": "CWE-346",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-943",
@@ -6554,7 +6954,10 @@
     "azure_resources": [
       "Microsoft.Sql/servers",
       "Microsoft.Sql/servers/databases"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-999",
@@ -6579,7 +6982,10 @@
       "Map to current CWE entries",
       "Use latest CWE version",
       "Follow CWE migration guidance"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-1004",
@@ -6632,7 +7038,10 @@
       "Register similar domain names",
       "Implement DMARC/DKIM/SPF",
       "User awareness training"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-1021",
@@ -6687,7 +7096,9 @@
       "Disable unnecessary features",
       "Automate configuration management"
     ],
-    "cwe_type": "Category"
+    "cwe_type": "Category",
+    "parent_id": null,
+    "category": "code-quality"
   },
   {
     "id": "CWE-1035",
@@ -6713,7 +7124,9 @@
       "Monitor vulnerability databases",
       "Software bill of materials"
     ],
-    "cwe_type": "Category"
+    "cwe_type": "Category",
+    "parent_id": null,
+    "category": "code-quality"
   },
   {
     "id": "CWE-1103",
@@ -6737,7 +7150,10 @@
       "Use platform-agnostic abstractions",
       "Container-based deployment",
       "Multi-cloud testing"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-1104",
@@ -6763,7 +7179,9 @@
       "Monitor component lifecycle",
       "Use actively maintained alternatives"
     ],
-    "cwe_type": "Category"
+    "cwe_type": "Category",
+    "parent_id": null,
+    "category": "code-quality"
   },
   {
     "id": "CWE-1173",
@@ -6933,7 +7351,10 @@
       "Prefix cells with single quote",
       "Sanitize special characters in CSV output",
       "Use safe export libraries"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-1270",
@@ -6959,7 +7380,10 @@
       "Use secure random token generation",
       "Validate token scope and lifetime",
       "Implement token binding"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-1275",
@@ -7012,7 +7436,10 @@
       "Disable unused interfaces",
       "Authenticate all management access",
       "Network segmentation for IoT"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-1333",
@@ -7038,7 +7465,10 @@
       "Use linear-time regex engines",
       "Set regex timeouts",
       "Validate regex complexity"
-    ]
+    ],
+    "parent_id": "CWE-185",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-1395",
@@ -7064,6 +7494,9 @@
       "Automated dependency patching",
       "Pin and audit all dependencies",
       "Regular vulnerability scanning"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   }
 ]
