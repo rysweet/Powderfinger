@@ -179,6 +179,11 @@ pub enum OwaspAction {
         #[arg(short, long, default_value = "generate")]
         action: String,
     },
+    /// Query OWASP Benchmark v1.2 test cases by CWE or category
+    Benchmark {
+        /// CWE ID or category name to search for
+        query: String,
+    },
 }
 
 #[derive(Subcommand)]
