@@ -1,24 +1,15 @@
 //! Scanner rule catalog — CWE-based rules for Azure resource analysis.
 //!
 //! Each rule targets specific Azure resource types and checks properties
-//! for security misconfigurations. Rules match both Terraform-style names
-//! and Azure ARM resource type strings.
+//! for security misconfigurations.
 
 use crate::scanner::{PropertyCheck, ScanRule};
-use crate::scanner_rules_api;
-use crate::scanner_rules_cache;
-use crate::scanner_rules_container;
-use crate::scanner_rules_cosmos;
-use crate::scanner_rules_crypto;
-use crate::scanner_rules_ext;
-use crate::scanner_rules_iam;
-use crate::scanner_rules_identity;
-use crate::scanner_rules_messaging;
-use crate::scanner_rules_monitoring;
-use crate::scanner_rules_network;
-use crate::scanner_rules_sql;
-use crate::scanner_rules_storage_ext;
-use crate::scanner_rules_webapp;
+use crate::{
+    scanner_rules_api, scanner_rules_cache, scanner_rules_container, scanner_rules_cosmos,
+    scanner_rules_crypto, scanner_rules_ext, scanner_rules_iam, scanner_rules_identity,
+    scanner_rules_messaging, scanner_rules_monitoring, scanner_rules_network, scanner_rules_sql,
+    scanner_rules_storage_ext, scanner_rules_webapp,
+};
 use pf_types::weakness::Severity;
 
 /// Build the complete rule catalog.
@@ -374,6 +365,32 @@ mod tests {
                 !rule.resource_type_patterns.is_empty(),
                 "Rule {} has empty patterns",
                 rule.title
+            );
+        }
+    }
+
+    #[test]
+    fn test_no_duplicate_titles() {
+        let rules = default_rules();
+        let mut seen = std::collections::HashSet::new();
+        for rule in &rules {
+            assert!(
+                seen.insert(rule.title),
+                "Duplicate rule title: {}",
+                rule.title
+            );
+        }
+    }
+
+    #[test]
+    fn test_cwe_ids_valid_format() {
+        for rule in &default_rules() {
+            assert!(rule.cwe_id.starts_with("CWE-"), "Missing CWE- prefix: {}", rule.cwe_id);
+            let num = &rule.cwe_id[4..];
+            assert!(
+                num.chars().all(|c| c.is_ascii_digit()) && !num.is_empty(),
+                "Invalid CWE ID: {}",
+                rule.cwe_id
             );
         }
     }
