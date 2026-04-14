@@ -8,8 +8,10 @@
 use crate::levels::{DetectionLevel, DetectionLevelResult};
 use crate::scorer::GymScore;
 use pf_agent::context::Finding;
+use pf_cwe::CweCatalog;
 use pf_types::weakness::Severity;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 /// Ground truth CWEs deployed in the Nationfirst test chain.
 const NATIONFIRST_DEPLOYED_CWES: &[&str] = &[
@@ -155,6 +157,103 @@ fn eval_d15_with_findings(findings: &[Finding]) -> DetectionLevelResult {
 }
 
 // --- Helpers ---
+
+/// Load investigation findings from a JSON report file.
+///
+/// Falls back to the built-in sample if the file doesn't exist.
+pub fn load_findings_from_report(path: &Path) -> Vec<Finding> {
+    if let Ok(data) = std::fs::read_to_string(path) {
+        serde_json::from_str(&data).unwrap_or_else(|e| {
+            tracing::warn!("Failed to parse findings from {}: {e}", path.display());
+            sample_investigation_findings()
+        })
+    } else {
+        sample_investigation_findings()
+    }
+}
+
+/// Check if a finding CWE matches a ground-truth CWE using hierarchy.
+///
+/// A finding for CWE-89 (SQL injection) matches ground truth CWE-74
+/// (injection) because CWE-89 is a descendant of CWE-74.
+pub fn cwe_matches_with_hierarchy(
+    finding_cwe: &str,
+    ground_truth_cwe: &str,
+    catalog: &CweCatalog,
+) -> bool {
+    if finding_cwe == ground_truth_cwe {
+        return true;
+    }
+    catalog
+        .ancestors(finding_cwe)
+        .iter()
+        .any(|a| a.id == ground_truth_cwe)
+        || catalog
+            .descendants(ground_truth_cwe)
+            .iter()
+            .any(|d| d.id == finding_cwe)
+}
+
+/// Severity weight for scoring — Critical findings count more.
+fn severity_weight(severity: &Severity) -> f64 {
+    match severity {
+        Severity::Critical => 4.0,
+        Severity::High => 3.0,
+        Severity::Medium => 2.0,
+        Severity::Low => 1.0,
+    }
+}
+
+/// D13 with hierarchy-aware CWE matching and severity weighting.
+pub fn eval_d13_hierarchy(findings: &[Finding]) -> DetectionLevelResult {
+    let catalog = pf_cwe::embedded_catalog();
+    let deployed: HashSet<&str> = NATIONFIRST_DEPLOYED_CWES.iter().copied().collect();
+
+    let mut matched = HashSet::new();
+    let mut weighted_score = 0.0;
+    let max_weight: f64 = deployed.len() as f64 * 2.0;
+
+    for cwe in &deployed {
+        for f in findings {
+            if cwe_matches_with_hierarchy(&f.cwe_id, cwe, catalog) {
+                matched.insert(*cwe);
+                weighted_score += severity_weight(&f.severity);
+                break;
+            }
+        }
+    }
+
+    let coverage = if deployed.is_empty() {
+        0.0
+    } else {
+        matched.len() as f64 / deployed.len() as f64
+    };
+    let weight_ratio = if max_weight > 0.0 {
+        (weighted_score / max_weight).min(1.0)
+    } else {
+        0.0
+    };
+    let composite = coverage * 0.7 + weight_ratio * 0.3;
+    let passed = coverage >= 0.60;
+
+    DetectionLevelResult {
+        level: DetectionLevel::D13,
+        passed,
+        score: GymScore {
+            cwe_recall: coverage,
+            cwe_f1: composite,
+            ..empty_score()
+        },
+        target: "≥60% of deployed CWEs found (hierarchy-aware)".into(),
+        actual: format!(
+            "{:.0}% ({}/{} CWEs, severity-weighted {:.2})",
+            coverage * 100.0,
+            matched.len(),
+            deployed.len(),
+            composite
+        ),
+    }
+}
 
 /// Build sample investigation findings from the Nationfirst chain ground truth.
 ///

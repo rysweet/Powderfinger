@@ -12,6 +12,8 @@ pub(crate) mod embedded_data_4;
 pub mod graph;
 pub mod hierarchy;
 pub(crate) mod hierarchy_data;
+pub(crate) mod hierarchy_data_azure;
+pub(crate) mod hierarchy_data_ext;
 pub mod search;
 pub mod types;
 
