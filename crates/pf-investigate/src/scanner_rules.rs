@@ -5,9 +5,19 @@
 //! and Azure ARM resource type strings.
 
 use crate::scanner::{PropertyCheck, ScanRule};
+use crate::scanner_rules_api;
+use crate::scanner_rules_cache;
+use crate::scanner_rules_container;
+use crate::scanner_rules_cosmos;
 use crate::scanner_rules_crypto;
 use crate::scanner_rules_ext;
 use crate::scanner_rules_iam;
+use crate::scanner_rules_identity;
+use crate::scanner_rules_messaging;
+use crate::scanner_rules_monitoring;
+use crate::scanner_rules_network;
+use crate::scanner_rules_sql;
+use crate::scanner_rules_storage_ext;
 use crate::scanner_rules_webapp;
 use pf_types::weakness::Severity;
 
@@ -21,6 +31,16 @@ pub fn default_rules() -> Vec<ScanRule> {
     rules.extend(scanner_rules_webapp::webapp_rules());
     rules.extend(scanner_rules_crypto::crypto_rules());
     rules.extend(scanner_rules_iam::iam_rules());
+    rules.extend(scanner_rules_sql::sql_rules());
+    rules.extend(scanner_rules_cosmos::cosmos_rules());
+    rules.extend(scanner_rules_container::container_rules());
+    rules.extend(scanner_rules_cache::cache_rules());
+    rules.extend(scanner_rules_messaging::messaging_rules());
+    rules.extend(scanner_rules_api::api_rules());
+    rules.extend(scanner_rules_network::network_ext_rules());
+    rules.extend(scanner_rules_identity::identity_ext_rules());
+    rules.extend(scanner_rules_monitoring::monitoring_rules());
+    rules.extend(scanner_rules_storage_ext::storage_ext_rules());
     rules
 }
 
@@ -317,7 +337,11 @@ mod tests {
     #[test]
     fn test_rule_count() {
         let rules = default_rules();
-        assert!(rules.len() >= 35, "expected 35+ rules, got {}", rules.len());
+        assert!(
+            rules.len() >= 100,
+            "expected 100+ rules, got {}",
+            rules.len()
+        );
     }
 
     #[test]
@@ -337,8 +361,8 @@ mod tests {
         let rules = default_rules();
         let cwe_ids: std::collections::HashSet<_> = rules.iter().map(|r| r.cwe_id).collect();
         assert!(
-            cwe_ids.len() >= 20,
-            "expected 20+ unique CWEs, got {}",
+            cwe_ids.len() >= 50,
+            "expected 50+ unique CWEs, got {}",
             cwe_ids.len()
         );
     }
