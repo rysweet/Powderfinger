@@ -36,6 +36,10 @@ impl CweCatalog {
         self.entries.get(cwe_id)
     }
 
+    pub fn get_mut(&mut self, cwe_id: &str) -> Option<&mut CweEntry> {
+        self.entries.get_mut(cwe_id)
+    }
+
     pub fn insert(&mut self, entry: CweEntry) {
         self.entries.insert(entry.id.clone(), entry);
     }

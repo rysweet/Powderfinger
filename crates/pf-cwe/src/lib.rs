@@ -1,4 +1,7 @@
 //! CWE knowledge graph and MITRE integration for Powderfinger.
+//!
+//! Provides a structured CWE catalog with hierarchy traversal,
+//! Azure resource mappings, and category-based queries.
 
 pub mod catalog;
 pub mod embedded;
@@ -6,6 +9,9 @@ pub(crate) mod embedded_data;
 pub(crate) mod embedded_data_2;
 pub(crate) mod embedded_data_3;
 pub(crate) mod embedded_data_4;
+pub mod graph;
+pub mod hierarchy;
+pub(crate) mod hierarchy_data;
 pub mod search;
 pub mod types;
 

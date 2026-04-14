@@ -9,8 +9,9 @@ use crate::embedded_data;
 use crate::embedded_data_2;
 use crate::embedded_data_3;
 use crate::embedded_data_4;
+use crate::hierarchy;
 
-/// Global, lazily-initialized embedded catalog.
+/// Global, lazily-initialized embedded catalog with hierarchy enrichment.
 /// The expect() calls are acceptable here because the JSON is compile-time
 /// embedded data. If it's malformed, that's a build bug caught by tests.
 static EMBEDDED: LazyLock<CweCatalog> = LazyLock::new(|| {
@@ -18,12 +19,13 @@ static EMBEDDED: LazyLock<CweCatalog> = LazyLock::new(|| {
 });
 
 /// Fallible initialization of the embedded catalog.
-/// Use this in contexts where panicking is unacceptable.
+/// Loads all embedded JSON data and enriches with hierarchy/category/Azure mappings.
 pub fn try_init_catalog() -> Result<CweCatalog, serde_json::Error> {
     let mut catalog = CweCatalog::load_from_json(embedded_data::EMBEDDED_CWE_JSON_1)?;
     catalog.merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)?;
     catalog.merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)?;
     catalog.merge_json(embedded_data_4::EMBEDDED_CWE_JSON_4)?;
+    hierarchy::enrich_catalog(&mut catalog);
     Ok(catalog)
 }
 

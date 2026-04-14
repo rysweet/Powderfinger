@@ -22,7 +22,10 @@
       "Follow hardening guides",
       "Secure default configurations",
       "Automated configuration validation"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-11",
@@ -47,7 +50,10 @@
       "Disable debug mode in production",
       "Use release build configurations",
       "Automated deployment checks"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-13",
@@ -72,7 +78,10 @@
       "Use encrypted configuration sections",
       "Store secrets in Azure Key Vault",
       "Environment variable injection"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-15",
@@ -99,7 +108,10 @@
       "Validate and sanitize configuration inputs",
       "Restrict configuration changes to admin roles",
       "Use allowlists for configurable settings"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-16",
@@ -125,6 +137,13 @@
       "Harden default configurations",
       "Azure Policy enforcement",
       "Regular configuration drift detection"
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Class",
+    "category": "configuration",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -153,7 +172,18 @@
       "Validate all inputs against expected schema",
       "Use allowlists over denylists",
       "Implement validation at all trust boundaries"
-    ]
+    ],
+    "children": [
+      "CWE-100",
+      "CWE-15",
+      "CWE-183",
+      "CWE-184",
+      "CWE-22",
+      "CWE-472",
+      "CWE-601"
+    ],
+    "cwe_type": "Class",
+    "category": "input-validation"
   },
   {
     "id": "CWE-22",
@@ -178,7 +208,14 @@
       "Canonicalize paths",
       "Chroot/jail",
       "Input validation"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "children": [
+      "CWE-23",
+      "CWE-35"
+    ],
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-23",
@@ -203,7 +240,10 @@
       "Strip .. sequences",
       "Canonicalize before access",
       "Use allowlists"
-    ]
+    ],
+    "parent_id": "CWE-22",
+    "cwe_type": "Variant",
+    "category": "input-validation"
   },
   {
     "id": "CWE-35",
@@ -228,7 +268,10 @@
       "Canonicalize paths before validation",
       "Use allowlists for file access",
       "Sandbox file operations"
-    ]
+    ],
+    "parent_id": "CWE-22",
+    "cwe_type": "Variant",
+    "category": "input-validation"
   },
   {
     "id": "CWE-36",
@@ -279,7 +322,10 @@
       "Verify link targets before access",
       "Use O_NOFOLLOW where possible",
       "Restrict symlink creation in sensitive directories"
-    ]
+    ],
+    "parent_id": "CWE-706",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-73",
@@ -304,7 +350,10 @@
       "Indirect file references",
       "Input validation",
       "Restrict accessible paths"
-    ]
+    ],
+    "parent_id": "CWE-706",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-74",
@@ -331,6 +380,28 @@
       "Context-aware output encoding",
       "Use safe APIs",
       "Input/output validation"
+    ],
+    "parent_id": "CWE-707",
+    "children": [
+      "CWE-113",
+      "CWE-138",
+      "CWE-75",
+      "CWE-77",
+      "CWE-79",
+      "CWE-89",
+      "CWE-90",
+      "CWE-91",
+      "CWE-93",
+      "CWE-94",
+      "CWE-99"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -356,7 +427,10 @@
       "Enforce strict input validation at plane boundaries",
       "Use context-aware output encoding",
       "Separate data and control channels"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-77",
@@ -383,6 +457,18 @@
       "Input validation",
       "Use parameterized APIs",
       "Avoid shell interpreters"
+    ],
+    "parent_id": "CWE-74",
+    "children": [
+      "CWE-78"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -409,6 +495,18 @@
       "Never pass user input to shell",
       "Use language APIs instead of shell commands",
       "Input validation with allowlists"
+    ],
+    "parent_id": "CWE-77",
+    "children": [
+      "CWE-88"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -437,6 +535,21 @@
       "Input validation and output encoding",
       "Content Security Policy headers",
       "Use framework auto-escaping features"
+    ],
+    "parent_id": "CWE-74",
+    "children": [
+      "CWE-80",
+      "CWE-83",
+      "CWE-87",
+      "CWE-97"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -462,6 +575,13 @@
       "HTML entity encoding",
       "CSP headers",
       "Template auto-escaping"
+    ],
+    "parent_id": "CWE-79",
+    "cwe_type": "Variant",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -488,6 +608,13 @@
       "Encode all output in HTML attribute context",
       "Use Content-Security-Policy headers",
       "Sanitize user input before HTML attribute insertion"
+    ],
+    "parent_id": "CWE-79",
+    "cwe_type": "Variant",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -514,6 +641,13 @@
       "Use context-aware output encoding",
       "Implement comprehensive XSS filtering",
       "Deploy WAF with XSS ruleset"
+    ],
+    "parent_id": "CWE-79",
+    "cwe_type": "Variant",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -539,7 +673,10 @@
       "Avoid shell commands",
       "Parameterized execution",
       "Input allowlisting"
-    ]
+    ],
+    "parent_id": "CWE-78",
+    "cwe_type": "Variant",
+    "category": "injection"
   },
   {
     "id": "CWE-89",
@@ -567,6 +704,13 @@
       "Use parameterized queries or prepared statements",
       "Input validation with allow-lists",
       "Least privilege database accounts"
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -593,6 +737,13 @@
       "Escape LDAP special characters",
       "Use parameterized LDAP queries",
       "Input validation"
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -619,6 +770,16 @@
       "Validate and sanitize XML input",
       "Disable DTD processing",
       "Use safe XML parsers"
+    ],
+    "parent_id": "CWE-74",
+    "children": [
+      "CWE-611"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -644,7 +805,10 @@
       "Strip CRLF from user input",
       "Use safe header APIs",
       "Structured logging"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-94",
@@ -673,6 +837,19 @@
       "Avoid dynamic code generation from user input",
       "Input validation and sandboxing",
       "Use safe APIs"
+    ],
+    "parent_id": "CWE-74",
+    "children": [
+      "CWE-95",
+      "CWE-96"
+    ],
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -698,7 +875,10 @@
       "Never use eval with user input",
       "Use safe alternatives",
       "Sandbox code execution"
-    ]
+    ],
+    "parent_id": "CWE-94",
+    "cwe_type": "Variant",
+    "category": "injection"
   },
   {
     "id": "CWE-96",
@@ -725,7 +905,10 @@
       "Sanitize stored content against template directives",
       "Disable server-side includes",
       "Use sandboxed template engines"
-    ]
+    ],
+    "parent_id": "CWE-94",
+    "cwe_type": "Variant",
+    "category": "injection"
   },
   {
     "id": "CWE-97",
@@ -751,6 +934,13 @@
       "Disable SSI processing",
       "Sanitize user input against SSI directives",
       "Use templating engines without SSI support"
+    ],
+    "parent_id": "CWE-79",
+    "cwe_type": "Variant",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -778,7 +968,10 @@
       "Disable remote file inclusion (allow_url_include=Off)",
       "Validate and allowlist include paths",
       "Use autoloading instead of dynamic includes"
-    ]
+    ],
+    "parent_id": "CWE-706",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-99",
@@ -803,7 +996,10 @@
       "Validate resource identifiers against allowlists",
       "Implement indirect reference maps",
       "Restrict accessible resources"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-100",
@@ -828,7 +1024,10 @@
       "Apply specific input validation per technology",
       "Follow OWASP input validation guidelines",
       "Use framework-provided validation"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-112",
@@ -879,6 +1078,13 @@
       "Sanitize header values",
       "Use framework header APIs",
       "HTTP/2 migration"
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -904,6 +1110,16 @@
       "Context-specific output encoding",
       "Use established encoding libraries",
       "Automated encoding verification"
+    ],
+    "parent_id": "CWE-707",
+    "children": [
+      "CWE-117"
+    ],
+    "cwe_type": "Class",
+    "category": "injection",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -929,7 +1145,10 @@
       "Sanitize data before logging",
       "Use structured logging frameworks",
       "Validate log entry format"
-    ]
+    ],
+    "parent_id": "CWE-116",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-119",
@@ -1031,7 +1250,10 @@
       "Context-aware encoding of output",
       "Input validation with allowlists",
       "Use parameterized interfaces"
-    ]
+    ],
+    "parent_id": "CWE-74",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-183",
@@ -1056,7 +1278,10 @@
       "Use strict allowlists with minimal entries",
       "Combine allowlist with input validation",
       "Regularly review and update allowlists"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-184",
@@ -1081,7 +1306,10 @@
       "Prefer allowlists over denylists",
       "Regularly update denylist patterns",
       "Layer multiple validation methods"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-185",
@@ -1131,7 +1359,9 @@
       "Safe integer libraries",
       "Range checking",
       "Use larger data types"
-    ]
+    ],
+    "parent_id": "CWE-682",
+    "cwe_type": "Base"
   },
   {
     "id": "CWE-200",
@@ -1160,6 +1390,22 @@
       "Minimize information in error messages",
       "Classify and protect sensitive data",
       "Apply least privilege to data access"
+    ],
+    "children": [
+      "CWE-201",
+      "CWE-209",
+      "CWE-215",
+      "CWE-312",
+      "CWE-319",
+      "CWE-532",
+      "CWE-538",
+      "CWE-922"
+    ],
+    "cwe_type": "Class",
+    "category": "info-exposure",
+    "azure_resources": [
+      "Microsoft.Storage/storageAccounts",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -1185,7 +1431,10 @@
       "Minimize response data",
       "Data classification",
       "Output filtering"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-209",
@@ -1210,7 +1459,10 @@
       "Generic error messages in production",
       "Structured logging without secrets",
       "Custom error pages"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-210",
@@ -1285,7 +1537,10 @@
       "Remove debug output in production",
       "Use conditional compilation",
       "Log level management"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-219",
@@ -1417,6 +1672,14 @@
       "Apply least privilege principle",
       "Use Azure managed identities with scoped permissions",
       "Regular permission reviews"
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -1650,6 +1913,14 @@
       "Use RBAC with scoped roles",
       "Regular privilege reviews",
       "Automated policy enforcement"
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -1679,7 +1950,10 @@
       "Implement RBAC with least privilege",
       "Use Privileged Identity Management",
       "Regular access reviews"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Class",
+    "category": "access-control"
   },
   {
     "id": "CWE-271",
@@ -1781,6 +2055,14 @@
       "Restrictive default permissions",
       "Azure Policy enforcement",
       "Regular permission audits"
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -1834,6 +2116,26 @@
       "Implement comprehensive access control",
       "Use Azure RBAC",
       "Zero-trust architecture"
+    ],
+    "children": [
+      "CWE-1220",
+      "CWE-250",
+      "CWE-266",
+      "CWE-269",
+      "CWE-276",
+      "CWE-285",
+      "CWE-287",
+      "CWE-613",
+      "CWE-732",
+      "CWE-862",
+      "CWE-863"
+    ],
+    "cwe_type": "Class",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Network/networkSecurityGroups",
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -1863,7 +2165,10 @@
       "Centralized authorization engine",
       "Test all authorization paths",
       "Principle of least privilege"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-287",
@@ -1891,6 +2196,25 @@
       "Multi-factor authentication",
       "Strong credential policies",
       "Centralized identity management"
+    ],
+    "parent_id": "CWE-284",
+    "children": [
+      "CWE-288",
+      "CWE-306",
+      "CWE-307",
+      "CWE-308",
+      "CWE-384",
+      "CWE-521",
+      "CWE-522",
+      "CWE-798"
+    ],
+    "cwe_type": "Base",
+    "category": "authentication",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities"
     ]
   },
   {
@@ -1916,7 +2240,10 @@
       "Apply consistent authentication across all paths",
       "Centralize authentication logic",
       "Test all entry points"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-290",
@@ -1997,6 +2324,16 @@
       "Proper certificate chain validation",
       "Use system trust stores",
       "Certificate pinning for critical connections"
+    ],
+    "parent_id": "CWE-693",
+    "children": [
+      "CWE-297"
+    ],
+    "cwe_type": "Base",
+    "category": "web-security",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -2047,7 +2384,10 @@
       "Strict hostname verification",
       "Certificate pinning",
       "Proper TLS library configuration"
-    ]
+    ],
+    "parent_id": "CWE-295",
+    "cwe_type": "Variant",
+    "category": "web-security"
   },
   {
     "id": "CWE-300",
@@ -2149,6 +2489,15 @@
       "Require authentication for all sensitive operations",
       "Implement zero-trust architecture",
       "API gateway enforcement"
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities"
     ]
   },
   {
@@ -2176,6 +2525,15 @@
       "Account lockout after N failures",
       "Progressive delays",
       "CAPTCHA after failures"
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities"
     ]
   },
   {
@@ -2201,7 +2559,10 @@
       "Require MFA for admin operations",
       "Implement conditional access",
       "Use hardware security keys"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-310",
@@ -2226,6 +2587,17 @@
       "Use vetted cryptographic libraries",
       "Follow NIST cryptographic guidelines",
       "Implement proper key management"
+    ],
+    "children": [
+      "CWE-326",
+      "CWE-327",
+      "CWE-330"
+    ],
+    "cwe_type": "Class",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Storage/storageAccounts"
     ]
   },
   {
@@ -2254,6 +2626,16 @@
       "Encrypt all data at rest and in transit",
       "Use TLS 1.2+",
       "Azure Storage Service Encryption"
+    ],
+    "parent_id": "CWE-693",
+    "children": [
+      "CWE-614"
+    ],
+    "cwe_type": "Class",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Storage/storageAccounts"
     ]
   },
   {
@@ -2281,6 +2663,13 @@
       "Encrypt sensitive data at rest",
       "Use Azure Key Vault for secrets",
       "Enable storage account encryption"
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure",
+    "azure_resources": [
+      "Microsoft.Storage/storageAccounts",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -2385,6 +2774,13 @@
       "Enforce HTTPS everywhere",
       "HSTS headers",
       "TLS 1.2 minimum"
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -2485,6 +2881,13 @@
       "Implement automated key rotation",
       "Monitor key expiration dates",
       "Enforce key validity periods"
+    ],
+    "parent_id": "CWE-320",
+    "cwe_type": "Base",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Storage/storageAccounts"
     ]
   },
   {
@@ -2535,6 +2938,13 @@
       "Use AES-256 for symmetric encryption",
       "RSA-2048+ or ECDSA for asymmetric",
       "Follow NIST SP 800-131A"
+    ],
+    "parent_id": "CWE-310",
+    "cwe_type": "Base",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -2562,6 +2972,16 @@
       "Use approved algorithms (AES, SHA-256+)",
       "Disable weak cipher suites",
       "Regular crypto algorithm review"
+    ],
+    "parent_id": "CWE-310",
+    "children": [
+      "CWE-328"
+    ],
+    "cwe_type": "Base",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -2588,7 +3008,10 @@
       "Use SHA-256 or better for integrity",
       "Use bcrypt/argon2 for passwords",
       "Follow NIST guidelines"
-    ]
+    ],
+    "parent_id": "CWE-327",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-329",
@@ -2638,6 +3061,16 @@
       "Use cryptographically secure PRNGs",
       "Use /dev/urandom or OS CSPRNG",
       "Sufficient entropy for key generation"
+    ],
+    "parent_id": "CWE-310",
+    "children": [
+      "CWE-338"
+    ],
+    "cwe_type": "Class",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Storage/storageAccounts"
     ]
   },
   {
@@ -2763,6 +3196,13 @@
       "Use CSPRNG exclusively",
       "OS-provided random sources",
       "Audit random usage in security context"
+    ],
+    "parent_id": "CWE-330",
+    "cwe_type": "Base",
+    "category": "crypto",
+    "azure_resources": [
+      "Microsoft.KeyVault/vaults",
+      "Microsoft.Storage/storageAccounts"
     ]
   },
   {
@@ -2839,7 +3279,15 @@
       "Digital signatures for critical data",
       "Message authentication codes",
       "Certificate-based authentication"
-    ]
+    ],
+    "parent_id": "CWE-693",
+    "children": [
+      "CWE-346",
+      "CWE-347",
+      "CWE-352"
+    ],
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-346",
@@ -2864,7 +3312,13 @@
       "Strict origin validation",
       "Explicit allowlists",
       "Avoid wildcard CORS"
-    ]
+    ],
+    "parent_id": "CWE-345",
+    "children": [
+      "CWE-1275"
+    ],
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-347",
@@ -2890,7 +3344,10 @@
       "Always verify signatures before trusting data",
       "Use established crypto libraries",
       "Validate certificate chains"
-    ]
+    ],
+    "parent_id": "CWE-345",
+    "cwe_type": "Base",
+    "category": "crypto"
   },
   {
     "id": "CWE-352",
@@ -2915,7 +3372,10 @@
       "Implement anti-CSRF tokens",
       "SameSite cookie attribute",
       "Verify Origin/Referer headers"
-    ]
+    ],
+    "parent_id": "CWE-345",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-353",
@@ -3094,7 +3554,10 @@
       "Regenerate session ID after login",
       "Bind sessions to client properties",
       "Implement session management best practices"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-391",
@@ -3222,6 +3685,17 @@
       "Implement rate limiting",
       "Set resource quotas",
       "Use Azure DDoS Protection"
+    ],
+    "parent_id": "CWE-399",
+    "children": [
+      "CWE-770"
+    ],
+    "cwe_type": "Base",
+    "category": "resource-management",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.ApiManagement/service",
+      "Microsoft.Cdn/profiles"
     ]
   },
   {
@@ -3425,7 +3899,10 @@
       "Validate file types on server side",
       "Store uploads outside webroot",
       "Scan uploaded files for malware"
-    ]
+    ],
+    "parent_id": "CWE-669",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-436",
@@ -3477,7 +3954,12 @@
       "Restrict outbound requests",
       "Network segmentation",
       "Request validation"
-    ]
+    ],
+    "parent_id": "CWE-610",
+    "children": [
+      "CWE-918"
+    ],
+    "cwe_type": "Base"
   },
   {
     "id": "CWE-444",
@@ -3528,7 +4010,12 @@
       "Clear and unambiguous security indicators",
       "Prevent UI overlay attacks",
       "Implement frame-busting"
-    ]
+    ],
+    "parent_id": "CWE-684",
+    "children": [
+      "CWE-1021"
+    ],
+    "cwe_type": "Base"
   },
   {
     "id": "CWE-470",
@@ -3604,7 +4091,10 @@
       "Validate all parameters server-side",
       "Never trust client-side immutability",
       "Use server-side state management"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "input-validation"
   },
   {
     "id": "CWE-476",
@@ -3654,6 +4144,13 @@
       "Remove debug code before deployment",
       "Environment-specific configuration",
       "CI/CD checks for debug artifacts"
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "web-security",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -3756,7 +4253,10 @@
       "Validate before deserializing",
       "Use safe serialization formats",
       "Implement integrity checks"
-    ]
+    ],
+    "parent_id": "CWE-913",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-520",
@@ -3807,7 +4307,10 @@
       "Enforce minimum password length and complexity",
       "Use password managers",
       "Implement breached password checks"
-    ]
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-522",
@@ -3836,6 +4339,15 @@
       "Hash and salt stored passwords",
       "Use TLS for credential transmission",
       "Use managed credential stores like Key Vault"
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities"
     ]
   },
   {
@@ -3938,6 +4450,13 @@
       "Never log credentials or tokens",
       "Implement log scrubbing",
       "Use structured logging with sensitivity annotations"
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure",
+    "azure_resources": [
+      "Microsoft.Storage/storageAccounts",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -3990,7 +4509,10 @@
       "Restrict file access permissions",
       "Avoid writing secrets to files",
       "Use secure secret management"
-    ]
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure"
   },
   {
     "id": "CWE-539",
@@ -4293,7 +4815,10 @@
       "Validate redirect URLs against allowlist",
       "Use relative redirects only",
       "Warn users before external redirects"
-    ]
+    ],
+    "parent_id": "CWE-20",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-602",
@@ -4343,7 +4868,12 @@
       "Validate resource references",
       "Use allowlists for destinations",
       "Indirect reference maps"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "children": [
+      "CWE-441"
+    ],
+    "cwe_type": "Class"
   },
   {
     "id": "CWE-611",
@@ -4371,7 +4901,10 @@
       "Disable external entity processing",
       "Use JSON instead of XML",
       "Configure XML parsers securely"
-    ]
+    ],
+    "parent_id": "CWE-91",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-613",
@@ -4396,7 +4929,10 @@
       "Set appropriate session timeouts",
       "Implement idle timeout",
       "Force re-auth for sensitive operations"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "authentication"
   },
   {
     "id": "CWE-614",
@@ -4421,6 +4957,13 @@
       "Set Secure flag on all cookies",
       "Enforce HTTPS only",
       "HSTS headers"
+    ],
+    "parent_id": "CWE-311",
+    "cwe_type": "Base",
+    "category": "web-security",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -4834,7 +5377,13 @@
       "Validate all cross-boundary transfers",
       "Implement data loss prevention",
       "Classify and protect sensitive data"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "children": [
+      "CWE-434",
+      "CWE-829"
+    ],
+    "cwe_type": "Class"
   },
   {
     "id": "CWE-671",
@@ -4885,6 +5434,18 @@
       "Defense in depth",
       "Multiple layers of security controls",
       "Regular security control validation"
+    ],
+    "children": [
+      "CWE-1188",
+      "CWE-295",
+      "CWE-311",
+      "CWE-345"
+    ],
+    "cwe_type": "Class",
+    "azure_resources": [
+      "Microsoft.Network/networkSecurityGroups",
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -4910,7 +5471,15 @@
       "Validate resolved references",
       "Canonicalize before comparison",
       "Use direct references"
-    ]
+    ],
+    "parent_id": "CWE-707",
+    "children": [
+      "CWE-59",
+      "CWE-73",
+      "CWE-98"
+    ],
+    "cwe_type": "Class",
+    "category": "injection"
   },
   {
     "id": "CWE-720",
@@ -4962,7 +5531,13 @@
       "Restrictive permissions on all sensitive resources",
       "Azure Policy for storage/KV",
       "Automated compliance scanning"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "children": [
+      "CWE-1004"
+    ],
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-754",
@@ -5139,7 +5714,10 @@
       "Set resource limits and quotas",
       "Implement circuit breakers",
       "Azure resource governance"
-    ]
+    ],
+    "parent_id": "CWE-400",
+    "cwe_type": "Base",
+    "category": "resource-management"
   },
   {
     "id": "CWE-776",
@@ -5164,7 +5742,10 @@
       "Disable DTD processing",
       "Limit entity expansion depth",
       "Use JSON"
-    ]
+    ],
+    "parent_id": "CWE-405",
+    "cwe_type": "Base",
+    "category": "injection"
   },
   {
     "id": "CWE-778",
@@ -5345,6 +5926,15 @@
       "Use Azure Key Vault or managed identities",
       "Environment variables for config",
       "Rotate credentials regularly"
+    ],
+    "parent_id": "CWE-287",
+    "cwe_type": "Base",
+    "category": "authentication",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms",
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities"
     ]
   },
   {
@@ -5474,7 +6064,12 @@
       "Subresource Integrity (SRI)",
       "Pin external dependencies",
       "CSP for script sources"
-    ]
+    ],
+    "parent_id": "CWE-669",
+    "children": [
+      "CWE-830"
+    ],
+    "cwe_type": "Class"
   },
   {
     "id": "CWE-830",
@@ -5500,7 +6095,9 @@
       "Implement Subresource Integrity",
       "Enforce strict Content Security Policy",
       "Assess third-party vendor security"
-    ]
+    ],
+    "parent_id": "CWE-829",
+    "cwe_type": "Base"
   },
   {
     "id": "CWE-840",
@@ -5603,6 +6200,14 @@
       "Implement authorization checks on all endpoints",
       "Use middleware for consistent checks",
       "Default-deny access policy"
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -5635,6 +6240,14 @@
       "Require MFA for PIM activation",
       "Limit eligible role duration and scope",
       "Enforce conditional access on privileged roles"
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control",
+    "azure_resources": [
+      "Microsoft.Authorization/roleAssignments",
+      "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -5661,7 +6274,12 @@
       "Code signing for dynamic resources",
       "Sandbox dynamic code",
       "Restrict code loading paths"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "children": [
+      "CWE-502"
+    ],
+    "cwe_type": "Class"
   },
   {
     "id": "CWE-915",
@@ -5764,6 +6382,14 @@
       "Validate and sanitize URLs",
       "Allowlist permitted destinations",
       "Block internal IP ranges in requests"
+    ],
+    "parent_id": "CWE-441",
+    "cwe_type": "Base",
+    "category": "web-security",
+    "azure_resources": [
+      "Microsoft.Network/networkSecurityGroups",
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -5789,6 +6415,13 @@
       "Encrypt sensitive data at rest",
       "Use secure storage mechanisms",
       "Implement access controls on storage"
+    ],
+    "parent_id": "CWE-200",
+    "cwe_type": "Base",
+    "category": "info-exposure",
+    "azure_resources": [
+      "Microsoft.Storage/storageAccounts",
+      "Microsoft.KeyVault/vaults"
     ]
   },
   {
@@ -5840,7 +6473,8 @@
       "Automated vulnerability scanning in CI",
       "Pin base image versions",
       "Regular dependency updates"
-    ]
+    ],
+    "cwe_type": "Category"
   },
   {
     "id": "CWE-940",
@@ -5916,6 +6550,10 @@
       "Parameterize all queries",
       "Use ORM/ODM libraries",
       "Input validation"
+    ],
+    "azure_resources": [
+      "Microsoft.Sql/servers",
+      "Microsoft.Sql/servers/databases"
     ]
   },
   {
@@ -5966,7 +6604,10 @@
       "Set HttpOnly on all sensitive cookies",
       "Implement Secure flag",
       "Regular cookie policy audit"
-    ]
+    ],
+    "parent_id": "CWE-732",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-1007",
@@ -6017,7 +6658,10 @@
       "X-Frame-Options: DENY",
       "CSP frame-ancestors directive",
       "UI interaction validation"
-    ]
+    ],
+    "parent_id": "CWE-451",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-1032",
@@ -6042,7 +6686,8 @@
       "Apply security hardening",
       "Disable unnecessary features",
       "Automate configuration management"
-    ]
+    ],
+    "cwe_type": "Category"
   },
   {
     "id": "CWE-1035",
@@ -6067,7 +6712,8 @@
       "Automate dependency updates",
       "Monitor vulnerability databases",
       "Software bill of materials"
-    ]
+    ],
+    "cwe_type": "Category"
   },
   {
     "id": "CWE-1103",
@@ -6116,7 +6762,8 @@
       "Replace unmaintained dependencies",
       "Monitor component lifecycle",
       "Use actively maintained alternatives"
-    ]
+    ],
+    "cwe_type": "Category"
   },
   {
     "id": "CWE-1173",
@@ -6141,7 +6788,10 @@
       "Use framework validation annotations correctly",
       "Test validation coverage",
       "Follow framework best practices"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-1174",
@@ -6166,7 +6816,10 @@
       "Enable and enforce model validation",
       "Use data annotations",
       "Validate all model properties"
-    ]
+    ],
+    "parent_id": "CWE-710",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-1188",
@@ -6191,6 +6844,13 @@
       "Secure defaults for all settings",
       "Azure Policy for resource config",
       "Configuration-as-code with validated defaults"
+    ],
+    "parent_id": "CWE-693",
+    "cwe_type": "Base",
+    "category": "configuration",
+    "azure_resources": [
+      "Microsoft.Web/sites",
+      "Microsoft.Web/serverfarms"
     ]
   },
   {
@@ -6216,7 +6876,10 @@
       "Implement progressive delays",
       "Use account lockout with notification",
       "Avoid lockout bypass through alternate paths"
-    ]
+    ],
+    "parent_id": "CWE-664",
+    "cwe_type": "Base",
+    "category": "configuration"
   },
   {
     "id": "CWE-1220",
@@ -6242,7 +6905,10 @@
       "Implement fine-grained RBAC",
       "Use attribute-based access control",
       "Resource-level permissions"
-    ]
+    ],
+    "parent_id": "CWE-284",
+    "cwe_type": "Base",
+    "category": "access-control"
   },
   {
     "id": "CWE-1236",
@@ -6318,7 +6984,10 @@
       "Set SameSite=Strict or Lax",
       "HttpOnly and Secure flags",
       "Regular cookie policy audit"
-    ]
+    ],
+    "parent_id": "CWE-346",
+    "cwe_type": "Base",
+    "category": "web-security"
   },
   {
     "id": "CWE-1299",
