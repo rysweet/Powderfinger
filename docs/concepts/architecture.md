@@ -1,20 +1,22 @@
 # Architecture
 
-Powderfinger is a multiagent Rust system organized as a 16-crate workspace. This document explains the design decisions and how the pieces fit together.
+Powderfinger is a multiagent Rust system organized as a 16-crate workspace. It has **two complementary halves** — 🔴 Weakness Deployment and 🔵 Weakness Investigation — connected by a detection gym that measures and improves both.
 
 ## Design Principles
 
-1. **Pipeline composability** — Each crate handles one pipeline stage. CWE analysis, terrain planning, Terraform generation, composition, deployment, and validation are independent, testable units.
+1. **Two-half symmetry** — The same CWE knowledge graph (959 CWEs) drives both sides: template generation for deployment and rule matching for investigation. A weakness you can deploy is a weakness you can detect.
 
-2. **Progressive evaluation** — The gym (D1–D15) provides a clear quality ladder. Each level tests a specific capability, from basic CWE classification to cross-scenario regression tracking.
+2. **Pipeline composability** — Each crate handles one pipeline stage. CWE analysis, terrain planning, Terraform generation, composition, deployment, and validation are independent, testable units.
 
-3. **Multiagent patterns** — Investigation uses 7 workflow patterns (pipeline, debate, swarm, hierarchical, mapreduce, consensus, iterative) because different analysis tasks benefit from different coordination strategies.
+3. **Progressive evaluation** — The gym (D1–D15) provides a clear quality ladder. D1–D10 evaluate deployment quality; D13–D15 evaluate investigation quality.
 
-4. **Two-tier execution** — The investigation orchestrator always runs a static scanner (no LLM needed), then optionally enhances with LLM-powered agents. This ensures useful results even without API keys.
+4. **Multiagent patterns** — Investigation uses 7 workflow patterns (pipeline, debate, swarm, hierarchical, mapreduce, consensus, iterative) because different analysis tasks benefit from different coordination strategies.
 
-5. **Self-improvement** — The climber (pf-improve) creates a closed loop: gym evaluation → failure analysis → prompt proposals → re-evaluation. Agents get better over time.
+5. **Two-tier investigation** — The orchestrator always runs a static scanner (80 CWEs, no LLM needed), then optionally enhances with LLM-powered agents. Useful results even without API keys.
 
-## Data Flow
+6. **Self-improvement** — The climber (pf-improve) creates a closed loop: gym evaluation → failure analysis → prompt proposals → re-evaluation.
+
+## 🔴 Weakness Deployment — Data Flow
 
 ```mermaid
 sequenceDiagram
@@ -35,8 +37,83 @@ sequenceDiagram
     TF->>Composer: Merge templates → killchain
     Composer->>Deployer: Deploy to Azure
     Deployer->>Validator: Run exploit probes
-    Validator->>Gym: Score detection quality
-    Gym->>CLI: D1-D15 results
+    Validator->>Gym: Score detection quality (D1-D10)
+```
+
+## 🔵 Weakness Investigation — Data Flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant CLI
+    participant Orch as Orchestrator
+    participant Az as Azure API
+    participant Scan as Static Scanner
+    participant Agents as LLM Agents
+    participant Merge as Finding Merger
+    participant Remed as Remediation Planner
+    participant Gym as pf-gym
+
+    User->>CLI: powderfinger investigate run TENANT --pattern swarm
+    CLI->>Orch: Create InvestigationConfig
+    Orch->>Az: az resource list (enumerate tenant)
+    Az-->>Orch: Resource inventory
+    Orch->>Scan: Run 80-CWE static scanner
+    Scan-->>Merge: Static findings (property-based)
+    Orch->>Agents: Dispatch 29 agents (chosen workflow pattern)
+    Agents-->>Merge: Agent findings (LLM-powered)
+    Merge->>Remed: Generate remediation plans
+    Merge->>CLI: investigation-report.json + findings.sarif
+    Merge->>Gym: Score investigation quality (D13-D15)
+```
+
+## Full System Architecture
+
+```mermaid
+graph TD
+    subgraph RED["🔴 Weakness Deployment"]
+        Input[CWE / OWASP / Description] --> KG[CWE Knowledge Graph<br/>959 CWEs]
+        KG --> TP[Terrain Planner<br/>223 CWEs]
+        TP --> TFG[Terraform Generator]
+        TFG --> CAT[Template Catalog]
+        CAT --> COMP[Killchain Composer]
+        COMP --> DEP[Azure Deployer]
+        DEP --> VAL[Exploit Validator]
+    end
+
+    subgraph BLUE["🔵 Weakness Investigation"]
+        Tenant[Azure Tenant] --> ENUM[Resource Enumeration]
+        ENUM --> SCAN[Static Scanner<br/>80 CWEs · 14 domains]
+        ENUM --> AGTS[Investigation Agents<br/>29 agents · 7 patterns]
+
+        SCAN --> MERG[Finding Merger]
+        AGTS --> MERG
+        MERG --> REM[Remediation Planner<br/>8 fix patterns]
+        MERG --> RPT[Report Generator<br/>JSON · Markdown · SARIF]
+    end
+
+    KG -.->|shared CWE graph| SCAN
+
+    subgraph GYM["⚖️ Detection Gym"]
+        D1["D1-D5: Offline"]
+        D6["D6-D10: Scenarios<br/>Nationfirst · Ridgeline"]
+        D13["D13-D15: Investigation<br/>Coverage · FP Rate · Remediation"]
+        IMP[Self-Improvement Loop]
+        D1 --> D6
+        D13 --> IMP
+    end
+
+    VAL --> D1
+    MERG --> D13
+    IMP -->|improved prompts| AGTS
+
+    subgraph RECIPES["Recipe Orchestration"]
+        MW[amplihack-recipe-runner]
+        MW --> R1[cwe-analysis]
+        MW --> R2[terrain-plan]
+        MW --> R3[terraform-gen]
+        MW --> R4[investigate]
+    end
 ```
 
 ## Crate Architecture
@@ -52,8 +129,8 @@ Orthogonal crates:
 
 - **pf-otel** — Instrumentation, depends on nothing project-specific
 - **pf-agent** — Agent framework, depends on pf-types, pf-cwe, pf-otel
-- **pf-workflow** — Pattern definitions, depends on pf-types, pf-agent, pf-otel
-- **pf-investigate** — Investigation orchestrator, depends on pf-agent + pf-workflow
+- **pf-workflow** — 7 multiagent patterns + remediation lifecycle, depends on pf-types, pf-agent, pf-otel
+- **pf-investigate** — Investigation orchestrator (static scanner + agent dispatch), depends on pf-agent + pf-workflow
 - **pf-cli** — Binary crate, depends on everything
 
 ## Module Size Discipline
@@ -70,38 +147,54 @@ This keeps production code readable while maintaining comprehensive test coverag
 
 ## CWE Knowledge Graph
 
-The `pf-cwe` crate maintains a knowledge graph of 959 CWEs with:
+The `pf-cwe` crate maintains a knowledge graph of 959 CWEs (full MITRE Research Concepts, View 1000) with:
 
 - **Weakness metadata**: Description, severity, affected platforms
+- **Hierarchy**: Pillar → Class → Base → Variant relationships
+- **Categories**: 23 domains (injection, access-control, cryptography, memory, etc.)
 - **ATT&CK mapping**: `technique_to_cwe()` maps MITRE techniques to CWE IDs
-- **OWASP mapping**: Every OWASP Top 10:2025 category is covered
-- **Family relationships**: Parent/child CWE relationships for inference
+- **OWASP mapping**: 100% OWASP Top 10:2025 + Benchmark v1.2 (2,740 test cases)
+- **Azure mapping**: 237 CWEs with Azure resource type associations
 
 ## Investigation Architecture
 
-The investigation system uses a pluggable pattern system:
+The investigation system uses a pluggable pattern system with two tiers:
+
+**Tier 1 — Static Scanner** (always runs, no LLM needed):
+- 80 CWE-specific rules across 14 Azure resource domains
+- Property-based checks against `az resource` output
+- Deterministic, fast, zero cost
+
+**Tier 2 — LLM Agents** (when API keys available):
+- 29 specialist agents with domain expertise
+- 7 workflow patterns for different analysis strategies
+- Findings merged with static results, deduplicated
 
 ```mermaid
 graph TD
     Config[InvestigationConfig] --> Orchestrator
     Orchestrator --> AzEnum[Azure Enumeration]
     AzEnum -->|"az resource list"| Resources
-    AzEnum -->|fallback| SampleResources[Sample Resources]
 
-    Resources --> Scanner[Static Scanner]
-    Scanner -->|9 CWE rules| StaticFindings[Static Findings]
+    Resources --> Scanner[Static Scanner<br/>80 CWEs · 14 domains]
+    Scanner --> StaticFindings[Static Findings]
 
-    Resources --> Agents[LLM Agents]
-    Agents -->|when available| LLMFindings[LLM Findings]
+    Resources --> Pattern{Workflow Pattern}
+    Pattern -->|pipeline| Pipeline[Sequential Agents]
+    Pattern -->|swarm| Swarm[Parallel Agents]
+    Pattern -->|debate| Debate[Adversarial Agents]
+    Pattern -->|consensus| Consensus[Voting Agents]
+    Pipeline & Swarm & Debate & Consensus --> AgentFindings[Agent Findings]
 
-    StaticFindings --> Merge[Finding Merger]
-    LLMFindings --> Merge
-    Merge --> EVAL[Gym Evaluation]
-    EVAL --> D13[D13: Coverage]
-    EVAL --> D14[D14: FP Rate]
-    EVAL --> D15[D15: Remediation]
+    StaticFindings --> Merge[Finding Merger + Dedup]
+    AgentFindings --> Merge
 
-    Merge --> Report[Investigation Report]
+    Merge --> Remed[Remediation Planner]
+    Remed --> Report[Investigation Report]
+    Merge --> Gym[Gym Evaluation]
+    Gym --> D13[D13: Coverage ≥60%]
+    Gym --> D14[D14: FP Rate ≤10%]
+    Gym --> D15[D15: Remediation ≥80%]
 ```
 
 ## OTEL Instrumentation
@@ -112,4 +205,4 @@ OpenTelemetry spans are embedded in 5 workspace crates using `#[tracing::instrum
 - Span helpers with semantic attributes
 - Docker Compose dashboard with Jaeger
 
-This enables end-to-end trace visibility across the entire pipeline, from CWE analysis through deployment and validation.
+This enables end-to-end trace visibility across both halves of the pipeline.

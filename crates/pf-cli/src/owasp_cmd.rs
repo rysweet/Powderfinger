@@ -318,13 +318,7 @@ fn show_benchmark(query: &str) -> Result<()> {
         let total = r.true_positives + r.false_positives;
         println!(
             "  {} ({}): tests {}-{} ({} total, {} TP, {} FP)",
-            r.cwe_id,
-            r.category,
-            r.start,
-            r.end,
-            total,
-            r.true_positives,
-            r.false_positives
+            r.cwe_id, r.category, r.start, r.end, total, r.true_positives, r.false_positives
         );
     }
     Ok(())
