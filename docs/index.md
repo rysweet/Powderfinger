@@ -1,40 +1,48 @@
 # Powderfinger
 
-> Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE, OWASP, and Azure
+> Deploy vulnerable infrastructure to test your defenses. Then investigate real tenants to find the same weaknesses.
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs), OWASP categories, or narrative attack scenarios and:
+Powderfinger is a multiagent Rust system with **two complementary halves**:
 
-1. **Analyzes** the weakness via a CWE knowledge graph (959 CWEs — full MITRE Research Concepts, ATT&CK technique mapping, 100% OWASP Top 10:2025)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (223 CWEs with terrain rules)
-3. **Generates** Terraform templates to provision intentionally vulnerable resources
-4. **Composes** individual weakness templates into multi-step killchains
-5. **Deploys** composed killchains to Azure with exploit probes and validation
-6. **Evaluates** detection quality via the pf-gym D1–D15 progressive harness
-7. **Investigates** existing Azure tenants for cloud weaknesses using 29 agents, 80-CWE static scanner, and 7 multiagent workflow patterns
-8. **Improves** agent prompts via self-improvement loop with failure analysis
+### 🔴 Weakness Deployment — "Make it vulnerable"
 
-## Quick Start
+Given a CWE, OWASP category, or plain-English attack description, generate and deploy intentionally vulnerable Azure infrastructure to test your security stack.
+
+### 🔵 Weakness Investigation — "Find what's already wrong"
+
+Given an Azure tenant, run 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
+
+Both halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
+
+## Quick Start: 🔴 Deploy a Weakness
 
 ```bash
 # Build
 cargo build
 
-# Generate Terraform for a single CWE
+# Generate Terraform for a single weakness
 powderfinger generate CWE-79
 
-# Generate a full killchain pipeline
-powderfinger pipeline nationfirst --output-dir ./deploy
-
-# Run the detection gym
-powderfinger gym all --max 15
-
-# Natural language scenario
+# Use natural language
 powderfinger scenario "SQL injection to privilege escalation" -a generate -o ./deploy
 
-# Investigate an Azure tenant
+# Deploy a full killchain
+powderfinger pipeline nationfirst --output-dir ./deploy
+```
+
+## Quick Start: 🔵 Investigate a Tenant
+
+```bash
+# Run a pipeline investigation
 powderfinger investigate run <tenant-id> --pattern pipeline
+
+# Fast parallel scan with all agents
+powderfinger investigate run <tenant-id> --pattern swarm -o ./results
+
+# Score investigation quality
+powderfinger gym level 13    # Did we find the weaknesses?
 ```
 
 ## Documentation
@@ -49,35 +57,31 @@ powderfinger investigate run <tenant-id> --pattern pipeline
 ## Architecture at a Glance
 
 ```mermaid
-graph TD
-    subgraph Input
-        CWE[CWE IDs] --> SC[Scenario Resolver]
-        OWASP[OWASP Categories] --> SC
-        NL[Narrative Description] --> SC
+graph LR
+    subgraph RED["🔴 Weakness Deployment"]
+        CWE[CWE / OWASP / Description] --> Plan[Terrain Planner]
+        Plan --> TF[Terraform Generator]
+        TF --> Deploy[Azure Deployer]
+        Deploy --> Validate[Exploit Validator]
     end
 
-    subgraph Pipeline
-        SC --> KG[CWE Knowledge Graph]
-        KG --> TP[Terrain Planner]
-        TP --> TF[Terraform Generator]
-        TF --> CC[Killchain Composer]
-        CC --> AD[Azure Deployer]
-        AD --> VP[Exploit Validator]
+    subgraph BLUE["🔵 Weakness Investigation"]
+        Tenant[Azure Tenant] --> Scanner[Static Scanner]
+        Tenant --> Agents[Investigation Agents]
+        Scanner --> Merge[Finding Merger]
+        Agents --> Merge
+        Merge --> Remediate[Remediation Planner]
     end
 
-    subgraph Evaluation
-        VP --> GYM[Detection Gym D1-D15]
-        GYM --> IMP[Self-Improvement Loop]
-        IMP -->|prompt proposals| KG
+    subgraph GYM["⚖️ Detection Gym"]
+        D1["D1-D12: Deployment Quality"]
+        D13["D13-D15: Investigation Quality"]
+        Improve[Self-Improvement Loop]
     end
 
-    subgraph Investigation
-        INV[Azure Tenant] --> SCAN[Static Scanner]
-        INV --> AGENTS[Investigation Agents]
-        SCAN --> EVAL[Gym Evaluation]
-        AGENTS --> EVAL
-        EVAL --> GYM
-    end
+    Validate --> D1
+    Merge --> D13
+    Improve -->|better prompts| Agents
 ```
 
 ## Project Stats
@@ -85,7 +89,7 @@ graph TD
 - **16 Rust crates** in the workspace
 - **910+ tests**, 0 failures
 - **15/15 gym levels** passing (D1–D15)
-- **29 agent definitions** (17 core + 12 investigation)
+- **29 agent definitions** (17 deployment + 12 investigation)
 - **13 recipe workflows**
 - **959 CWEs** in the knowledge graph (full MITRE Research Concepts)
 - **223 CWEs** with terrain deployment rules
