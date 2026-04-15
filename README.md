@@ -1,269 +1,205 @@
 # Powderfinger
 
-> Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE, OWASP, and Azure
+> Deploy vulnerable infrastructure to test your defenses. Then investigate real tenants to find the same weaknesses.
 
 [![CI](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://cloud-ecosystem-security.github.io/Powderfinger/)
 
-## Overview
+## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system that takes descriptions of security weaknesses (CWEs), OWASP categories, or narrative attack scenarios and:
+Powderfinger is a multiagent Rust system with **two complementary halves** that share a common CWE knowledge graph (959 CWEs — the full MITRE Research Concepts list):
 
-1. **Analyzes** the weakness via a CWE knowledge graph (959 CWEs — full MITRE Research Concepts, ATT&CK technique mapping, 100% OWASP Top 10:2025)
-2. **Plans** the Azure infrastructure "terrain" needed to replicate the weakness (223 CWEs with terrain rules)
-3. **Generates** Terraform templates to provision intentionally vulnerable resources
-4. **Composes** individual weakness templates into multi-step killchains
-5. **Deploys** composed killchains to Azure with exploit probes and validation
-6. **Evaluates** detection quality via the pf-gym D1-D15 progressive harness
-7. **Investigates** existing Azure tenants for cloud weaknesses using 29 agents, 80-CWE static scanner, and 7 multiagent workflow patterns
-8. **Remediates** with Terraform fix templates and az CLI commands, validated end-to-end
-9. **Improves** agent prompts via self-improvement loop with failure analysis
-10. **Benchmarks** against OWASP Benchmark v1.2 (2,740 test cases across 11 CWE categories)
-11. **Orchestrates** via YAML recipe workflows (amplihack-recipe-runner pattern)
+### 🔴 Weakness Deployment — "Make it vulnerable"
 
-## Architecture
+Given a CWE, OWASP category, or plain-English attack description, Powderfinger generates and deploys intentionally vulnerable Azure infrastructure so you can test whether your security stack detects it.
+
+`CWE-89 → terrain plan → Terraform template → Azure deployment → exploit validation`
+
+### 🔵 Weakness Investigation — "Find what's already wrong"
+
+Given an Azure tenant, Powderfinger runs 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
+
+`Azure tenant → static scan + agent investigation → findings → remediation → verification`
+
+### The Loop
+
+The two halves connect: deploy a known weakness → investigate to confirm detection → score via the gym → improve agents → repeat. This is how Powderfinger evaluates and improves its own detection capability.
 
 ```mermaid
-graph TD
-    subgraph Input["Input Layer"]
-        I1["CWE IDs"] --> SC
-        I2["OWASP Categories"] --> SC
-        I3["Narrative Description"] --> SC
-        SC["Scenario Resolver<br/>(96 concept keywords)"]
+graph LR
+    subgraph RED["🔴 Weakness Deployment"]
+        CWE[CWE / OWASP / Description] --> Plan[Terrain Planner]
+        Plan --> TF[Terraform Generator]
+        TF --> Deploy[Azure Deployer]
+        Deploy --> Validate[Exploit Validator]
     end
 
-    subgraph Recipes["Recipe Orchestration"]
-        MW["Master Workflow<br/>(amplihack-recipe-runner)"]
-        SR1["cwe-analysis"]
-        SR2["terrain-plan"]
-        SR3["terraform-gen"]
-        SR4["compose-deploy"]
-        MW --> SR1 & SR2 & SR3 & SR4
+    subgraph BLUE["🔵 Weakness Investigation"]
+        Tenant[Azure Tenant] --> Scanner[Static Scanner<br/>80 CWEs, 14 domains]
+        Tenant --> Agents[29 Investigation Agents<br/>7 workflow patterns]
+        Scanner --> Merge[Finding Merger]
+        Agents --> Merge
+        Merge --> Remediate[Remediation Planner]
     end
 
-    subgraph Pipeline["Data Flow Pipeline"]
-        direction LR
-        D2["pf-cwe<br/>Knowledge Graph<br/>(959 CWEs)"]
-        D3["pf-terrain<br/>Resource Planning"]
-        D4["pf-terraform<br/>HCL Generation"]
-        D5[("pf-catalog<br/>Flashcard Store")]
-        D6["pf-composer<br/>Killchain Compose"]
-        D7["pf-deployer<br/>Azure Deploy"]
-        D8["pf-validator<br/>Exploit Probes"]
-        D2 --> D3 --> D4 --> D5 --> D6 --> D7 --> D8
+    subgraph GYM["⚖️ Detection Gym"]
+        D1["D1-D5: Offline"]
+        D6["D6-D10: Reference Scenarios"]
+        D13["D13-D15: Investigation Quality"]
+        Improve[Self-Improvement Loop]
     end
 
-    SC --> D2
-
-    subgraph Gym["Detection Gym (pf-gym)"]
-        G1["D1-D5: Offline Detection"]
-        G2["D6-D7: Reference Scenarios"]
-        G3["D8-D10: Cross-Evaluation"]
-        G4["D11-D12: Regression Tracking"]
-        G5["D13-D15: Investigation Quality"]
-        G6["Self-Improvement Loop"]
-        G1 --> G2 --> G3 --> G4 --> G5
-        G5 --> G6
-    end
-
-    D8 --> Gym
-    G6 -->|"prompt proposals"| MW
-
-    subgraph Agents["Detection Agents"]
-        A1["Posture Mapper"]
-        A2["IAM Path Analyst"]
-        A3["Credential Chain Analyst"]
-        A4["Misconfig Auditor"]
-        A5["Attack Path Synthesizer"]
-    end
-    Gym --> Agents
+    Validate --> D1
+    Merge --> D13
+    Improve -->|better prompts| Agents
 ```
 
-## Crates
+---
 
-| Crate | Purpose |
-|-------|---------|
-| `pf-types` | Core domain types (Weakness, Killchain, Resource, etc.) |
-| `pf-cwe` | CWE knowledge graph — 959 CWEs (full MITRE), OWASP Top 10:2025 complete |
-| `pf-terrain` | CWE → Azure resource planning (223 CWEs, identity + infra) |
-| `pf-terraform` | Terraform HCL generation (20+ Azure resource types) |
-| `pf-catalog` | Content-addressed template catalog with flashcards |
-| `pf-composer` | Multi-step killchain composition |
-| `pf-deployer` | Azure deployment via Terraform |
-| `pf-validator` | Deployment validation and exploit probes |
-| `pf-eval` | L1-L12 progressive evaluation + OWASP Benchmark v1.2 (2,740 test cases) |
-| `pf-gym` | D1-D15 detection evaluation harness with benchmarks |
-| `pf-otel` | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
-| `pf-agent` | Agent runtime (trait, cards, LLM client, tools) |
-| `pf-workflow` | 7 multiagent patterns (pipeline, debate, swarm, etc.) + remediation lifecycle |
-| `pf-investigate` | Cloud investigation orchestrator + reports |
-| `pf-improve` | Self-improvement gym-climbing loop |
-| `pf-cli` | CLI binary (`powderfinger`) |
+## Quick Start: 🔴 Deploy a Vulnerable Environment
 
-## Quick Start
+**Prerequisites**: Rust toolchain, Azure CLI (`az login`), Terraform
 
 ```bash
-# Build
+# Build Powderfinger
 cargo build
 
-# Run tests (910+ tests)
-cargo test
+# 1. Look up a weakness
+powderfinger analyze CWE-532
+#    → Shows: Log Insertion vulnerability, severity, ATT&CK mapping, Azure resources needed
 
-# Analyze a CWE
-cargo run --bin powderfinger -- analyze "CWE-532"
+# 2. Generate Terraform for a single weakness
+powderfinger generate CWE-287
+#    → Outputs: main.tf with intentionally misconfigured Azure resources
 
-# Generate Terraform for a CWE
-cargo run --bin powderfinger -- generate CWE-287
+# 3. Use natural language instead of CWE IDs
+powderfinger scenario "credential theft via exposed storage keys" -a generate
+#    → Resolves description → CWE-522, CWE-798 → generates Terraform for both
 
-# Compose a killchain
-cargo run --bin powderfinger -- compose CWE-287 CWE-200 CWE-284 CWE-522
+# 4. Compose multiple weaknesses into a killchain
+powderfinger compose CWE-287 CWE-200 CWE-284 CWE-522
+#    → Chains: auth failure → info leak → access control → credential exposure
 
-# Deploy to Azure
-cargo run --bin powderfinger -- deploy CWE-287 CWE-200 --output-dir ./deploy
+# 5. Deploy to Azure (generates + runs terraform apply)
+powderfinger deploy CWE-287 CWE-200 --output-dir ./deploy --apply
+#    → Provisions real vulnerable resources in your Azure subscription
 
-# Narrative scenario (natural language → Terraform)
-cargo run --bin powderfinger -- scenario "credential theft via exposed storage keys" -a generate
+# 6. Deploy a reference killchain (Nationfirst or Ridgeline)
+powderfinger pipeline nationfirst --output-dir ./deploy
+#    → 6-chain MSecADAPT scenario: mailbox access → app reg abuse → Key Vault exfil
 
-# Generate + deploy in one command
-cargo run --bin powderfinger -- scenario "SQL injection to privilege escalation" -a deploy
-
-# Eval framework
-cargo run --bin powderfinger -- eval --level 12
-
-# Detection gym
-cargo run --bin powderfinger -- gym all
-cargo run --bin powderfinger -- gym level 8
-cargo run --bin powderfinger -- gym level 13   # Investigation finding coverage
-cargo run --bin powderfinger -- gym level 14   # False positive rate
-cargo run --bin powderfinger -- gym level 15   # Remediation quality
-cargo run --bin powderfinger -- gym benchmark all
-cargo run --bin powderfinger -- gym improve
-
-# Investigation (multi-agent cloud weakness analysis)
-cargo run --bin powderfinger -- investigate patterns
-cargo run --bin powderfinger -- investigate run TENANT_ID --pattern pipeline
-cargo run --bin powderfinger -- investigate run TENANT_ID --pattern debate -o ./investigate
-
-# Self-improvement loop
-cargo run --bin powderfinger -- improve run --target 10
-cargo run --bin powderfinger -- improve climb --target 15 --max-cycles 5
-cargo run --bin powderfinger -- improve history
-
-# OTEL dashboard
-cargo run --bin powderfinger -- dashboard up
-cargo run --bin powderfinger -- --otel-endpoint http://localhost:4317 investigate run TENANT_ID
-
-# Generate all reference killchains
-cargo run --bin powderfinger -- pipeline all --output-dir ./deploy
-
-# Validate generated Terraform
-cargo run --bin powderfinger -- validate ./deploy --all
+# 7. Validate that generated templates are syntactically correct
+powderfinger validate ./deploy --all
 ```
 
-## Scenario Command
+**What you get**: Terraform templates that provision Azure resources with specific, intentional misconfigurations matching CWE patterns. Use these to test whether Defender, Sentinel, or your SIEM detects the weakness.
 
-The `scenario` command resolves natural language descriptions to CWE-backed Terraform:
+---
+
+## Quick Start: 🔵 Investigate an Azure Tenant
+
+**Prerequisites**: Azure CLI authenticated (`az login`) with Reader access to the target tenant
 
 ```bash
-# 4-pass resolution: direct CWE → OWASP category → concept keywords → fuzzy search
-powderfinger scenario "buffer overflow leading to remote code execution"
-powderfinger scenario "OWASP A01 broken access control"
-powderfinger scenario "credential stuffing attack chain" -a generate
-powderfinger scenario "data exfiltration via misconfigured storage" -a deploy
+# 1. List available investigation patterns
+powderfinger investigate patterns
+#    → Shows: pipeline, debate, swarm, hierarchical, mapreduce, consensus, iterative
+
+# 2. Run a basic investigation (pipeline pattern)
+powderfinger investigate run YOUR_TENANT_ID --pattern pipeline
+#    → Runs: static scan → config extraction → correlation → attack paths → remediation
+#    → Outputs: investigation-report.json, findings-summary.md, findings.sarif
+
+# 3. Run a fast parallel investigation (swarm pattern)
+powderfinger investigate run YOUR_TENANT_ID --pattern swarm -o ./results
+#    → All 29 agents run in parallel, findings merged by verdict-synthesizer
+
+# 4. Run against a specific subscription
+powderfinger investigate run YOUR_TENANT_ID \
+    --pattern pipeline \
+    --subscription YOUR_SUBSCRIPTION_ID
+
+# 5. Use a different Azure identity (multi-tenant)
+powderfinger investigate run YOUR_TENANT_ID \
+    --pattern debate \
+    --azure-config-dir ~/.azure-other-tenant
+
+# 6. Score investigation quality against the gym
+powderfinger gym level 13    # Finding coverage: did we find ≥60% of known CWEs?
+powderfinger gym level 14    # False positive rate: ≤10% against clean resources?
+powderfinger gym level 15    # Remediation quality: ≥80% actionable guidance?
 ```
 
-Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, SSTI, prototype pollution, buffer overflow, and more.
+**What you get**: A structured report with every finding mapped to a CWE, severity-rated, with Azure resource IDs, evidence, and remediation steps. Outputs in JSON (machine-readable), Markdown (human-readable), and SARIF (security dashboard integration).
 
-## Detection Gym (pf-gym)
+---
 
-Progressive detection evaluation with 15 D-levels:
+## How the Two Halves Work Together
 
-| Level | Test | Threshold |
-|-------|------|-----------|
-| D1 | CWE classification | ≥80% F1 |
-| D2 | Resource localization | ≥70% accuracy |
-| D3 | Phase assignment | ≥60% coverage |
-| D4 | Connection detection | ≥50% recall |
-| D5 | Full chain detection | ≥70% all metrics |
-| D6 | Nationfirst reference scenarios | ≥60% phase coverage |
-| D7 | Ridgeline reference scenarios | ≥60% phase coverage |
-| D8 | Negative-case specificity | ≤5% FP rate |
-| D9 | Severity calibration | ≥75% accuracy |
-| D10 | Cross-evaluation (both scenarios) | ≥50% both |
-| D11 | Regression detection | No score regression |
-| D12 | Stability over 5+ runs | Consistent results |
-| D13 | Investigation finding coverage | ≥60% CWE recall |
-| D14 | False positive rate | ≤10% against clean resources |
-| D15 | Remediation quality | ≥80% with ≥20 char guidance |
+```bash
+# Step 1: Deploy known-vulnerable infrastructure
+powderfinger deploy CWE-284 CWE-311 CWE-522 --output-dir ./deploy --apply
+
+# Step 2: Investigate the tenant you just deployed to
+powderfinger investigate run YOUR_TENANT_ID --pattern swarm -o ./results
+
+# Step 3: Score — did the investigation find what you deployed?
+powderfinger gym level 13
+
+# Step 4: Improve agent prompts based on what was missed
+powderfinger improve run --target 13
+powderfinger improve climb --target 15 --max-cycles 5
+```
+
+This is the core feedback loop: 🔴 deploy weakness → 🔵 investigate → ⚖️ score → improve → repeat.
+
+---
+
+## CWE Knowledge Graph
+
+Both halves share a single CWE knowledge graph with **959 entries** (full MITRE CWE Research Concepts, View 1000):
+
+| Tier | Coverage | Description |
+|------|----------|-------------|
+| Catalog | 959 CWEs | Full MITRE hierarchy, categories, ATT&CK mappings |
+| Terrain rules | 223 CWEs | Azure resource plans for Terraform deployment |
+| Scanner rules | 80 CWEs | Static property checks across 14 Azure resource domains |
+| OWASP Top 10 | 100% | All 10 categories with deployable templates |
+| OWASP Benchmark | 2,740 test cases | 11 categories, queryable via CLI |
+| MITRE Top 25 | 100% | All 25 most dangerous software weaknesses |
+
+```bash
+# Check coverage at a glance
+powderfinger cwe-coverage
+
+# Query OWASP Benchmark test cases
+powderfinger owasp benchmark all
+powderfinger owasp benchmark CWE-89
+```
 
 ## Reference Killchains
 
-Real reference killchains from MSecADAPT:
+Two real-world attack scenarios from MSecADAPT serve as the ground truth for evaluation:
 
 - **Nationfirst (Eval A)**: 6 chains — mailbox access, app registration abuse, role escalation, Key Vault exfiltration
 - **Ridgeline (Eval B)**: 6 chains — PIM abuse, group ownership takeover, VM managed identity abuse
 
-All 12 chains pass `terraform validate`.
+All 12 chains pass `terraform validate`. The gym evaluates both deployment quality (D6-D7) and investigation detection (D13) against these scenarios.
 
-## Investigation System
+## 🔴 Weakness Deployment — Details
 
-Multi-agent cloud weakness investigation with 7 workflow patterns:
+### Scenario Command
 
-| Pattern | Description |
-|---------|-------------|
-| Pipeline | Sequential: scan → extract → correlate → paths → remediate |
-| Debate | Adversarial: exploit-analyst vs defense-analyst + verdict |
-| Swarm | Parallel: all specialists run simultaneously, merge findings |
-| Hierarchical | Lead agent delegates to specialists |
-| MapReduce | Per-resource-group parallel analysis, cross-RG merge |
-| Consensus | Vote-based finding validation |
-| Iterative | Repeated passes until convergence |
-
-**Static scanner**: 80 CWE-specific rules across 14 resource domains (SQL, storage, network, identity, crypto, containers, API management, messaging, monitoring, Key Vault, Cosmos DB, web apps, caching, IAM). No LLM access required — all checks are property-based.
-
-**Investigation agents** (29 total): tenant-scanner, config-extractor, drift-detector, vuln-correlator, attack-path-builder, remediation-advisor, exploit-analyst, defense-analyst, verdict-synthesizer, posture-mapper, iam-path-analyst, credential-chain-analyst, misconfig-auditor, attack-path-synthesizer, and 15 more specialists.
-
-**Remediation module**: Plan → Apply → Verify lifecycle with Terraform fix templates (8 known patterns: storage, SQL, Key Vault, NSG, web app, container, identity, monitoring) and az CLI commands. Status tracking from Planned through Verified/Failed/RolledBack.
-
-**Self-improvement loop**: deploy known-vulnerable → investigate → score vs pf-gym → analyze failures → generate proposals → apply → verify no regressions
-
-**Observability**: OpenTelemetry spans throughout the pipeline, Jaeger dashboard via `docker compose -f docker/otel-dashboard.yaml up -d`
-
-## OWASP Coverage
-
-**959 CWEs** in the knowledge graph, covering all OWASP Top 10:2025 categories:
-
-| Category | CWEs |
-|----------|------|
-| A01 Broken Access Control | 34 |
-| A02 Cryptographic Failures | 18 |
-| A03 Injection | 33 |
-| A04 Insecure Design | 13 |
-| A05 Security Misconfiguration | 12 |
-| A06 Vulnerable Components | 5 |
-| A07 Auth Failures | 14 |
-| A08 Data Integrity Failures | 12 |
-| A09 Logging Failures | 4 |
-| A10 SSRF | 1 |
-| Cross-cutting | 69 |
-
-### OWASP Benchmark v1.2
-
-Full integration with the OWASP Benchmark (2,740 test cases across 11 CWE categories):
+Natural language → CWE resolution → Terraform, using 4-pass resolution:
 
 ```bash
-# Show benchmark summary
-powderfinger owasp benchmark all
-
-# Query by CWE
-powderfinger owasp benchmark CWE-89
-
-# Query by category name
-powderfinger owasp benchmark "SQL injection"
+powderfinger scenario "buffer overflow leading to remote code execution"
+powderfinger scenario "OWASP A01 broken access control" -a generate
+powderfinger scenario "data exfiltration via misconfigured storage" -a deploy
 ```
 
-Categories: SQL Injection (CWE-89), Command Injection (CWE-78), XSS (CWE-79), Path Traversal (CWE-22), LDAP Injection (CWE-90), Weak Crypto (CWE-327), Weak Hash (CWE-328), Weak Random (CWE-330), Trust Boundary (CWE-501), Secure Cookie (CWE-614), XPath Injection (CWE-643).
+Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, privilege escalation, and more.
 
-## Evaluation Framework (pf-eval)
+### Evaluation Framework (pf-eval)
 
 | Level | Test | Target |
 |-------|------|--------|
@@ -273,21 +209,86 @@ Categories: SQL Injection (CWE-89), Command Injection (CWE-78), XSS (CWE-79), Pa
 | L7-L8 | Deploy + Verify | Exploitable weakness |
 | L9-L12 | Killchain Composition + Cross-Validation | All 12 chains |
 
-## Detection Agents
+## 🔵 Weakness Investigation — Details
 
-29 agents across offensive and defensive operations:
+### Workflow Patterns
 
-| Category | Count | Key Agents |
-|----------|-------|------------|
-| Core (killchain generation) | 17 | cwe-analyst, terrain-planner, terraform-expert, killchain-composer, deployment-agent |
-| Investigation (tenant scanning) | 12 | posture-mapper, iam-path-analyst, credential-chain-analyst, misconfig-auditor, attack-path-synthesizer, exploit-analyst, defense-analyst, verdict-synthesizer, remediation-advisor, tenant-scanner, config-extractor, drift-detector |
+| Pattern | Description | Best For |
+|---------|-------------|----------|
+| Pipeline | Sequential: scan → extract → correlate → paths → remediate | General-purpose |
+| Debate | Adversarial: exploit-analyst vs defense-analyst + verdict | Contested findings |
+| Swarm | Parallel: all agents simultaneously, merge findings | Speed |
+| Hierarchical | Lead agent delegates to specialists | Complex tenants |
+| MapReduce | Per-resource-group parallel, cross-RG merge | Large tenants |
+| Consensus | Vote-based finding validation | High confidence |
+| Iterative | Repeated passes until convergence | Deep analysis |
 
-See [Agent Reference](https://cloud-ecosystem-security.github.io/Powderfinger/reference/agents/) for full details.
+### Static Scanner
+
+80 CWE-specific rules across 14 Azure resource domains. No LLM required — all property-based:
+
+Storage · SQL · Network · Identity · Crypto · Containers · API Management · Messaging · Monitoring · Key Vault · Cosmos DB · Web Apps · Caching · IAM
+
+### Remediation
+
+Plan → Apply → Verify lifecycle with Terraform fix templates (8 patterns: storage, SQL, Key Vault, NSG, web app, container, identity, monitoring) and az CLI commands. Findings track through: Planned → Applying → Applied → Verifying → Verified/Failed/RolledBack.
+
+### Investigation Agents
+
+29 agents across both halves:
+
+| Role | Agents |
+|------|--------|
+| **🔴 Killchain generation** (17) | cwe-analyst, terrain-planner, terraform-expert, killchain-composer, deployment-agent, exploit-prober, detection-scorer, owasp-mapper, scenario-resolver, severity-assessor, connection-mapper, resource-optimizer, feedback-analyst, prompt-improver, gym-evaluator, regression-tracker, benchmark-runner |
+| **🔵 Investigation** (12) | posture-mapper, iam-path-analyst, credential-chain-analyst, misconfig-auditor, attack-path-synthesizer, exploit-analyst, defense-analyst, verdict-synthesizer, remediation-advisor, tenant-scanner, network-exposure-mapper, secrets-auditor |
+
+## ⚖️ Detection Gym (pf-gym)
+
+Progressive evaluation spanning both halves — 15 D-levels:
+
+| Level | What it Tests | Threshold | Half |
+|-------|--------------|-----------|------|
+| D1 | CWE classification | ≥80% F1 | 🔴 |
+| D2 | Resource localization | ≥70% accuracy | 🔴 |
+| D3 | Phase assignment | ≥60% coverage | 🔴 |
+| D4 | Connection detection | ≥50% recall | 🔴 |
+| D5 | Full chain detection | ≥70% all metrics | 🔴 |
+| D6 | Nationfirst scenarios | ≥60% phase coverage | 🔴 |
+| D7 | Ridgeline scenarios | ≥60% phase coverage | 🔴 |
+| D8 | Negative-case specificity | ≤5% FP rate | 🔴 |
+| D9 | Severity calibration | ≥75% accuracy | 🔴 |
+| D10 | Cross-evaluation | ≥50% both scenarios | 🔴 |
+| D11 | Regression detection | No score regression | ⚖️ |
+| D12 | Stability over 5+ runs | Consistent results | ⚖️ |
+| D13 | Investigation finding coverage | ≥60% CWE recall | 🔵 |
+| D14 | False positive rate | ≤10% against clean | 🔵 |
+| D15 | Remediation quality | ≥80% actionable | 🔵 |
+
+## Crates
+
+| Crate | Half | Purpose |
+|-------|------|---------|
+| `pf-types` | Shared | Core domain types (Weakness, Killchain, Resource, Finding) |
+| `pf-cwe` | Shared | CWE knowledge graph — 959 CWEs, hierarchy, categories, ATT&CK |
+| `pf-terrain` | 🔴 | CWE → Azure resource planning (223 CWEs) |
+| `pf-terraform` | 🔴 | Terraform HCL generation (20+ Azure resource types) |
+| `pf-catalog` | 🔴 | Content-addressed template catalog with flashcards |
+| `pf-composer` | 🔴 | Multi-step killchain composition |
+| `pf-deployer` | 🔴 | Azure deployment via Terraform |
+| `pf-validator` | 🔴 | Deployment validation and exploit probes |
+| `pf-investigate` | 🔵 | Cloud investigation orchestrator, static scanner, reports |
+| `pf-workflow` | 🔵 | 7 multiagent patterns + remediation lifecycle |
+| `pf-agent` | 🔵 | Agent runtime (trait, cards, LLM client, tools) |
+| `pf-eval` | ⚖️ | L1-L12 evaluation + OWASP Benchmark (2,740 test cases) |
+| `pf-gym` | ⚖️ | D1-D15 detection gym with benchmarks |
+| `pf-improve` | ⚖️ | Self-improvement gym-climbing loop |
+| `pf-otel` | Shared | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
+| `pf-cli` | Shared | CLI binary (`powderfinger`) |
 
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: 910+ tests)
+- Test coverage ≥ 70% (current: 910+ tests across 16 crates)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 - Never push to main — feature branch → PR → squash merge
@@ -297,7 +298,6 @@ See [Agent Reference](https://cloud-ecosystem-security.github.io/Powderfinger/re
 Built on the [amplihack](https://github.com/rysweet) ecosystem:
 - **RustyClawd** — Agent base framework
 - **amplihack-recipe-runner** — YAML workflow orchestration
-- **skwaq** — CWE knowledge graph (900+ CWEs)
 - **agent-kgpacks** — Knowledge graph packs
 
 ## License
