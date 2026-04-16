@@ -10,6 +10,7 @@ pub mod orchestrator;
 pub mod persistence;
 pub mod phases;
 pub mod report;
+pub mod report_formats;
 pub mod scanner;
 pub mod scanner_rules;
 pub mod scanner_rules_access;

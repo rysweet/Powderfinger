@@ -5,10 +5,12 @@ use pf_investigate::InvestigationConfig;
 use pf_investigate::report::{
     InvestigationReport, generate_report, report_to_json, report_to_sarif,
 };
+use pf_investigate::report_formats::{to_html, to_sarif_string};
 use pf_types::weakness::Severity;
 use pf_workflow::WorkflowPattern;
 
 /// Run investigation with the given pattern.
+#[allow(clippy::too_many_arguments)]
 pub async fn run(
     tenant_id: &str,
     pattern: &str,
@@ -16,6 +18,8 @@ pub async fn run(
     output_dir: &str,
     azure_config_dir: Option<&str>,
     stream: bool,
+    format: Option<&str>,
+    output: Option<&str>,
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
@@ -90,6 +94,10 @@ pub async fn run(
     println!("  Low:           {}", count_sev(&report, Severity::Low));
     println!("  Remediations:  {}", report.remediation_plan.len());
 
+    if let Some(fmt) = format {
+        return emit_single_format(&report, fmt, output);
+    }
+
     std::fs::create_dir_all(output_dir)?;
     let report_path = format!("{output_dir}/investigation-report.json");
     std::fs::write(&report_path, report_to_json(&report))?;
@@ -104,6 +112,61 @@ pub async fn run(
     println!("  SARIF written to: {sarif_path}");
 
     Ok(())
+}
+
+/// Emit a single formatted output (text|json|sarif|html).
+///
+/// `output` may be a file path, "-" for stdout, or `None` (defaults to stdout).
+fn emit_single_format(
+    report: &InvestigationReport,
+    format: &str,
+    output: Option<&str>,
+) -> Result<()> {
+    let body = match format.to_lowercase().as_str() {
+        "text" | "txt" => render_text(report),
+        "json" => report_to_json(report),
+        "sarif" => to_sarif_string(&report.findings),
+        "html" => to_html(&report.findings),
+        other => anyhow::bail!("Unknown format '{other}'. Use: text, json, sarif, html"),
+    };
+
+    match output {
+        None | Some("-") => {
+            println!("\n{body}");
+        }
+        Some(path) => {
+            if let Some(parent) = std::path::Path::new(path).parent()
+                && !parent.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(path, &body)?;
+            println!("\n  {} written to: {path}", format.to_uppercase());
+        }
+    }
+    Ok(())
+}
+
+fn render_text(report: &InvestigationReport) -> String {
+    let mut out = String::new();
+    out.push_str("=== Powderfinger Findings ===\n");
+    out.push_str(&format!("Tenant:    {}\n", report.summary.tenant_id));
+    out.push_str(&format!("Findings:  {}\n\n", report.findings.len()));
+    for (i, f) in report.findings.iter().enumerate() {
+        out.push_str(&format!(
+            "{:>3}. [{:?}] {} {}\n     resource: {}\n     {}\n",
+            i + 1,
+            f.severity,
+            f.cwe_id,
+            f.title,
+            f.resource_id,
+            f.description,
+        ));
+        if let Some(rem) = &f.remediation {
+            out.push_str(&format!("     remediation: {rem}\n"));
+        }
+    }
+    out
 }
 
 /// List available investigation patterns.

@@ -127,13 +127,21 @@ powderfinger investigate run YOUR_TENANT_ID \
     --pattern debate \
     --azure-config-dir ~/.azure-other-tenant
 
-# 6. Score investigation quality against the gym
+# 6. Export findings in a specific format (single-file output)
+powderfinger investigate run YOUR_TENANT_ID --format sarif -O findings.sarif
+powderfinger investigate run YOUR_TENANT_ID --format html -O report.html
+powderfinger investigate run YOUR_TENANT_ID --format json -O findings.json
+# Supported formats: text | json | sarif | html
+# SARIF output is ready for upload to GitHub Code Scanning:
+#   gh api /repos/OWNER/REPO/code-scanning/sarifs -F sarif=@findings.sarif
+
+# 7. Score investigation quality against the gym
 powderfinger gym level 13    # Finding coverage: did we find ≥60% of known CWEs?
 powderfinger gym level 14    # False positive rate: ≤10% against clean resources?
 powderfinger gym level 15    # Remediation quality: ≥80% actionable guidance?
 ```
 
-**What you get**: A structured report with every finding mapped to a CWE, severity-rated, with Azure resource IDs, evidence, and remediation steps. Outputs in JSON (machine-readable), Markdown (human-readable), and SARIF (security dashboard integration).
+**What you get**: A structured report with every finding mapped to a CWE, severity-rated, with Azure resource IDs, evidence, and remediation steps. Outputs in JSON (machine-readable), Markdown (human-readable), SARIF 2.1.0 (GitHub Code Scanning / security dashboards), and HTML (standalone, dark-mode report).
 
 ---
 

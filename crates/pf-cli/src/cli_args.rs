@@ -258,6 +258,14 @@ pub enum InvestigateAction {
         /// Stream findings to stdout as they are discovered
         #[arg(long)]
         stream: bool,
+        /// Output format (text|json|sarif|html). When set, writes a single
+        /// formatted file to --output (if provided) or stdout instead of the
+        /// default multi-file report bundle.
+        #[arg(long)]
+        format: Option<String>,
+        /// Output file path for --format. Use "-" for stdout.
+        #[arg(short = 'O', long = "output")]
+        output: Option<String>,
     },
     /// List available investigation patterns
     Patterns,
