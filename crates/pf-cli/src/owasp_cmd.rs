@@ -234,7 +234,7 @@ fn show_top10(filter: Option<&str>) -> Result<()> {
             .categories
             .iter()
             .find(|c| c.code == cat.code())
-            .unwrap();
+            .ok_or_else(|| anyhow::anyhow!("Category {} not found in coverage data", cat.code()))?;
         println!(
             "{} — {} ({} CWEs)\n",
             detail.code, detail.name, detail.total_cwes

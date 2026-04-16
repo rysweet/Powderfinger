@@ -14,10 +14,11 @@ pub struct ModelPricing {
 /// Calculate the cost of an LLM call in USD.
 pub fn calculate_cost(model: &str, prompt_tokens: u32, completion_tokens: u32) -> f64 {
     let pricing = default_pricing();
+    // "default" key is always present in default_pricing(), so the fallback is safe.
     let p = pricing
         .get(model)
         .or_else(|| pricing.get("default"))
-        .unwrap();
+        .expect("default_pricing() must contain a \"default\" entry");
     let prompt_cost = (prompt_tokens as f64 / 1000.0) * p.prompt_cost_per_1k;
     let completion_cost = (completion_tokens as f64 / 1000.0) * p.completion_cost_per_1k;
     prompt_cost + completion_cost

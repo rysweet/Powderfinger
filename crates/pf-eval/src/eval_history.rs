@@ -100,7 +100,10 @@ impl EvalHistory {
                     eprintln!("Warning: corrupt timestamp '{ts_str}' in eval history: {e}");
                     Utc::now()
                 });
-            let details: Vec<String> = serde_json::from_str(&details_json).unwrap_or_default();
+            let details: Vec<String> = serde_json::from_str(&details_json).unwrap_or_else(|e| {
+                eprintln!("Warning: corrupt details JSON in eval history: {e}");
+                Vec::new()
+            });
 
             Ok(EvalResult {
                 level,
