@@ -87,7 +87,7 @@ impl InvestigationAgent {
                 *type_counts.entry(&r.resource_type).or_default() += 1;
             }
             let mut sorted: Vec<_> = type_counts.into_iter().collect();
-            sorted.sort_by(|a, b| b.1.cmp(&a.1));
+            sorted.sort_by_key(|item| std::cmp::Reverse(item.1));
             for (rtype, count) in sorted.iter().take(15) {
                 prompt.push_str(&format!("- {rtype}: {count}\n"));
             }
