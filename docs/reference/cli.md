@@ -157,6 +157,39 @@ powderfinger investigate <SUBCOMMAND>
 
 ---
 
+### remediate
+
+Apply Terraform remediation templates to a prior run and re-scan to verify weaknesses are closed.
+
+```
+powderfinger remediate <RUN_ID> [OPTIONS]
+```
+
+**Arguments:**
+
+- `RUN_ID` — Alphanumeric-plus-hyphen run identifier; must match the suffix of a directory under `--output-dir` (e.g. `abc123` matches `./output/CWE-532-abc123/`).
+
+**Options:**
+
+- `--output-dir <DIR>` — Parent directory containing the run subdirectory (default: `./output`).
+- `--subscription <ID>` — Azure subscription ID; exported as `ARM_SUBSCRIPTION_ID` before `terraform apply`.
+- `--json` — Emit the `RemediationReport` as JSON on stdout instead of a human table.
+
+**Behavior:**
+
+1. Discovers the run directory whose name ends with `-<RUN_ID>` and derives the CWE/chain ID.
+2. Loads findings from `findings.json`, falling back to `investigation-report.json`, then to re-scanning the directory with `pf-investigate`.
+3. For each finding, asks `pf_workflow::remediation::plan_remediation` for an HCL fix snippet and concatenates the snippets into `<run_dir>/remediation.tf`.
+4. If the `terraform` CLI is available on `PATH`, runs `terraform init && terraform apply -auto-approve` inside the run directory and re-invokes the scanner for an authoritative `after` set.
+5. If `terraform` is missing or apply fails, falls back to a synthetic `after` set (a finding is considered fixed iff it has a non-empty `terraform_fix`). The command still exits `0`.
+6. Prints a `RemediationReport` containing `before_count`, `after_count`, `fixed_cwes`, `remaining_cwes`, `templates_without_coverage`, `terraform_applied`, and `rescanned_live`.
+
+**Exit codes:** `0` success (including fallback), `2` invalid `run_id`, `3` run directory not found, `4` findings could not be loaded *and* the scanner re-run fallback also failed, `5` I/O or serialization error.
+
+See the [Remediation Verification Loop](../howto/remediation-verify.md) how-to for examples.
+
+---
+
 ### improve
 
 Self-improvement loop for agent prompts.

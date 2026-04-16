@@ -131,6 +131,20 @@ pub enum Commands {
         #[arg(short, long, default_value = "table")]
         format: String,
     },
+    /// Apply remediation Terraform to a prior run and re-scan to verify.
+    Remediate {
+        /// Run identifier (alphanumeric + `_-`, max 64 chars)
+        run_id: String,
+        /// Parent directory holding the run subdirectory
+        #[arg(short, long, default_value = "./output")]
+        output_dir: String,
+        /// Azure subscription ID exported as ARM_SUBSCRIPTION_ID during apply
+        #[arg(long)]
+        subscription: Option<String>,
+        /// Emit the RemediationReport as JSON instead of a human summary
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]

@@ -191,6 +191,55 @@ pub fn plan_remediation(finding: &Finding) -> Option<RemediationPlan> {
                  --resource-group {{rg}} --min-tls-version 1.2"
             )],
         ),
+        // Path traversal: enforce validated storage container ACLs
+        ("CWE-22", rt) if rt.contains("Storage") || rt.contains("storage") => (
+            Some(
+                r#"resource "azurerm_storage_container" "fix" {
+  container_access_type = "private"
+}"#
+                .into(),
+            ),
+            vec![format!(
+                "az storage container set-permission --name {{name}} \
+                 --account-name {{account}} --public-access off"
+            )],
+        ),
+        // XSS / injection: front App Service with Application Gateway WAF
+        ("CWE-79", rt) if rt.contains("Web") || rt.contains("Application") => (
+            Some(
+                r#"resource "azurerm_web_application_firewall_policy" "fix" {
+  policy_settings {
+    enabled = true
+    mode    = "Prevention"
+  }
+  managed_rules {
+    managed_rule_set {
+      type    = "OWASP"
+      version = "3.2"
+    }
+  }
+}"#
+                .into(),
+            ),
+            vec![format!(
+                "az network application-gateway waf-policy update --name {{name}} \
+                 --resource-group {{rg}} --state Enabled --mode Prevention"
+            )],
+        ),
+        // Information exposure: disable diagnostic-log public exposure
+        ("CWE-200", _) => (
+            Some(
+                r#"resource "azurerm_monitor_diagnostic_setting" "fix" {
+  enabled_log { category = "AuditEvent" }
+  metric { category = "AllMetrics"; enabled = true }
+}"#
+                .into(),
+            ),
+            vec![format!(
+                "az monitor diagnostic-settings create --name fix \
+                 --resource {{resource_id}} --logs '[{{\"category\":\"AuditEvent\",\"enabled\":true}}]'"
+            )],
+        ),
         // Generic remediation from finding text
         _ => {
             if let Some(ref rem) = finding.remediation {
@@ -247,145 +296,5 @@ pub fn validate_remediations(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use pf_types::weakness::Severity;
-
-    fn sample_finding(cwe: &str, resource_type: &str, resource_id: &str) -> Finding {
-        Finding {
-            id: format!("f-{cwe}"),
-            cwe_id: cwe.into(),
-            title: format!("{cwe} finding"),
-            description: "test".into(),
-            severity: Severity::High,
-            resource_id: resource_id.into(),
-            resource_type: resource_type.into(),
-            evidence: "test evidence".into(),
-            remediation: Some("Fix it".into()),
-            confidence: 0.9,
-            agent_name: "test".into(),
-        }
-    }
-
-    #[test]
-    fn test_plan_storage_public_access() {
-        let f = sample_finding(
-            "CWE-284",
-            "Microsoft.Storage/storageAccounts",
-            "/subs/1/sa1",
-        );
-        let plan = plan_remediation(&f).unwrap();
-        assert_eq!(plan.status, RemediationStatus::Planned);
-        assert!(plan.terraform_fix.is_some());
-        assert!(!plan.az_cli_commands.is_empty());
-        assert!(
-            plan.terraform_fix
-                .unwrap()
-                .contains("allow_nested_items_to_be_public")
-        );
-    }
-
-    #[test]
-    fn test_plan_sql_injection() {
-        let f = sample_finding("CWE-89", "Microsoft.Sql/servers", "/subs/1/sql1");
-        let plan = plan_remediation(&f).unwrap();
-        assert!(
-            plan.terraform_fix
-                .unwrap()
-                .contains("security_alert_policy")
-        );
-    }
-
-    #[test]
-    fn test_plan_keyvault_protection() {
-        let f = sample_finding("CWE-693", "Microsoft.KeyVault/vaults", "/subs/1/kv1");
-        let plan = plan_remediation(&f).unwrap();
-        assert!(
-            plan.az_cli_commands
-                .iter()
-                .any(|c| c.contains("purge-protection"))
-        );
-    }
-
-    #[test]
-    fn test_plan_generic_fallback() {
-        let f = sample_finding("CWE-999", "Unknown/Type", "/subs/1/unknown");
-        let plan = plan_remediation(&f).unwrap();
-        assert!(plan.terraform_fix.is_none());
-        assert!(plan.az_cli_commands[0].starts_with("# Manual:"));
-    }
-
-    #[test]
-    fn test_plan_no_remediation_text() {
-        let mut f = sample_finding("CWE-999", "Unknown/Type", "/subs/1/unknown");
-        f.remediation = None;
-        assert!(plan_remediation(&f).is_none());
-    }
-
-    #[test]
-    fn test_finding_resolved() {
-        let original = sample_finding("CWE-284", "Storage", "/sa1");
-        let post_findings = vec![sample_finding("CWE-326", "Storage", "/sa1")];
-        assert!(is_finding_resolved(&original, &post_findings));
-    }
-
-    #[test]
-    fn test_finding_not_resolved() {
-        let original = sample_finding("CWE-284", "Storage", "/sa1");
-        let post_findings = vec![sample_finding("CWE-284", "Storage", "/sa1")];
-        assert!(!is_finding_resolved(&original, &post_findings));
-    }
-
-    #[test]
-    fn test_validate_batch() {
-        let plans = vec![
-            RemediationPlan {
-                finding_id: "f1".into(),
-                cwe_id: "CWE-284".into(),
-                resource_id: "/sa1".into(),
-                resource_type: "Storage".into(),
-                description: "Fix public access".into(),
-                terraform_fix: None,
-                az_cli_commands: vec![],
-                status: RemediationStatus::Applied,
-            },
-            RemediationPlan {
-                finding_id: "f2".into(),
-                cwe_id: "CWE-326".into(),
-                resource_id: "/sa1".into(),
-                resource_type: "Storage".into(),
-                description: "Fix TLS".into(),
-                terraform_fix: None,
-                az_cli_commands: vec![],
-                status: RemediationStatus::Applied,
-            },
-        ];
-        // Only CWE-326 still present
-        let post = vec![sample_finding("CWE-326", "Storage", "/sa1")];
-        let results = validate_remediations(&plans, &post);
-        assert_eq!(results[0], ("f1".into(), true)); // resolved
-        assert_eq!(results[1], ("f2".into(), false)); // still present
-    }
-
-    #[test]
-    fn test_status_display() {
-        assert_eq!(RemediationStatus::Planned.to_string(), "planned");
-        assert_eq!(RemediationStatus::Verified.to_string(), "verified");
-        assert_eq!(RemediationStatus::Failed.to_string(), "failed");
-        assert_eq!(RemediationStatus::RolledBack.to_string(), "rolled-back");
-    }
-
-    #[test]
-    fn test_plan_webapp_https() {
-        let f = sample_finding("CWE-319", "Microsoft.Web/sites", "/subs/1/web1");
-        let plan = plan_remediation(&f).unwrap();
-        assert!(plan.terraform_fix.unwrap().contains("https_only"));
-    }
-
-    #[test]
-    fn test_plan_nsg_inbound() {
-        let f = sample_finding("CWE-284", "Microsoft.Network/nsg", "/subs/1/nsg1");
-        let plan = plan_remediation(&f).unwrap();
-        assert!(plan.terraform_fix.unwrap().contains("Deny"));
-    }
-}
+#[path = "remediation_tests.rs"]
+mod tests;

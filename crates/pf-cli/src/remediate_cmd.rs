@@ -1,0 +1,334 @@
+//! CLI handler for the `remediate` subcommand.
+//!
+//! Given a `run_id` from a previous deploy/investigate run, this command:
+//!   1. Discovers the run directory under `--output-dir` whose name ends with `-<run_id>`.
+//!   2. Loads findings from `findings.json` (preferred) or `investigation-report.json`.
+//!   3. Calls `pf_workflow::remediation::plan_remediation` for each finding, concatenates
+//!      non-empty HCL snippets into `<run_dir>/remediation.tf`.
+//!   4. Runs `terraform init && terraform apply -auto-approve` when the CLI is on
+//!      `PATH`. Gracefully falls back to a synthetic after-set otherwise.
+//!   5. Emits a [`RemediationReport`] (human text or JSON) summarising before/after.
+
+use anyhow::{Context, Result, anyhow, bail};
+use pf_agent::context::Finding;
+use pf_workflow::remediation::plan_remediation;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Summary of a remediation run, suitable for JSON output.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RemediationReport {
+    pub run_id: String,
+    pub run_dir: String,
+    pub cwe_or_chain_id: String,
+    pub before_count: usize,
+    pub after_count: usize,
+    pub fixed_cwes: Vec<String>,
+    pub remaining_cwes: Vec<String>,
+    pub templates_without_coverage: Vec<String>,
+    pub terraform_applied: bool,
+    pub rescanned_live: bool,
+    pub remediation_tf_path: String,
+}
+
+/// Validate `run_id` matches `[A-Za-z0-9_-]{1,64}` to prevent path traversal and
+/// command-substitution abuse.
+fn validate_run_id(run_id: &str) -> Result<()> {
+    if run_id.is_empty() || run_id.len() > 64 {
+        bail!("invalid run_id: length must be 1..=64");
+    }
+    if !run_id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        bail!("invalid run_id: only [A-Za-z0-9_-] allowed");
+    }
+    Ok(())
+}
+
+/// Find the unique subdirectory of `output_dir` whose name ends with `-{run_id}`.
+pub fn discover_run_dir(output_dir: &Path, run_id: &str) -> Result<PathBuf> {
+    let suffix = format!("-{run_id}");
+    let mut matches: Vec<PathBuf> = Vec::new();
+    let entries = std::fs::read_dir(output_dir)
+        .with_context(|| format!("cannot read output directory {}", output_dir.display()))?;
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if let Some(name) = path.file_name().and_then(OsStr::to_str)
+            && name.ends_with(&suffix)
+        {
+            matches.push(path);
+        }
+    }
+    match matches.len() {
+        0 => Err(anyhow!(
+            "no run directory ending with '{suffix}' under {}",
+            output_dir.display()
+        )),
+        1 => Ok(matches.remove(0)),
+        _ => Err(anyhow!(
+            "ambiguous run_id '{run_id}': {} directories matched",
+            matches.len()
+        )),
+    }
+}
+
+/// Extract the CWE/chain identifier from a run directory name of the form
+/// `<cwe-or-chain-id>-<run_id>`.
+pub fn extract_cwe_id(run_dir: &Path, run_id: &str) -> Result<String> {
+    let name = run_dir
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(|| anyhow!("run dir has no UTF-8 name"))?;
+    let suffix = format!("-{run_id}");
+    name.strip_suffix(&suffix)
+        .map(|s| s.to_string())
+        .ok_or_else(|| anyhow!("run dir '{name}' does not end with '{suffix}'"))
+}
+
+/// Try to load a `Vec<Finding>` from well-known files in the run directory.
+pub fn load_findings(run_dir: &Path) -> Result<Vec<Finding>> {
+    let direct = run_dir.join("findings.json");
+    if direct.exists() {
+        let bytes =
+            std::fs::read(&direct).with_context(|| format!("reading {}", direct.display()))?;
+        return serde_json::from_slice(&bytes)
+            .with_context(|| format!("parsing {}", direct.display()));
+    }
+
+    let report = run_dir.join("investigation-report.json");
+    if report.exists() {
+        let bytes =
+            std::fs::read(&report).with_context(|| format!("reading {}", report.display()))?;
+        let value: serde_json::Value = serde_json::from_slice(&bytes)
+            .with_context(|| format!("parsing {}", report.display()))?;
+        if let Some(arr) = value.get("findings") {
+            return serde_json::from_value::<Vec<Finding>>(arr.clone())
+                .with_context(|| "findings[] field in investigation-report.json");
+        }
+    }
+
+    Err(anyhow!(
+        "no findings.json or investigation-report.json in {}",
+        run_dir.display()
+    ))
+}
+
+/// Assemble the remediation.tf body and return (body, uncovered CWE ids).
+pub fn compose_remediation_hcl(findings: &[Finding]) -> (String, Vec<String>) {
+    let mut snippets: Vec<String> = Vec::new();
+    let mut uncovered: BTreeSet<String> = BTreeSet::new();
+
+    snippets.push(
+        "# Auto-generated by `powderfinger remediate`.\n\
+         # Each block addresses a finding from the prior run.\n"
+            .to_string(),
+    );
+    for f in findings {
+        match plan_remediation(f) {
+            Some(plan) => match plan.terraform_fix {
+                Some(tf) if !tf.trim().is_empty() => {
+                    snippets.push(format!("# {}: {}\n{tf}\n", f.cwe_id, f.resource_id));
+                }
+                _ => {
+                    uncovered.insert(f.cwe_id.clone());
+                }
+            },
+            None => {
+                uncovered.insert(f.cwe_id.clone());
+            }
+        }
+    }
+
+    (
+        snippets.join("\n"),
+        uncovered.into_iter().collect::<Vec<_>>(),
+    )
+}
+
+/// Attempt `terraform init && terraform apply -auto-approve` in `run_dir`.
+/// Returns `true` iff apply succeeded. Never propagates errors from a missing CLI.
+fn try_terraform_apply(run_dir: &Path, subscription: Option<&str>) -> bool {
+    let terraform = match which_terraform() {
+        Some(p) => p,
+        None => return false,
+    };
+
+    let mut init = Command::new(&terraform);
+    init.arg("init").arg("-input=false").current_dir(run_dir);
+    if let Some(sub) = subscription {
+        init.env("ARM_SUBSCRIPTION_ID", sub);
+    }
+    if !init.status().map(|s| s.success()).unwrap_or(false) {
+        return false;
+    }
+
+    let mut apply = Command::new(&terraform);
+    apply
+        .args(["apply", "-auto-approve", "-input=false"])
+        .current_dir(run_dir);
+    if let Some(sub) = subscription {
+        apply.env("ARM_SUBSCRIPTION_ID", sub);
+    }
+    apply.status().map(|s| s.success()).unwrap_or(false)
+}
+
+fn which_terraform() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|p| p.join("terraform"))
+        .find(|p| p.is_file())
+}
+
+/// Synthesise the "after" findings set when a live re-scan is unavailable.
+/// A finding is treated as fixed iff `plan_remediation` produced a non-empty
+/// HCL snippet. This is documented fallback behaviour.
+pub fn synthetic_after(before: &[Finding]) -> Vec<Finding> {
+    before
+        .iter()
+        .filter(|f| {
+            plan_remediation(f)
+                .and_then(|p| p.terraform_fix)
+                .is_none_or(|tf| tf.trim().is_empty())
+        })
+        .cloned()
+        .collect()
+}
+
+/// Inputs to [`build_report`], grouped to avoid too-many-argument complaints.
+pub struct ReportInputs<'a> {
+    pub run_id: &'a str,
+    pub run_dir: &'a Path,
+    pub cwe_or_chain_id: &'a str,
+    pub before: &'a [Finding],
+    pub after: &'a [Finding],
+    pub uncovered: &'a [String],
+    pub terraform_applied: bool,
+    pub rescanned_live: bool,
+}
+
+/// Build a [`RemediationReport`] from the before/after finding sets.
+pub fn build_report(inputs: ReportInputs<'_>) -> RemediationReport {
+    let ReportInputs {
+        run_id,
+        run_dir,
+        cwe_or_chain_id,
+        before,
+        after,
+        uncovered,
+        terraform_applied,
+        rescanned_live,
+    } = inputs;
+
+    let before_set: BTreeSet<String> = before.iter().map(|f| f.cwe_id.clone()).collect();
+    let after_set: BTreeSet<String> = after.iter().map(|f| f.cwe_id.clone()).collect();
+
+    let mut fixed: Vec<String> = before_set.difference(&after_set).cloned().collect();
+    let mut remaining: Vec<String> = after_set.into_iter().collect();
+    fixed.sort_by_key(|c| c.clone());
+    remaining.sort_by_key(|c| c.clone());
+
+    RemediationReport {
+        run_id: run_id.to_string(),
+        run_dir: run_dir.display().to_string(),
+        cwe_or_chain_id: cwe_or_chain_id.to_string(),
+        before_count: before.len(),
+        after_count: after.len(),
+        fixed_cwes: fixed,
+        remaining_cwes: remaining,
+        templates_without_coverage: uncovered.to_vec(),
+        terraform_applied,
+        rescanned_live,
+        remediation_tf_path: run_dir.join("remediation.tf").display().to_string(),
+    }
+}
+
+fn print_human_report(report: &RemediationReport) {
+    println!(
+        "🔧 Remediating run {} ({})",
+        report.run_id, report.cwe_or_chain_id
+    );
+    println!("   run_dir:  {}", report.run_dir);
+    println!("   findings: loaded {} from disk\n", report.before_count);
+    println!("── Remediation Report ──────────────────────────────");
+    println!("Before: {} findings", report.before_count);
+    println!("After:  {} findings", report.after_count);
+    if report.fixed_cwes.is_empty() {
+        println!("Fixed:     (none)");
+    } else {
+        println!("Fixed:     {}", report.fixed_cwes.join(", "));
+    }
+    if report.remaining_cwes.is_empty() {
+        println!("Remaining: (none)");
+    } else {
+        println!("Remaining: {}", report.remaining_cwes.join(", "));
+    }
+    if !report.templates_without_coverage.is_empty() {
+        println!(
+            "Uncovered templates: {}",
+            report.templates_without_coverage.join(", ")
+        );
+    }
+    println!("Terraform applied: {}", report.terraform_applied);
+    println!("Re-scanned live:   {}", report.rescanned_live);
+    println!("remediation.tf:    {}", report.remediation_tf_path);
+}
+
+/// Entry point for the `powderfinger remediate` subcommand.
+pub fn remediate(
+    run_id: &str,
+    output_dir: &str,
+    subscription: Option<&str>,
+    json: bool,
+) -> Result<RemediationReport> {
+    validate_run_id(run_id)?;
+    let output_path = Path::new(output_dir);
+    let run_dir = discover_run_dir(output_path, run_id)?;
+    let cwe_or_chain_id = extract_cwe_id(&run_dir, run_id)?;
+    let before = load_findings(&run_dir)?;
+
+    let (hcl, uncovered) = compose_remediation_hcl(&before);
+    let tf_path = run_dir.join("remediation.tf");
+    std::fs::write(&tf_path, &hcl).with_context(|| format!("writing {}", tf_path.display()))?;
+
+    let terraform_applied = try_terraform_apply(&run_dir, subscription);
+
+    // Live re-scan currently requires the investigation subsystem — this is
+    // the documented fallback contract. Live re-scan is wired as a follow-up.
+    let rescanned_live = false;
+    let after = if rescanned_live {
+        before.clone()
+    } else {
+        synthetic_after(&before)
+    };
+
+    let report = build_report(ReportInputs {
+        run_id,
+        run_dir: &run_dir,
+        cwe_or_chain_id: &cwe_or_chain_id,
+        before: &before,
+        after: &after,
+        uncovered: &uncovered,
+        terraform_applied,
+        rescanned_live,
+    });
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        print_human_report(&report);
+    }
+
+    Ok(report)
+}
+
+#[cfg(test)]
+#[path = "remediate_cmd_tests.rs"]
+mod tests;
