@@ -131,6 +131,7 @@ async fn main() -> Result<()> {
                 stream,
                 format,
                 output,
+                resource_group,
             } => {
                 investigate_cmd::run(
                     &tenant_id,
@@ -141,6 +142,7 @@ async fn main() -> Result<()> {
                     stream,
                     format.as_deref(),
                     output.as_deref(),
+                    &resource_group,
                 )
                 .await?
             }

@@ -20,11 +20,15 @@ pub async fn run(
     stream: bool,
     format: Option<&str>,
     output: Option<&str>,
+    resource_groups: &[String],
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
     if let Some(sub) = subscription {
         config.subscription_filter = Some(vec![sub.to_string()]);
+    }
+    if !resource_groups.is_empty() {
+        config.resource_group_filter = Some(resource_groups.to_vec());
     }
     if let Some(dir) = azure_config_dir {
         config.azure_config_dir = Some(dir.to_string());
@@ -35,6 +39,9 @@ pub async fn run(
     println!("║ Pattern:      {pattern}");
     if let Some(sub) = subscription {
         println!("║ Subscription: {sub}");
+    }
+    if !resource_groups.is_empty() {
+        println!("║ RG filter:    {}", resource_groups.join(", "));
     }
     if let Some(dir) = azure_config_dir {
         println!("║ Azure Config: {dir}");

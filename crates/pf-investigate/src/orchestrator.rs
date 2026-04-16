@@ -50,7 +50,24 @@ pub async fn run_investigation(
     // 2. Azure resource enumeration (multi-subscription aware)
     let resources = if az_available {
         let subscriptions = resolve_subscriptions(config, az_config).await;
-        enumerate_across_subscriptions(az_config, &subscriptions).await
+        let raw = enumerate_across_subscriptions(az_config, &subscriptions).await;
+        if let Some(rgs) = &config.resource_group_filter {
+            let lowered: Vec<String> = rgs.iter().map(|s| s.to_lowercase()).collect();
+            let before = raw.len();
+            let filtered: Vec<_> = raw
+                .into_iter()
+                .filter(|r| lowered.iter().any(|rg| r.resource_group.to_lowercase() == *rg))
+                .collect();
+            tracing::info!(
+                before,
+                after = filtered.len(),
+                groups = ?rgs,
+                "Filtered resources by resource-group"
+            );
+            filtered
+        } else {
+            raw
+        }
     } else {
         tracing::info!("Azure CLI not available — using sample resources");
         sample_resources()
