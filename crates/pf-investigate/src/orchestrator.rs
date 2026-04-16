@@ -56,7 +56,11 @@ pub async fn run_investigation(
             let before = raw.len();
             let filtered: Vec<_> = raw
                 .into_iter()
-                .filter(|r| lowered.iter().any(|rg| r.resource_group.to_lowercase() == *rg))
+                .filter(|r| {
+                    lowered
+                        .iter()
+                        .any(|rg| r.resource_group.to_lowercase() == *rg)
+                })
                 .collect();
             tracing::info!(
                 before,
