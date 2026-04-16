@@ -355,4 +355,51 @@ mod tests {
             result.actual
         );
     }
+
+    #[test]
+    fn test_d6_nationfirst_scenario() {
+        let result = eval_d6();
+        assert_eq!(result.level, DetectionLevel::D6);
+        // Without eval data file, returns graceful failure
+        if result.actual.contains("not found") || result.actual.contains("parse error") {
+            assert!(!result.passed);
+        }
+        assert!(!result.target.is_empty());
+        assert!(!result.actual.is_empty());
+    }
+
+    #[test]
+    fn test_d7_ridgeline_scenario() {
+        let result = eval_d7();
+        assert_eq!(result.level, DetectionLevel::D7);
+        if result.actual.contains("not found") || result.actual.contains("parse error") {
+            assert!(!result.passed);
+        }
+        assert!(!result.target.is_empty());
+        assert!(!result.actual.is_empty());
+    }
+
+    #[test]
+    fn test_d10_cross_eval() {
+        let result = eval_d10();
+        assert_eq!(result.level, DetectionLevel::D10);
+        // D10 composes D6+D7; passes only if both pass
+        let d6 = eval_d6();
+        let d7 = eval_d7();
+        assert_eq!(result.passed, d6.passed && d7.passed);
+        assert!(!result.actual.is_empty());
+    }
+
+    #[test]
+    fn test_d12_needs_history() {
+        let result = eval_d12();
+        assert_eq!(result.level, DetectionLevel::D12);
+        // D12 requires 5+ history runs — should not pass without them
+        assert!(!result.passed);
+        assert!(
+            result.actual.contains("history") || result.actual.contains("runs"),
+            "D12 actual: {}",
+            result.actual
+        );
+    }
 }

@@ -10,11 +10,11 @@ Replace the sections below with information about your project.
 
 ---
 
-## Project: Powderfinger
+## Project: ws-92
 
 ## Overview
 
-> Dynamic generation of killchain resources from descriptions of weaknesses — integrated with MITRE, OWASP, and Azure [![CI](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://cloud-ecosystem-security.github.io/Powderfinger/)
+> Deploy vulnerable infrastructure to test your defenses. Then investigate real tenants to find the same weaknesses. [![CI](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://cloud-ecosystem-security.github.io/Powderfinger/)
 
 ## Architecture
 
@@ -26,6 +26,7 @@ Replace the sections below with information about your project.
 
 ### Technology Stack
 
+- **Language**: Python
 - **Language**: Rust
 - **Framework**: [Main framework if applicable]
 - **Database**: [Database system if applicable]
