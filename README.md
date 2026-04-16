@@ -93,6 +93,15 @@ powderfinger validate ./deploy --all
 # 8. Browse the catalog interactively (pick a category → CWE → deploy)
 powderfinger explore
 #    → TUI menu: OWASP Top 10, Injection, Auth, Crypto, ... → select → Deploy
+
+# 9. Deploy a pre-built pack in one command (training / testing)
+powderfinger scenario --list
+#    → owasp-top10    16 CWEs  — OWASP Top 10 (2021)
+#      nist-800-53     7 CWEs  — NIST 800-53 control-failure CWEs
+#      cis-benchmarks  7 CWEs  — CIS Azure Benchmark misconfigurations
+powderfinger scenario owasp-top10 --output-dir ./out
+#    → Deploy the full OWASP Top 10 in one command for training/testing.
+#      Generates one Terraform subdir per CWE under ./out/owasp-top10/<cwe-id>/.
 ```
 
 **What you get**: Terraform templates that provision Azure resources with specific, intentional misconfigurations matching CWE patterns. Use these to test whether Defender, Sentinel, or your SIEM detects the weakness.

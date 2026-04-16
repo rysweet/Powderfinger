@@ -27,6 +27,7 @@ mod recipe_agents;
 pub mod recipe_cmd;
 mod remediate_cmd;
 mod scenario_cmd;
+mod scenario_packs;
 mod scenario_resolver;
 mod validate_cmd;
 
@@ -122,7 +123,23 @@ async fn main() -> Result<()> {
             description,
             output_dir,
             action,
-        } => scenario_cmd::run(&description, &output_dir, &action)?,
+            list,
+        } => {
+            if list {
+                scenario_packs::list_packs();
+            } else {
+                let desc = description.ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "scenario requires a description or pack name (use --list to see packs)"
+                    )
+                })?;
+                if scenario_packs::find_pack(&desc).is_some() {
+                    scenario_packs::scenario(&desc, &output_dir)?;
+                } else {
+                    scenario_cmd::run(&desc, &output_dir, &action)?;
+                }
+            }
+        }
         Commands::Gym { action } => dispatch_gym(action)?,
         Commands::Investigate { action } => match action {
             InvestigateAction::Run {

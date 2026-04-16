@@ -95,13 +95,17 @@ pub enum Commands {
         #[command(subcommand)]
         action: OwaspAction,
     },
-    /// Natural language attack scenario
+    /// Natural language attack scenario OR pre-built pack (owasp-top10, nist-800-53, cis-benchmarks)
     Scenario {
-        description: String,
+        /// Scenario description OR pre-built pack name
+        description: Option<String>,
         #[arg(short, long, default_value = "./deploy")]
         output_dir: String,
         #[arg(short, long, default_value = "resolve")]
         action: String,
+        /// List available pre-built scenario packs
+        #[arg(long)]
+        list: bool,
     },
     /// Detection evaluation gym
     Gym {
