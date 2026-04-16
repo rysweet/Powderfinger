@@ -62,7 +62,9 @@ pub fn log_analytics_workspace(name: &str, misconfigs: &[Misconfiguration]) -> H
         )
         .attr_str("sku", "PerGB2018");
 
-    if let Some(mc) = has_misconfig(misconfigs, "retention_days") {
+    if let Some(mc) = has_misconfig(misconfigs, "retention_in_days")
+        .or_else(|| has_misconfig(misconfigs, "retention_days"))
+    {
         block = block
             .comment(&misconfig_comment(mc))
             .attr_int("retention_in_days", 30);

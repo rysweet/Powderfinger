@@ -20,11 +20,15 @@ pub async fn run(
     stream: bool,
     format: Option<&str>,
     output: Option<&str>,
+    resource_groups: &[String],
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
     if let Some(sub) = subscription {
         config.subscription_filter = Some(vec![sub.to_string()]);
+    }
+    if !resource_groups.is_empty() {
+        config.resource_group_filter = Some(resource_groups.to_vec());
     }
     if let Some(dir) = azure_config_dir {
         config.azure_config_dir = Some(dir.to_string());
@@ -35,6 +39,9 @@ pub async fn run(
     println!("║ Pattern:      {pattern}");
     if let Some(sub) = subscription {
         println!("║ Subscription: {sub}");
+    }
+    if !resource_groups.is_empty() {
+        println!("║ RG filter:    {}", resource_groups.join(", "));
     }
     if let Some(dir) = azure_config_dir {
         println!("║ Azure Config: {dir}");
@@ -170,7 +177,7 @@ fn render_text(report: &InvestigationReport) -> String {
 }
 
 /// List available investigation patterns.
-pub fn list_patterns() {
+pub(crate) fn list_patterns() {
     println!("Available investigation patterns:");
     println!("  pipeline      — Sequential: scan → extract → correlate → paths → remediate");
     println!("  debate        — Adversarial: exploit-analyst vs defense-analyst + verdict");
@@ -287,7 +294,7 @@ pub fn compare(baseline_id: &str, current_id: &str) -> Result<()> {
     Ok(())
 }
 
-fn parse_pattern(s: &str) -> Result<WorkflowPattern> {
+pub(crate) fn parse_pattern(s: &str) -> Result<WorkflowPattern> {
     match s.to_lowercase().as_str() {
         "pipeline" => Ok(WorkflowPattern::Pipeline),
         "debate" => Ok(WorkflowPattern::Debate),
@@ -372,28 +379,4 @@ fn render_markdown(report: &InvestigationReport) -> String {
         }
     }
     md
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_parse_pattern() {
-        assert!(matches!(
-            parse_pattern("pipeline"),
-            Ok(WorkflowPattern::Pipeline)
-        ));
-        assert!(matches!(
-            parse_pattern("debate"),
-            Ok(WorkflowPattern::Debate)
-        ));
-        assert!(matches!(parse_pattern("swarm"), Ok(WorkflowPattern::Swarm)));
-        assert!(parse_pattern("bogus").is_err());
-    }
-
-    #[test]
-    fn test_list_patterns() {
-        list_patterns();
-    }
 }

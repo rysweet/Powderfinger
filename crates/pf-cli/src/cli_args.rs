@@ -266,6 +266,9 @@ pub enum InvestigateAction {
         /// Output file path for --format. Use "-" for stdout.
         #[arg(short = 'O', long = "output")]
         output: Option<String>,
+        /// Filter enumeration to one or more resource groups (repeatable)
+        #[arg(short = 'g', long = "resource-group")]
+        resource_group: Vec<String>,
     },
     /// List available investigation patterns
     Patterns,
