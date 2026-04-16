@@ -16,6 +16,9 @@ mod gym_cmd;
 mod gym_ext_cmd;
 mod improve_cmd;
 mod investigate_cmd;
+#[cfg(test)]
+#[path = "investigate_cmd_tests.rs"]
+mod investigate_cmd_tests;
 mod multi_chain_cmd;
 mod owasp_cmd;
 mod probe_cmd;
