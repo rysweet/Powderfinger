@@ -5,10 +5,11 @@ use crate::{
     scanner_rules_access, scanner_rules_api, scanner_rules_auth, scanner_rules_cache,
     scanner_rules_compute, scanner_rules_config, scanner_rules_container,
     scanner_rules_container_ext, scanner_rules_cosmos, scanner_rules_crypto, scanner_rules_data,
-    scanner_rules_ext, scanner_rules_iam, scanner_rules_identity, scanner_rules_input,
-    scanner_rules_logging, scanner_rules_messaging, scanner_rules_monitoring,
-    scanner_rules_network, scanner_rules_resilience, scanner_rules_secrets, scanner_rules_sql,
-    scanner_rules_storage_ext, scanner_rules_webapp,
+    scanner_rules_ext, scanner_rules_gap1, scanner_rules_gap2, scanner_rules_gap3,
+    scanner_rules_gap4, scanner_rules_gap5, scanner_rules_gap6, scanner_rules_iam,
+    scanner_rules_identity, scanner_rules_input, scanner_rules_logging, scanner_rules_messaging,
+    scanner_rules_monitoring, scanner_rules_network, scanner_rules_resilience,
+    scanner_rules_secrets, scanner_rules_sql, scanner_rules_storage_ext, scanner_rules_webapp,
 };
 use pf_types::weakness::Severity;
 
@@ -42,6 +43,12 @@ pub fn default_rules() -> Vec<ScanRule> {
     rules.extend(scanner_rules_input::input_rules());
     rules.extend(scanner_rules_resilience::resilience_rules());
     rules.extend(scanner_rules_container_ext::container_ext_rules());
+    rules.extend(scanner_rules_gap1::gap1_rules());
+    rules.extend(scanner_rules_gap2::gap2_rules());
+    rules.extend(scanner_rules_gap3::gap3_rules());
+    rules.extend(scanner_rules_gap4::gap4_rules());
+    rules.extend(scanner_rules_gap5::gap5_rules());
+    rules.extend(scanner_rules_gap6::gap6_rules());
     rules
 }
 

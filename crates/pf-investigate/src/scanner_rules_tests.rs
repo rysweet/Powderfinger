@@ -27,8 +27,8 @@ fn test_unique_cwe_coverage() {
     let rules = default_rules();
     let cwe_ids: std::collections::HashSet<_> = rules.iter().map(|r| r.cwe_id).collect();
     assert!(
-        cwe_ids.len() >= 70,
-        "expected 70+ unique CWEs, got {}",
+        cwe_ids.len() >= 220,
+        "expected 220+ unique CWEs, got {}",
         cwe_ids.len()
     );
 }
