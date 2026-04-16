@@ -2,9 +2,12 @@
 
 use crate::scanner::{PropertyCheck, ScanRule};
 use crate::{
-    scanner_rules_api, scanner_rules_cache, scanner_rules_container, scanner_rules_cosmos,
-    scanner_rules_crypto, scanner_rules_ext, scanner_rules_iam, scanner_rules_identity,
-    scanner_rules_messaging, scanner_rules_monitoring, scanner_rules_network, scanner_rules_sql,
+    scanner_rules_access, scanner_rules_api, scanner_rules_auth, scanner_rules_cache,
+    scanner_rules_compute, scanner_rules_config, scanner_rules_container,
+    scanner_rules_container_ext, scanner_rules_cosmos, scanner_rules_crypto, scanner_rules_data,
+    scanner_rules_ext, scanner_rules_iam, scanner_rules_identity, scanner_rules_input,
+    scanner_rules_logging, scanner_rules_messaging, scanner_rules_monitoring,
+    scanner_rules_network, scanner_rules_resilience, scanner_rules_secrets, scanner_rules_sql,
     scanner_rules_storage_ext, scanner_rules_webapp,
 };
 use pf_types::weakness::Severity;
@@ -29,6 +32,16 @@ pub fn default_rules() -> Vec<ScanRule> {
     rules.extend(scanner_rules_identity::identity_ext_rules());
     rules.extend(scanner_rules_monitoring::monitoring_rules());
     rules.extend(scanner_rules_storage_ext::storage_ext_rules());
+    rules.extend(scanner_rules_compute::compute_rules());
+    rules.extend(scanner_rules_secrets::secrets_rules());
+    rules.extend(scanner_rules_logging::logging_rules());
+    rules.extend(scanner_rules_config::config_rules());
+    rules.extend(scanner_rules_auth::auth_rules());
+    rules.extend(scanner_rules_access::access_rules());
+    rules.extend(scanner_rules_data::data_protection_rules());
+    rules.extend(scanner_rules_input::input_rules());
+    rules.extend(scanner_rules_resilience::resilience_rules());
+    rules.extend(scanner_rules_container_ext::container_ext_rules());
     rules
 }
 
@@ -319,80 +332,5 @@ fn identity_rules() -> Vec<ScanRule> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_rule_count() {
-        let rules = default_rules();
-        assert!(
-            rules.len() >= 100,
-            "expected 100+ rules, got {}",
-            rules.len()
-        );
-    }
-
-    #[test]
-    fn test_all_rules_have_remediation() {
-        for rule in &default_rules() {
-            assert!(
-                rule.remediation.is_some(),
-                "Rule {} ({}) missing remediation",
-                rule.cwe_id,
-                rule.title
-            );
-        }
-    }
-
-    #[test]
-    fn test_unique_cwe_coverage() {
-        let rules = default_rules();
-        let cwe_ids: std::collections::HashSet<_> = rules.iter().map(|r| r.cwe_id).collect();
-        assert!(
-            cwe_ids.len() >= 50,
-            "expected 50+ unique CWEs, got {}",
-            cwe_ids.len()
-        );
-    }
-
-    #[test]
-    fn test_all_patterns_non_empty() {
-        for rule in &default_rules() {
-            assert!(
-                !rule.resource_type_patterns.is_empty(),
-                "Rule {} has empty patterns",
-                rule.title
-            );
-        }
-    }
-
-    #[test]
-    fn test_no_duplicate_titles() {
-        let rules = default_rules();
-        let mut seen = std::collections::HashSet::new();
-        for rule in &rules {
-            assert!(
-                seen.insert(rule.title),
-                "Duplicate rule title: {}",
-                rule.title
-            );
-        }
-    }
-
-    #[test]
-    fn test_cwe_ids_valid_format() {
-        for rule in &default_rules() {
-            assert!(
-                rule.cwe_id.starts_with("CWE-"),
-                "Missing CWE- prefix: {}",
-                rule.cwe_id
-            );
-            let num = &rule.cwe_id[4..];
-            assert!(
-                num.chars().all(|c| c.is_ascii_digit()) && !num.is_empty(),
-                "Invalid CWE ID: {}",
-                rule.cwe_id
-            );
-        }
-    }
-}
+#[path = "scanner_rules_tests.rs"]
+mod tests;

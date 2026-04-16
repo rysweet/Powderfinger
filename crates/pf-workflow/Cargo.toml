@@ -9,6 +9,8 @@ repository.workspace = true
 pf-types = { path = "../pf-types" }
 pf-agent = { path = "../pf-agent" }
 pf-otel = { path = "../pf-otel" }
+pf-terrain = { path = "../pf-terrain" }
+pf-terraform = { path = "../pf-terraform" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

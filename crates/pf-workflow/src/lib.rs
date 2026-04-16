@@ -4,6 +4,7 @@
 //! and Iterative patterns inspired by how human security teams organize work.
 
 pub mod bus;
+pub mod e2e;
 pub mod engine;
 pub mod merge;
 pub mod patterns;

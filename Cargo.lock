@@ -1658,6 +1658,8 @@ dependencies = [
  "futures",
  "pf-agent",
  "pf-otel",
+ "pf-terraform",
+ "pf-terrain",
  "pf-types",
  "serde",
  "serde_json",
