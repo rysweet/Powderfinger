@@ -1,0 +1,30 @@
+id: pr101-scanner-expansion
+name: "PR #101 - Scanner Expansion 242 CWEs"
+description: |
+  Verify scanner rules have been expanded from 122 to 242 unique CWEs.
+  PR #101 expands CWE scanner coverage significantly.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, scanner, cwe-coverage]
+steps:
+  - action: run
+    target: cargo test --package pf-investigate -- scanner
+    description: Scanner tests pass with expanded rule set
+    expected: success
+  - action: run
+    target: cargo test --package pf-investigate
+    description: Full pf-investigate test suite passes
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: Scanner tests should pass
+estimatedDuration: 120
+enabled: true

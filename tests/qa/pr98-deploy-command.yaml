@@ -1,0 +1,30 @@
+id: pr98-deploy-command
+name: "PR #98 - Deploy CWE Command"
+description: |
+  Verify the deploy-cwe CLI command generates Terraform files for a given CWE.
+  PR #98 adds single-CWE Terraform generation via deploy-cwe subcommand.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, cli, deploy, terraform]
+steps:
+  - action: run
+    target: cargo run --bin powderfinger -- deploy-cwe --help
+    description: deploy-cwe subcommand exists and shows help
+    expected: success
+  - action: run
+    target: cargo test --package pf-cli -- deploy
+    description: Deploy command unit tests pass
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: Deploy command tests should pass
+estimatedDuration: 120
+enabled: true

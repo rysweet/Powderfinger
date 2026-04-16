@@ -1,0 +1,30 @@
+id: pr99-hierarchy
+name: "PR #99 - Hierarchy 959 CWEs"
+description: |
+  Verify embedded CWE catalog contains 959 entries after hierarchy expansion.
+  PR #99 expands the embedded CWE hierarchy from 249 to 959 entries.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, cwe, hierarchy]
+steps:
+  - action: run
+    target: cargo test --package pf-cwe -- test_embedded_catalog
+    description: Run embedded catalog tests including 959-entry verification
+    expected: success
+  - action: run
+    target: cargo test --package pf-cwe
+    description: Full pf-cwe test suite passes
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All CWE hierarchy tests should pass
+estimatedDuration: 120
+enabled: true

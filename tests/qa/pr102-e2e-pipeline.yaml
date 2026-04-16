@@ -1,0 +1,34 @@
+id: pr102-e2e-pipeline
+name: "PR #102 - E2E Pipeline"
+description: |
+  Verify end-to-end closed-loop pipeline connecting terrain → terraform → scanner.
+  PR #102 adds E2E pipeline for CWE detection workflow.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, e2e, pipeline, integration]
+steps:
+  - action: run
+    target: cargo test --package pf-workflow -- e2e
+    description: E2E workflow tests pass
+    expected: success
+  - action: run
+    target: cargo test --test e2e_pipeline
+    description: E2E pipeline integration test passes
+    expected: success
+  - action: run
+    target: cargo test --package pf-workflow
+    description: Full pf-workflow test suite passes
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All E2E pipeline tests should pass
+estimatedDuration: 180
+enabled: true

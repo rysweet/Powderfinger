@@ -1,0 +1,30 @@
+id: pr97-gym-tests
+name: "PR #97 - Gym D-Level Tests"
+description: |
+  Verify gym D-level tests (D6, D7, D10, D12) exist and pass.
+  PR #97 adds missing gym level tests bringing total to 929.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, tests, gym, d-level]
+steps:
+  - action: run
+    target: cargo test --package pf-gym -- levels_advanced --list
+    description: Verify D6, D7, D10, D12 tests exist in listing
+    expected: success
+  - action: run
+    target: cargo test --package pf-gym -- levels_advanced
+    description: Run all gym advanced level tests
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All gym level tests should pass
+estimatedDuration: 120
+enabled: true

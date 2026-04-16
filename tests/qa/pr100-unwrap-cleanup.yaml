@@ -1,0 +1,34 @@
+id: pr100-unwrap-cleanup
+name: "PR #100 - Unwrap Cleanup"
+description: |
+  Verify dangerous unwrap() calls have been replaced with proper error handling.
+  PR #100 replaces unwrap() in owasp_cmd, eval_history, cost, and exploit_steps.
+priority: HIGH
+interface: CLI
+agents:
+  - name: cargo-tester
+    type: cli
+    command: cargo
+prerequisites: []
+tags: [rust, quality, unwrap, error-handling]
+steps:
+  - action: run
+    target: cargo clippy -p pf-cli -p pf-eval -p pf-otel -p pf-validator -- -D warnings
+    description: Clippy passes on crates that had unwrap cleanup
+    expected: success
+  - action: run
+    target: cargo test -p pf-cli -p pf-eval -p pf-otel -p pf-validator
+    description: Tests pass for all cleaned-up crates
+    expected: success
+  - action: run
+    target: grep -rn unwrap() crates/pf-cli/src/owasp_cmd.rs crates/pf-eval/src/eval_history.rs crates/pf-otel/src/cost.rs crates/pf-validator/src/exploit_steps.rs
+    description: Count remaining unwrap() calls in changed files (should be minimal)
+    expected: success
+verifications:
+  - type: output
+    target: stdout
+    expected: "test result: ok"
+    operator: contains
+    description: All affected crate tests should pass
+estimatedDuration: 180
+enabled: true
