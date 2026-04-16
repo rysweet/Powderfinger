@@ -23,9 +23,7 @@ pub fn infer_relations(resources: &[Resource]) -> Vec<ResourceRelation> {
     }
 
     // de-duplicate (from,to,type) triples
-    relations.sort_by(|a, b| {
-        (&a.from_resource, &a.to_resource).cmp(&(&b.from_resource, &b.to_resource))
-    });
+    relations.sort_by_key(|r| (r.from_resource.clone(), r.to_resource.clone()));
     relations.dedup_by(|a, b| {
         a.from_resource == b.from_resource
             && a.to_resource == b.to_resource

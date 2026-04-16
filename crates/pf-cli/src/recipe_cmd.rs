@@ -116,7 +116,7 @@ pub fn list_recipes(recipes_dir: &Path) -> Result<Vec<(String, String)>> {
             recipes.push((name, recipe.description));
         }
     }
-    recipes.sort_by(|a, b| a.0.cmp(&b.0));
+    recipes.sort_by_key(|r| r.0.clone());
     Ok(recipes)
 }
 

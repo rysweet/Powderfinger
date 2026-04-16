@@ -131,7 +131,7 @@ fn build_cwe_groups(findings: &[Finding]) -> Vec<CweGroup> {
             severity,
         })
         .collect();
-    groups.sort_by(|a, b| b.count.cmp(&a.count));
+    groups.sort_by_key(|g| std::cmp::Reverse(g.count));
     groups
 }
 
@@ -165,7 +165,7 @@ fn build_rg_summaries(findings: &[Finding]) -> Vec<ResourceGroupSummary> {
             resource_count: resources.len(),
         })
         .collect();
-    summaries.sort_by(|a, b| b.finding_count.cmp(&a.finding_count));
+    summaries.sort_by_key(|s| std::cmp::Reverse(s.finding_count));
     summaries
 }
 

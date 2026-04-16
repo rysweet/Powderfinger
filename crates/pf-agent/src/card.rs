@@ -77,7 +77,7 @@ impl AgentCard {
                 }
             }
         }
-        cards.sort_by(|a, b| a.name.cmp(&b.name));
+        cards.sort_by_key(|c| c.name.clone());
         Ok(cards)
     }
 }
