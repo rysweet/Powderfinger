@@ -20,6 +20,7 @@ mod probe_cmd;
 mod recipe_agent_maps;
 mod recipe_agents;
 pub mod recipe_cmd;
+mod remediate_cmd;
 mod scenario_cmd;
 mod scenario_resolver;
 mod validate_cmd;
@@ -160,6 +161,14 @@ async fn main() -> Result<()> {
             DashboardAction::Status => dashboard_cmd::status()?,
         },
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
+        Commands::Remediate {
+            run_id,
+            output_dir,
+            subscription,
+            json,
+        } => {
+            remediate_cmd::remediate(&run_id, &output_dir, subscription.as_deref(), json)?;
+        }
     }
     Ok(())
 }
