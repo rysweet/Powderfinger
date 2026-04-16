@@ -5,9 +5,28 @@
 //! and Azure ARM resource type strings.
 
 use crate::scanner::{PropertyCheck, ScanRule};
+use crate::scanner_rules_aks;
+use crate::scanner_rules_apim;
+use crate::scanner_rules_appservice;
+use crate::scanner_rules_container;
+use crate::scanner_rules_cosmosdb;
 use crate::scanner_rules_crypto;
+use crate::scanner_rules_database_ext;
+use crate::scanner_rules_dns;
+use crate::scanner_rules_eventhub;
 use crate::scanner_rules_ext;
+use crate::scanner_rules_frontdoor;
+use crate::scanner_rules_functions;
 use crate::scanner_rules_iam;
+use crate::scanner_rules_keyvault_ext;
+use crate::scanner_rules_logic;
+use crate::scanner_rules_monitor;
+use crate::scanner_rules_network_ext;
+use crate::scanner_rules_redis;
+use crate::scanner_rules_servicebus;
+use crate::scanner_rules_sqldb;
+use crate::scanner_rules_storage_ext;
+use crate::scanner_rules_vm;
 use crate::scanner_rules_webapp;
 use pf_types::weakness::Severity;
 
@@ -21,6 +40,25 @@ pub fn default_rules() -> Vec<ScanRule> {
     rules.extend(scanner_rules_webapp::webapp_rules());
     rules.extend(scanner_rules_crypto::crypto_rules());
     rules.extend(scanner_rules_iam::iam_rules());
+    rules.extend(scanner_rules_sqldb::sqldb_rules());
+    rules.extend(scanner_rules_cosmosdb::cosmosdb_rules());
+    rules.extend(scanner_rules_appservice::appservice_rules());
+    rules.extend(scanner_rules_eventhub::eventhub_rules());
+    rules.extend(scanner_rules_servicebus::servicebus_rules());
+    rules.extend(scanner_rules_apim::apim_rules());
+    rules.extend(scanner_rules_frontdoor::frontdoor_rules());
+    rules.extend(scanner_rules_container::container_rules());
+    rules.extend(scanner_rules_aks::aks_rules());
+    rules.extend(scanner_rules_redis::redis_rules());
+    rules.extend(scanner_rules_vm::vm_rules());
+    rules.extend(scanner_rules_dns::dns_rules());
+    rules.extend(scanner_rules_monitor::monitor_rules());
+    rules.extend(scanner_rules_functions::functions_rules());
+    rules.extend(scanner_rules_logic::logic_rules());
+    rules.extend(scanner_rules_keyvault_ext::keyvault_ext_rules());
+    rules.extend(scanner_rules_network_ext::network_ext_rules());
+    rules.extend(scanner_rules_storage_ext::storage_ext_rules());
+    rules.extend(scanner_rules_database_ext::database_ext_rules());
     rules
 }
 
@@ -317,7 +355,11 @@ mod tests {
     #[test]
     fn test_rule_count() {
         let rules = default_rules();
-        assert!(rules.len() >= 35, "expected 35+ rules, got {}", rules.len());
+        assert!(
+            rules.len() >= 200,
+            "expected 200+ rules, got {}",
+            rules.len()
+        );
     }
 
     #[test]
@@ -337,8 +379,8 @@ mod tests {
         let rules = default_rules();
         let cwe_ids: std::collections::HashSet<_> = rules.iter().map(|r| r.cwe_id).collect();
         assert!(
-            cwe_ids.len() >= 20,
-            "expected 20+ unique CWEs, got {}",
+            cwe_ids.len() >= 200,
+            "expected 200+ unique CWEs, got {}",
             cwe_ids.len()
         );
     }
