@@ -4,15 +4,20 @@
 use std::collections::HashMap;
 
 /// MITRE CWE hierarchy: (cwe_id) -> (parent_id, cwe_type).
-/// All 249 catalog CWEs covered per MITRE Research Concepts (CWE-1000).
+/// All 959 catalog CWEs covered per MITRE Research Concepts (CWE-1000).
 pub(crate) fn hierarchy_map() -> HashMap<&'static str, (Option<&'static str>, &'static str)> {
     let mut m = hierarchy_map_part1();
     m.extend(crate::hierarchy_data_ext::hierarchy_map_part2());
+    m.extend(crate::hierarchy_data_part3::hierarchy_map_part3());
+    m.extend(crate::hierarchy_data_part4::hierarchy_map_part4());
+    m.extend(crate::hierarchy_data_part5::hierarchy_map_part5());
+    m.extend(crate::hierarchy_data_part6::hierarchy_map_part6());
+    m.extend(crate::hierarchy_data_part7::hierarchy_map_part7());
     m
 }
 
 fn hierarchy_map_part1() -> HashMap<&'static str, (Option<&'static str>, &'static str)> {
-    let mut m = HashMap::with_capacity(249);
+    let mut m = HashMap::with_capacity(959);
     m.insert("CWE-2", (Some("CWE-710"), "Base"));
     m.insert("CWE-11", (Some("CWE-710"), "Base"));
     m.insert("CWE-13", (Some("CWE-710"), "Base"));
@@ -140,10 +145,14 @@ fn hierarchy_map_part1() -> HashMap<&'static str, (Option<&'static str>, &'stati
     m
 }
 
-/// Map CWE IDs to security domain categories. All 249 catalog CWEs covered.
+/// Map CWE IDs to security domain categories. All 959 catalog CWEs covered.
 pub(crate) fn category_map() -> HashMap<&'static str, &'static str> {
     let mut m = crate::hierarchy_data_ext::category_map_part1();
     m.extend(crate::hierarchy_data_ext::category_map_part2());
+    m.extend(crate::category_data_part3::category_map_part3());
+    m.extend(crate::category_data_part4::category_map_part4());
+    m.extend(crate::category_data_part5::category_map_part5());
+    m.extend(crate::category_data_part6::category_map_part6());
     m
 }
 

@@ -9,6 +9,14 @@ use crate::embedded_data;
 use crate::embedded_data_2;
 use crate::embedded_data_3;
 use crate::embedded_data_4;
+use crate::embedded_data_5;
+use crate::embedded_data_6;
+use crate::embedded_data_7;
+use crate::embedded_data_8;
+use crate::embedded_data_9;
+use crate::embedded_data_10;
+use crate::embedded_data_11;
+use crate::embedded_data_12;
 use crate::hierarchy;
 
 /// Global, lazily-initialized embedded catalog with hierarchy enrichment.
@@ -25,6 +33,14 @@ pub fn try_init_catalog() -> Result<CweCatalog, serde_json::Error> {
     catalog.merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)?;
     catalog.merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)?;
     catalog.merge_json(embedded_data_4::EMBEDDED_CWE_JSON_4)?;
+    catalog.merge_json(embedded_data_5::EMBEDDED_CWE_JSON_5)?;
+    catalog.merge_json(embedded_data_6::EMBEDDED_CWE_JSON_6)?;
+    catalog.merge_json(embedded_data_7::EMBEDDED_CWE_JSON_7)?;
+    catalog.merge_json(embedded_data_8::EMBEDDED_CWE_JSON_8)?;
+    catalog.merge_json(embedded_data_9::EMBEDDED_CWE_JSON_9)?;
+    catalog.merge_json(embedded_data_10::EMBEDDED_CWE_JSON_10)?;
+    catalog.merge_json(embedded_data_11::EMBEDDED_CWE_JSON_11)?;
+    catalog.merge_json(embedded_data_12::EMBEDDED_CWE_JSON_12)?;
     hierarchy::enrich_catalog(&mut catalog);
     Ok(catalog)
 }
@@ -41,6 +57,17 @@ pub fn embedded_catalog() -> &'static CweCatalog {
 mod tests {
     use super::*;
     use crate::search::CweSearch;
+
+    #[test]
+    fn test_embedded_catalog_has_all_entries() {
+        let catalog = embedded_catalog();
+        assert_eq!(
+            catalog.len(),
+            959,
+            "expected exactly 959 entries, got {}",
+            catalog.len()
+        );
+    }
 
     #[test]
     fn test_embedded_catalog_has_minimum_entries() {
@@ -69,22 +96,31 @@ mod tests {
     #[test]
     fn test_entries_have_all_fields_populated() {
         let catalog = embedded_catalog();
+        // All 959 entries must have core fields; enrichment arrays are optional
+        // for the 710 expansion entries from the catalog.
+        let enriched_count = catalog
+            .all_ids()
+            .iter()
+            .filter(|id| {
+                let e = catalog.get(id).unwrap();
+                !e.related_cwes.is_empty()
+                    && !e.capec_ids.is_empty()
+                    && !e.mitre_techniques.is_empty()
+                    && !e.detection_methods.is_empty()
+                    && !e.mitigations.is_empty()
+            })
+            .count();
+        assert!(
+            enriched_count >= 249,
+            "at least 249 entries should be fully enriched, got {enriched_count}"
+        );
+        // All entries must have id, name, description, severity
         for id in catalog.all_ids() {
             let e = catalog.get(id).unwrap();
+            assert!(!e.id.is_empty(), "{} missing id", e.id);
+            assert!(!e.name.is_empty(), "{} missing name", e.id);
+            assert!(!e.description.is_empty(), "{} missing description", e.id);
             assert!(e.severity.is_some(), "{} missing severity", e.id);
-            assert!(!e.related_cwes.is_empty(), "{} missing related_cwes", e.id);
-            assert!(!e.capec_ids.is_empty(), "{} missing capec_ids", e.id);
-            assert!(
-                !e.mitre_techniques.is_empty(),
-                "{} missing mitre_techniques",
-                e.id
-            );
-            assert!(
-                !e.detection_methods.is_empty(),
-                "{} missing detection_methods",
-                e.id
-            );
-            assert!(!e.mitigations.is_empty(), "{} missing mitigations", e.id);
         }
     }
 
