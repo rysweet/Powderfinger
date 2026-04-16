@@ -328,31 +328,5 @@ fn score_with_fp(fp: f64) -> GymScore {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_d8_negative_specificity() {
-        let result = eval_d8();
-        assert!(result.passed, "D8 should pass: {}", result.actual);
-    }
-
-    #[test]
-    fn test_d9_severity() {
-        let result = eval_d9();
-        // May or may not pass depending on static detector accuracy
-        assert!(!result.actual.is_empty());
-    }
-
-    #[test]
-    fn test_d11_needs_history() {
-        let result = eval_d11();
-        // D11 requires history file — should not pass without one
-        assert!(!result.passed);
-        assert!(
-            result.actual.contains("history") || result.actual.contains("runs"),
-            "D11 actual: {}",
-            result.actual
-        );
-    }
-}
+#[path = "levels_advanced_tests.rs"]
+mod tests;

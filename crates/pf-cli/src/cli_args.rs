@@ -34,6 +34,17 @@ pub enum Commands {
         #[arg(long)]
         apply: bool,
     },
+    /// Generate Terraform files for a single CWE and write to disk
+    DeployCwe {
+        /// CWE identifier (e.g., "CWE-89" or "89")
+        cwe_id: String,
+        /// Output directory (default: ./output/<cwe-id>/)
+        #[arg(short, long)]
+        output_dir: Option<String>,
+        /// Run terraform init + validate after generating
+        #[arg(long)]
+        validate: bool,
+    },
     Eval {
         #[arg(short, long, default_value = "9")]
         level: u8,

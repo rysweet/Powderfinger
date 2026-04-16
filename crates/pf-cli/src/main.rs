@@ -65,6 +65,11 @@ async fn main() -> Result<()> {
             output_dir,
             apply,
         } => deploy_cmd::deploy(&cwe_ids, &output_dir, apply)?,
+        Commands::DeployCwe {
+            cwe_id,
+            output_dir,
+            validate,
+        } => deploy_cmd::deploy_cwe(&cwe_id, output_dir.as_deref(), validate)?,
         Commands::Eval { level } => commands::eval(level)?,
         Commands::Pipeline { name, output_dir } => commands::pipeline(&name, &output_dir)?,
         Commands::Validate { dir, all } => {

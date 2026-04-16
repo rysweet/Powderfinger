@@ -8,6 +8,100 @@ use pf_terrain::planner::TerrainPlanner;
 use tracing::warn;
 
 use crate::commands::build_weakness_from_cwe;
+/// Normalize a CWE identifier: accepts "89" or "CWE-89", returns "CWE-89".
+pub(crate) fn normalize_cwe_id(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.starts_with("CWE-") {
+        trimmed.to_string()
+    } else {
+        format!("CWE-{trimmed}")
+    }
+}
+
+/// Deploy a single CWE: generate Terraform files and write to disk.
+///
+/// Looks up the CWE in the terrain catalog, generates HCL via
+/// `TerraformGenerator`, and writes `.tf` files to `output_dir`.
+/// If `validate` is true, runs `terraform init` and `terraform validate`.
+pub fn deploy_cwe(raw_cwe_id: &str, output_dir: Option<&str>, validate: bool) -> Result<()> {
+    let cwe_id = normalize_cwe_id(raw_cwe_id);
+    let catalog = embedded_catalog();
+    let entry = catalog
+        .get(&cwe_id)
+        .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
+
+    let out = match output_dir {
+        Some(d) => d.to_string(),
+        None => format!("./output/{}", cwe_id.to_lowercase()),
+    };
+
+    println!("=== Deploying Terraform for {cwe_id}: {} ===", entry.name);
+
+    let planner = TerrainPlanner::new();
+    let generator = TerraformGenerator::new();
+
+    let plan = planner.plan_for_cwe(&cwe_id);
+    println!("  Resources planned: {}", plan.resources.len());
+    for r in &plan.resources {
+        println!("    - {:?}: {}", r.resource_type, r.name);
+    }
+
+    let template = generator.generate(&plan);
+
+    std::fs::create_dir_all(&out)?;
+
+    let mut files_written = Vec::new();
+
+    std::fs::write(format!("{out}/main.tf"), &template.main_tf)?;
+    files_written.push(("main.tf", template.main_tf.len()));
+
+    if !template.providers_tf.is_empty() {
+        std::fs::write(format!("{out}/providers.tf"), &template.providers_tf)?;
+        files_written.push(("providers.tf", template.providers_tf.len()));
+    }
+
+    if !template.variables_tf.is_empty() {
+        std::fs::write(format!("{out}/variables.tf"), &template.variables_tf)?;
+        files_written.push(("variables.tf", template.variables_tf.len()));
+    }
+
+    if !template.outputs_tf.is_empty() {
+        std::fs::write(format!("{out}/outputs.tf"), &template.outputs_tf)?;
+        files_written.push(("outputs.tf", template.outputs_tf.len()));
+    }
+
+    println!("\n  Files written to {out}/:");
+    for (name, bytes) in &files_written {
+        println!("    {name:<20} {bytes:>6} bytes");
+    }
+    println!(
+        "  Total: {} files, {} bytes",
+        files_written.len(),
+        files_written.iter().map(|(_, b)| b).sum::<usize>()
+    );
+
+    if validate {
+        run_terraform_validate(&out)?;
+    }
+
+    Ok(())
+}
+
+/// Run `terraform init` + `terraform validate` in the given directory.
+fn run_terraform_validate(dir: &str) -> Result<()> {
+    let tf = pf_deployer::TerraformCli::new();
+    if !tf.is_available() {
+        anyhow::bail!("terraform CLI not found in PATH. Install terraform to use --validate.");
+    }
+    let path = std::path::Path::new(dir);
+    println!("\n  Running terraform init...");
+    tf.init(path)?;
+    println!("  Running terraform validate...");
+    let output = tf.validate(path)?;
+    println!("  {output}");
+    Ok(())
+}
+
 /// Deploy a killchain (dry-run or real)
 pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
     use pf_deployer::Deployer;
@@ -102,7 +196,6 @@ pub fn deploy_pipeline(
     };
 
     ensure_terraform_generated(chain_id, output_dir, &chain_dir, &rid)?;
-
     let tf = pf_deployer::TerraformCli::new();
     if !tf.is_available() {
         anyhow::bail!("terraform not found. Install terraform CLI.");
@@ -110,11 +203,9 @@ pub fn deploy_pipeline(
 
     println!("  Run ID: {rid}");
     let chain_path = std::path::Path::new(&chain_dir);
-
     if action == "probe" {
         return crate::probe_cmd::run_live_validation(chain_id, &chain_dir);
     }
-
     if action == "exploit" {
         return crate::probe_cmd::run_exploit_probes(chain_id, &chain_dir);
     }
@@ -302,97 +393,8 @@ fn capture_outputs(chain_path: &std::path::Path, chain_dir: &str) -> Result<()> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::commands::plan_needs_identity;
-
-    #[test]
-    fn test_deploy_dry_run() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().to_str().unwrap();
-        assert!(deploy(&["CWE-532".into()], out, false).is_ok());
-        assert!(dir.path().join("providers.tf").exists());
-        assert!(dir.path().join("main.tf").exists());
-    }
-
-    #[test]
-    fn test_plan_needs_identity_infra_only() {
-        let planner = TerrainPlanner::new();
-        assert!(!plan_needs_identity(&planner.plan_for_cwe("CWE-532")));
-    }
-
-    #[test]
-    fn test_deploy_pipeline_generates_terraform() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().to_str().unwrap();
-        // Without terraform CLI, validate will fail, but generation should work
-        let result = deploy_pipeline("S1-EX-01", out, "validate", Some("test1"));
-        // If terraform is not installed, it should fail gracefully
-        if result.is_err() {
-            let err = result.unwrap_err().to_string();
-            assert!(
-                err.contains("terraform") || err.contains("not found"),
-                "unexpected error: {err}"
-            );
-        }
-        // But the TF files should have been generated
-        assert!(dir.path().join("S1-EX-01").join("main.tf").exists());
-    }
-
-    #[test]
-    fn test_deploy_pipeline_run_id_creates_unique_dir() {
-        let dir = tempfile::tempdir().unwrap();
-        let out = dir.path().to_str().unwrap();
-        let _ = deploy_pipeline("S1-EX-01", out, "validate", Some("abc123"));
-        assert!(dir.path().join("S1-EX-01-abc123").exists());
-        assert!(dir.path().join("S1-EX-01-abc123").join("main.tf").exists());
-    }
-
-    #[test]
-    fn test_generate_run_id_uniqueness() {
-        let id1 = generate_run_id();
-        std::thread::sleep(std::time::Duration::from_millis(2));
-        let id2 = generate_run_id();
-        assert_ne!(id1, id2, "consecutive run IDs should differ");
-    }
-
-    #[test]
-    fn test_copy_dir_recursive() {
-        let src = tempfile::tempdir().unwrap();
-        std::fs::write(src.path().join("a.txt"), "hello").unwrap();
-        std::fs::create_dir(src.path().join("sub")).unwrap();
-        std::fs::write(src.path().join("sub").join("b.txt"), "world").unwrap();
-        let dst = tempfile::tempdir().unwrap();
-        let dst_path = dst.path().join("copy");
-        copy_dir_recursive(src.path().to_str().unwrap(), dst_path.to_str().unwrap()).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(dst_path.join("a.txt")).unwrap(),
-            "hello"
-        );
-        assert_eq!(
-            std::fs::read_to_string(dst_path.join("sub/b.txt")).unwrap(),
-            "world"
-        );
-    }
-
-    #[test]
-    fn test_validate_run_id() {
-        assert!(validate_run_id("../../foo").is_err());
-        assert!(validate_run_id("abc/def").is_err());
-        assert!(validate_run_id("").is_err());
-        assert!(validate_run_id("abc 123").is_err());
-        assert!(validate_run_id("abc123").is_ok());
-        assert!(validate_run_id("test-run-01").is_ok());
-    }
-
-    #[test]
-    fn test_validate_chain_id() {
-        assert!(validate_chain_id("../../etc").is_err());
-        assert!(validate_chain_id("abc/def").is_err());
-        assert!(validate_chain_id("").is_err());
-        assert!(validate_chain_id("chain;rm").is_err());
-        assert!(validate_chain_id("S1-EX-01").is_ok());
-        assert!(validate_chain_id("nationfirst_cred").is_ok());
-        assert!(validate_chain_id("CWE-532").is_ok());
-    }
-}
+#[path = "deploy_cwe_tests.rs"]
+mod deploy_cwe_tests;
+#[cfg(test)]
+#[path = "deploy_cmd_tests.rs"]
+mod tests;
