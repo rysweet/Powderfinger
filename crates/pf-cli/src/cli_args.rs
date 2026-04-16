@@ -123,6 +123,8 @@ pub enum Commands {
         #[command(subcommand)]
         action: DashboardAction,
     },
+    /// Interactive CWE browser: pick a category, inspect CWEs, and deploy
+    Explore,
     /// CWE coverage report across catalog, terrain, scanner, and agents
     CweCoverage {
         /// Output format: table (default) or json

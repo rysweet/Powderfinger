@@ -89,6 +89,10 @@ powderfinger pipeline nationfirst --output-dir ./deploy
 
 # 7. Validate that generated templates are syntactically correct
 powderfinger validate ./deploy --all
+
+# 8. Browse the catalog interactively (pick a category → CWE → deploy)
+powderfinger explore
+#    → TUI menu: OWASP Top 10, Injection, Auth, Crypto, ... → select → Deploy
 ```
 
 **What you get**: Terraform templates that provision Azure resources with specific, intentional misconfigurations matching CWE patterns. Use these to test whether Defender, Sentinel, or your SIEM detects the weakness.

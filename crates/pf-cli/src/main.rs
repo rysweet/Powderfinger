@@ -8,6 +8,8 @@ mod coverage_cmd;
 mod dashboard_cmd;
 mod deploy_cmd;
 mod eval_runner;
+mod explore_cmd;
+mod explore_data;
 mod feedback_cmd;
 mod flashcard_cmd;
 mod gym_cmd;
@@ -159,6 +161,7 @@ async fn main() -> Result<()> {
             DashboardAction::Down => dashboard_cmd::down()?,
             DashboardAction::Status => dashboard_cmd::status()?,
         },
+        Commands::Explore => explore_cmd::explore()?,
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
     }
     Ok(())
