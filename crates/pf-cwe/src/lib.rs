@@ -6,9 +6,15 @@
 pub mod catalog;
 pub mod embedded;
 pub(crate) mod embedded_data;
+pub(crate) mod embedded_data_10;
 pub(crate) mod embedded_data_2;
 pub(crate) mod embedded_data_3;
 pub(crate) mod embedded_data_4;
+pub(crate) mod embedded_data_5;
+pub(crate) mod embedded_data_6;
+pub(crate) mod embedded_data_7;
+pub(crate) mod embedded_data_8;
+pub(crate) mod embedded_data_9;
 pub mod graph;
 pub mod hierarchy;
 pub(crate) mod hierarchy_data;

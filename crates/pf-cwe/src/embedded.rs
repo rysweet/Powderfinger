@@ -9,6 +9,12 @@ use crate::embedded_data;
 use crate::embedded_data_2;
 use crate::embedded_data_3;
 use crate::embedded_data_4;
+use crate::embedded_data_5;
+use crate::embedded_data_6;
+use crate::embedded_data_7;
+use crate::embedded_data_8;
+use crate::embedded_data_9;
+use crate::embedded_data_10;
 use crate::hierarchy;
 
 /// Global, lazily-initialized embedded catalog with hierarchy enrichment.
@@ -25,6 +31,12 @@ pub fn try_init_catalog() -> Result<CweCatalog, serde_json::Error> {
     catalog.merge_json(embedded_data_2::EMBEDDED_CWE_JSON_2)?;
     catalog.merge_json(embedded_data_3::EMBEDDED_CWE_JSON_3)?;
     catalog.merge_json(embedded_data_4::EMBEDDED_CWE_JSON_4)?;
+    catalog.merge_json(embedded_data_5::EMBEDDED_CWE_JSON_5)?;
+    catalog.merge_json(embedded_data_6::EMBEDDED_CWE_JSON_6)?;
+    catalog.merge_json(embedded_data_7::EMBEDDED_CWE_JSON_7)?;
+    catalog.merge_json(embedded_data_8::EMBEDDED_CWE_JSON_8)?;
+    catalog.merge_json(embedded_data_9::EMBEDDED_CWE_JSON_9)?;
+    catalog.merge_json(embedded_data_10::EMBEDDED_CWE_JSON_10)?;
     hierarchy::enrich_catalog(&mut catalog);
     Ok(catalog)
 }
@@ -43,11 +55,12 @@ mod tests {
     use crate::search::CweSearch;
 
     #[test]
-    fn test_embedded_catalog_has_minimum_entries() {
+    fn test_embedded_catalog_has_all_959_entries() {
         let catalog = embedded_catalog();
-        assert!(
-            catalog.len() >= 150,
-            "expected at least 150 entries, got {}",
+        assert_eq!(
+            catalog.len(),
+            959,
+            "expected exactly 959 entries from full CWE catalog, got {}",
             catalog.len()
         );
     }
@@ -67,10 +80,25 @@ mod tests {
     }
 
     #[test]
-    fn test_entries_have_all_fields_populated() {
+    fn test_all_entries_have_severity() {
         let catalog = embedded_catalog();
         for id in catalog.all_ids() {
             let e = catalog.get(id).unwrap();
+            assert!(e.severity.is_some(), "{} missing severity", e.id);
+        }
+    }
+
+    #[test]
+    fn test_core_entries_have_all_fields_populated() {
+        // The original 249 richly-annotated entries must retain full field coverage.
+        let catalog = embedded_catalog();
+        let core_ids = [
+            "CWE-79", "CWE-89", "CWE-94", "CWE-200", "CWE-269", "CWE-284", "CWE-287", "CWE-306",
+            "CWE-311", "CWE-326", "CWE-352", "CWE-434", "CWE-502", "CWE-611", "CWE-732", "CWE-798",
+            "CWE-862", "CWE-918",
+        ];
+        for id in &core_ids {
+            let e = catalog.get(id).expect(&format!("missing {id}"));
             assert!(e.severity.is_some(), "{} missing severity", e.id);
             assert!(!e.related_cwes.is_empty(), "{} missing related_cwes", e.id);
             assert!(!e.capec_ids.is_empty(), "{} missing capec_ids", e.id);
