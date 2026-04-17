@@ -23,7 +23,7 @@ This page is a task-oriented how-to. For a full flag reference, see [CLI Referen
 ## Quick Start
 
 ```bash
-powderfinger remediate abc123 --output-dir ./output
+powderfinger remediate run abc123 --output-dir ./output
 ```
 
 Example output:
@@ -54,7 +54,7 @@ Re-scanned live:   true
 ## Command Syntax
 
 ```
-powderfinger remediate <RUN_ID> [OPTIONS]
+powderfinger remediate run <RUN_ID> [OPTIONS]
 ```
 
 | Argument / Flag | Description | Default |
@@ -123,21 +123,21 @@ RUN=$(powderfinger deploy CWE-532 --output-dir ./output | awk '/run_id/ {print $
 powderfinger investigate run <TENANT_ID> --output-dir ./output/CWE-532-$RUN
 
 # 3. remediate + re-scan
-powderfinger remediate "$RUN" --output-dir ./output
+powderfinger remediate run "$RUN" --output-dir ./output
 ```
 
 ### Offline CI check (no Azure, no Terraform)
 
 ```bash
 # Uses the synthetic fallback; exits 0 if report.fixed_cwes covers all templated CWEs.
-powderfinger remediate "$RUN" --output-dir ./output --json \
+powderfinger remediate run "$RUN" --output-dir ./output --json \
   | jq -e '.fixed_cwes | length > 0'
 ```
 
 ### Target a specific subscription for apply
 
 ```bash
-powderfinger remediate abc123 \
+powderfinger remediate run abc123 \
   --output-dir ./output \
   --subscription 00000000-0000-0000-0000-000000000000
 ```

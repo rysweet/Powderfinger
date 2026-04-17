@@ -254,7 +254,7 @@ Storage · SQL · Network · Identity · Crypto · Containers · API Management 
 
 Plan → Apply → Verify lifecycle with Terraform fix templates (11 patterns: storage, SQL, Key Vault, NSG, web app, container, identity, monitoring, path traversal (CWE-22), XSS/App Gateway WAF (CWE-79), information exposure (CWE-200)) and az CLI commands. Findings track through: Planned → Applying → Applied → Verifying → Verified/Failed/RolledBack.
 
-Use `powderfinger remediate <run-id>` to close the loop on an existing run directory — it loads findings, writes `remediation.tf`, runs `terraform apply` (when available), re-scans, and prints a before/after report. See the [Remediation Verification Loop how-to](docs/howto/remediation-verify.md) for examples.
+Use `powderfinger remediate run <run-id>` to close the loop on an existing run directory — it loads findings, writes `remediation.tf`, runs `terraform apply` (when available), re-scans, and prints a before/after report. See the [Remediation Verification Loop how-to](docs/howto/remediation-verify.md) for examples.
 
 ### Investigation Agents
 

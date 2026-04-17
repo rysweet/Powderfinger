@@ -160,11 +160,12 @@ fn end_to_end_remediate_writes_tf_and_returns_report() {
     )
     .unwrap();
 
-    let report = remediate(
+    let report = remediate_with_db(
         "e2e1",
         root.to_str().unwrap(),
         None,
         true, // json output: keep stdout noise minimal
+        Some(&tmp.path().join("history.db")),
     )
     .unwrap();
 
@@ -175,4 +176,30 @@ fn end_to_end_remediate_writes_tf_and_returns_report() {
     assert_eq!(report.templates_without_coverage, vec!["CWE-9999"]);
     let tf = std::fs::read_to_string(run_dir.join("remediation.tf")).unwrap();
     assert!(tf.contains("allow_nested_items_to_be_public"));
+}
+
+#[test]
+fn remediate_writes_history_row() {
+    use crate::remediate_history::{open_db, stats_by_cwe};
+
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path();
+    let run_dir = root.join("CWE-284-hist1");
+    std::fs::create_dir_all(&run_dir).unwrap();
+    let findings = vec![mk_finding("CWE-284", "Microsoft.Storage/accounts", "s1")];
+    std::fs::write(
+        run_dir.join("findings.json"),
+        serde_json::to_vec(&findings).unwrap(),
+    )
+    .unwrap();
+
+    let db = tmp.path().join("hist.db");
+    remediate_with_db("hist1", root.to_str().unwrap(), None, true, Some(&db)).unwrap();
+
+    let conn = open_db(&db).unwrap();
+    let stats = stats_by_cwe(&conn, Some("CWE-284")).unwrap();
+    assert_eq!(stats.len(), 1);
+    assert_eq!(stats[0].total_runs, 1);
+    assert_eq!(stats[0].successful_runs, 1);
+    assert_eq!(stats[0].distinct_templates, 1);
 }

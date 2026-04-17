@@ -137,6 +137,15 @@ pub enum Commands {
     },
     /// Apply remediation Terraform to a prior run and re-scan to verify.
     Remediate {
+        #[command(subcommand)]
+        action: RemediateAction,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum RemediateAction {
+    /// Apply remediation Terraform to a prior run and re-scan to verify.
+    Run {
         /// Run identifier (alphanumeric + `_-`, max 64 chars)
         run_id: String,
         /// Parent directory holding the run subdirectory
@@ -148,6 +157,29 @@ pub enum Commands {
         /// Emit the RemediationReport as JSON instead of a human summary
         #[arg(long)]
         json: bool,
+    },
+    /// Summarise success rates per CWE and template from history DB.
+    Stats {
+        /// Filter to a single CWE (e.g. CWE-89)
+        #[arg(long)]
+        cwe: Option<String>,
+        /// Output format: table (default) or json
+        #[arg(long, default_value = "table")]
+        format: String,
+        /// Override history DB path
+        #[arg(long)]
+        db: Option<String>,
+    },
+    /// Propose a remediation template for a CWE that has no coverage.
+    Propose {
+        /// Target CWE id (e.g. CWE-352)
+        cwe_id: String,
+        /// Override output path for the proposal
+        #[arg(long)]
+        output: Option<String>,
+        /// Open $EDITOR on the proposal instead of printing it.
+        #[arg(long)]
+        edit: bool,
     },
 }
 

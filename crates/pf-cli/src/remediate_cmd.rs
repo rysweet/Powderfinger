@@ -288,6 +288,17 @@ pub fn remediate(
     subscription: Option<&str>,
     json: bool,
 ) -> Result<RemediationReport> {
+    remediate_with_db(run_id, output_dir, subscription, json, None)
+}
+
+/// Same as [`remediate`] but allows overriding the history DB path (used by tests).
+pub fn remediate_with_db(
+    run_id: &str,
+    output_dir: &str,
+    subscription: Option<&str>,
+    json: bool,
+    db_override: Option<&Path>,
+) -> Result<RemediationReport> {
     validate_run_id(run_id)?;
     let output_path = Path::new(output_dir);
     let run_dir = discover_run_dir(output_path, run_id)?;
@@ -326,7 +337,33 @@ pub fn remediate(
         print_human_report(&report);
     }
 
+    if let Err(e) = log_to_history(&report, &hcl, db_override) {
+        tracing::warn!("failed to log remediation history: {e:#}");
+    }
+
     Ok(report)
+}
+
+/// Append a row to the remediation history DB. Failures are non-fatal.
+fn log_to_history(report: &RemediationReport, hcl: &str, db_override: Option<&Path>) -> Result<()> {
+    use crate::remediate_history::{RunRecord, open_db, record_run};
+    let db_path = match db_override {
+        Some(p) => p.to_path_buf(),
+        None => crate::remediate_history::default_db_path()?,
+    };
+    let conn = open_db(&db_path)?;
+    record_run(
+        &conn,
+        &RunRecord {
+            run_id: &report.run_id,
+            cwe_id: &report.cwe_or_chain_id,
+            before_count: report.before_count,
+            after_count: report.after_count,
+            terraform_applied: report.terraform_applied,
+            hcl,
+        },
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
