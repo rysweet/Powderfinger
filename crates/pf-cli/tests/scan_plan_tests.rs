@@ -57,8 +57,7 @@ fn run_scan_plan(args: &[&str]) -> assert_cmd::assert::Assert {
 #[test]
 fn cli_clean_plan_exits_zero() {
     let path = fixture("clean-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--fail-on", "high"])
-        .success();
+    run_scan_plan(&[path.to_str().unwrap(), "--fail-on", "high"]).success();
 }
 
 #[test]
@@ -74,8 +73,7 @@ fn cli_sqli_plan_exits_nonzero_on_default_fail_on() {
 fn cli_sqli_plan_exits_zero_when_fail_on_critical() {
     // CWE-89 finding is High; raising threshold to critical must clear gate.
     let path = fixture("sqli-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--fail-on", "critical"])
-        .success();
+    run_scan_plan(&[path.to_str().unwrap(), "--fail-on", "critical"]).success();
 }
 
 #[test]
@@ -90,43 +88,73 @@ fn cli_hardcoded_creds_plan_exits_nonzero() {
 #[test]
 fn cli_missing_encryption_plan_detects_cwe_311() {
     let path = fixture("missing-encryption-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "json", "--fail-on", "critical"])
-        .success() // CWE-311 is High, threshold critical → no gate
-        .stdout(predicate::str::contains("CWE-311"));
+    run_scan_plan(&[
+        path.to_str().unwrap(),
+        "--format",
+        "json",
+        "--fail-on",
+        "critical",
+    ])
+    .success() // CWE-311 is High, threshold critical → no gate
+    .stdout(predicate::str::contains("CWE-311"));
 }
 
 #[test]
 fn cli_text_format_includes_finding_count() {
     let path = fixture("sqli-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "text", "--fail-on", "critical"])
-        .success()
-        .stdout(predicate::str::contains("CWE-89"));
+    run_scan_plan(&[
+        path.to_str().unwrap(),
+        "--format",
+        "text",
+        "--fail-on",
+        "critical",
+    ])
+    .success()
+    .stdout(predicate::str::contains("CWE-89"));
 }
 
 #[test]
 fn cli_json_format_emits_array() {
     let path = fixture("sqli-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "json", "--fail-on", "critical"])
-        .success()
-        .stdout(predicate::str::starts_with("["));
+    run_scan_plan(&[
+        path.to_str().unwrap(),
+        "--format",
+        "json",
+        "--fail-on",
+        "critical",
+    ])
+    .success()
+    .stdout(predicate::str::starts_with("["));
 }
 
 #[test]
 fn cli_sarif_format_emits_sarif_log() {
     let path = fixture("sqli-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "sarif", "--fail-on", "critical"])
-        .success()
-        .stdout(predicate::str::contains("\"$schema\""))
-        .stdout(predicate::str::contains("\"version\": \"2.1.0\""));
+    run_scan_plan(&[
+        path.to_str().unwrap(),
+        "--format",
+        "sarif",
+        "--fail-on",
+        "critical",
+    ])
+    .success()
+    .stdout(predicate::str::contains("\"$schema\""))
+    .stdout(predicate::str::contains("\"version\": \"2.1.0\""));
 }
 
 #[test]
 fn cli_github_pr_comment_format_emits_markdown_table() {
     let path = fixture("sqli-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "github-pr-comment", "--fail-on", "critical"])
-        .success()
-        .stdout(predicate::str::contains("| Severity |"))
-        .stdout(predicate::str::contains("| CWE |"));
+    run_scan_plan(&[
+        path.to_str().unwrap(),
+        "--format",
+        "github-pr-comment",
+        "--fail-on",
+        "critical",
+    ])
+    .success()
+    .stdout(predicate::str::contains("| Severity |"))
+    .stdout(predicate::str::contains("| CWE |"));
 }
 
 #[test]
@@ -140,8 +168,7 @@ fn cli_clean_plan_text_says_no_findings() {
 #[test]
 fn cli_invalid_format_returns_error() {
     let path = fixture("clean-plan.json");
-    run_scan_plan(&[path.to_str().unwrap(), "--format", "yaml"])
-        .failure();
+    run_scan_plan(&[path.to_str().unwrap(), "--format", "yaml"]).failure();
 }
 
 #[test]
@@ -164,7 +191,10 @@ fn cli_output_flag_writes_to_file() {
     ])
     .success();
     let written = std::fs::read_to_string(tmp.path()).unwrap();
-    assert!(written.contains("CWE-89"), "output file should contain finding: {written}");
+    assert!(
+        written.contains("CWE-89"),
+        "output file should contain finding: {written}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -223,17 +253,23 @@ fn fixture_severities_align_with_design() {
     // CWE-89 (sqli rule): High; CWE-311 (storage TLS): High; CWE-798 (creds): Critical.
     let s = scan_fixture("sqli-plan.json");
     assert_eq!(
-        s.iter().find(|f| f.cwe_id == "CWE-89").map(|f| f.severity.clone()),
+        s.iter()
+            .find(|f| f.cwe_id == "CWE-89")
+            .map(|f| f.severity.clone()),
         Some(Severity::High)
     );
     let m = scan_fixture("missing-encryption-plan.json");
     assert_eq!(
-        m.iter().find(|f| f.cwe_id == "CWE-311").map(|f| f.severity.clone()),
+        m.iter()
+            .find(|f| f.cwe_id == "CWE-311")
+            .map(|f| f.severity.clone()),
         Some(Severity::High)
     );
     let h = scan_fixture("hardcoded-creds-plan.json");
     assert_eq!(
-        h.iter().find(|f| f.cwe_id == "CWE-798").map(|f| f.severity.clone()),
+        h.iter()
+            .find(|f| f.cwe_id == "CWE-798")
+            .map(|f| f.severity.clone()),
         Some(Severity::Critical)
     );
 }
@@ -245,7 +281,10 @@ fn fixture_severities_align_with_design() {
 #[test]
 fn snake_to_camel_basic() {
     assert_eq!(snake_to_camel("min_tls_version"), "minTlsVersion");
-    assert_eq!(snake_to_camel("supports_https_traffic_only"), "supportsHttpsTrafficOnly");
+    assert_eq!(
+        snake_to_camel("supports_https_traffic_only"),
+        "supportsHttpsTrafficOnly"
+    );
     assert_eq!(snake_to_camel("simple"), "simple");
     assert_eq!(snake_to_camel(""), "");
 }
@@ -259,7 +298,10 @@ fn snake_to_camel_idempotent_on_already_camel() {
 fn alias_table_maps_known_terraform_to_arm() {
     // The design names enable_https_traffic_only → supportsHttpsTrafficOnly
     // and min_tls_version → minimumTlsVersion (ARM).
-    assert_eq!(alias_for("enable_https_traffic_only"), Some("supportsHttpsTrafficOnly"));
+    assert_eq!(
+        alias_for("enable_https_traffic_only"),
+        Some("supportsHttpsTrafficOnly")
+    );
     assert_eq!(alias_for("min_tls_version"), Some("minimumTlsVersion"));
 }
 
@@ -408,7 +450,10 @@ fn output_format_from_str_accepts_all_variants() {
     use std::str::FromStr;
     assert_eq!(OutputFormat::from_str("text").unwrap(), OutputFormat::Text);
     assert_eq!(OutputFormat::from_str("json").unwrap(), OutputFormat::Json);
-    assert_eq!(OutputFormat::from_str("sarif").unwrap(), OutputFormat::Sarif);
+    assert_eq!(
+        OutputFormat::from_str("sarif").unwrap(),
+        OutputFormat::Sarif
+    );
     assert_eq!(
         OutputFormat::from_str("github-pr-comment").unwrap(),
         OutputFormat::GithubPrComment
@@ -507,7 +552,10 @@ fn sarif_output_validates_against_vendored_schema() {
     let result = compiled.validate(&sarif_value);
     if let Err(errors) = result {
         let messages: Vec<String> = errors.map(|e| e.to_string()).collect();
-        panic!("SARIF output failed schema validation:\n{}", messages.join("\n"));
+        panic!(
+            "SARIF output failed schema validation:\n{}",
+            messages.join("\n")
+        );
     }
 }
 

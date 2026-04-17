@@ -15,7 +15,8 @@
           "name": "rg-clean-example",
           "location": "eastus",
           "tags": {
-            "owner": "powderfinger"
+            "owner": "powderfinger",
+            "environment": "test"
           }
         },
         "after_unknown": {},

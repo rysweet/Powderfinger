@@ -6,9 +6,11 @@
 //! - `sarif` — SARIF 2.1.0 (delegates to `pf_investigate::report_formats`)
 //! - `github-pr-comment` — markdown table suitable for `gh pr comment --body-file`
 
+use std::fmt::Write as _;
 use std::str::FromStr;
 
 use pf_agent::context::Finding;
+use pf_investigate::report_formats::to_sarif_string;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -29,8 +31,13 @@ pub struct ParseFormatError(pub String);
 impl FromStr for OutputFormat {
     type Err = ParseFormatError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let _ = s;
-        unimplemented!("OutputFormat::from_str — implementation pending")
+        match s.to_ascii_lowercase().as_str() {
+            "text" => Ok(Self::Text),
+            "json" => Ok(Self::Json),
+            "sarif" => Ok(Self::Sarif),
+            "github-pr-comment" | "github_pr_comment" => Ok(Self::GithubPrComment),
+            other => Err(ParseFormatError(other.to_string())),
+        }
     }
 }
 
@@ -42,24 +49,78 @@ pub const PR_COMMENT_MAX_FINDINGS: usize = 50;
 
 /// Render findings to the chosen output format.
 pub fn format(format: OutputFormat, findings: &[Finding]) -> String {
-    let _ = (format, findings);
-    unimplemented!("scan_plan_format::format — implementation pending")
-}
-
-/// Render the markdown PR comment body. Public for direct unit testing.
-pub fn render_pr_comment(findings: &[Finding]) -> String {
-    let _ = findings;
-    unimplemented!("scan_plan_format::render_pr_comment — implementation pending")
+    match format {
+        OutputFormat::Text => render_text(findings),
+        OutputFormat::Json => render_json(findings),
+        OutputFormat::Sarif => to_sarif_string(findings),
+        OutputFormat::GithubPrComment => render_pr_comment(findings),
+    }
 }
 
 /// Render the human-readable text summary. Public for direct unit testing.
 pub fn render_text(findings: &[Finding]) -> String {
-    let _ = findings;
-    unimplemented!("scan_plan_format::render_text — implementation pending")
+    if findings.is_empty() {
+        return "No findings — plan is clean.\n".to_string();
+    }
+    let mut out = String::new();
+    let _ = writeln!(out, "Found {} finding(s):", findings.len());
+    for f in findings {
+        let _ = writeln!(
+            out,
+            "  [{:?}] {} — {} on {} ({})",
+            f.severity, f.cwe_id, f.title, f.resource_id, f.resource_type
+        );
+        let _ = writeln!(out, "      evidence: {}", f.evidence);
+        if let Some(rem) = &f.remediation {
+            let _ = writeln!(out, "      remediation: {rem}");
+        }
+    }
+    out
 }
 
 /// Render the JSON findings array. Public for direct unit testing.
 pub fn render_json(findings: &[Finding]) -> String {
-    let _ = findings;
-    unimplemented!("scan_plan_format::render_json — implementation pending")
+    serde_json::to_string_pretty(findings).unwrap_or_else(|_| "[]".to_string())
+}
+
+/// Render the markdown PR comment body. Public for direct unit testing.
+pub fn render_pr_comment(findings: &[Finding]) -> String {
+    let mut out = String::new();
+    if findings.is_empty() {
+        out.push_str("### 🟢 powderfinger scan-plan: no findings\n\n");
+        out.push_str("Terraform plan scanned cleanly — no CWE matches.\n");
+        return out;
+    }
+    let _ = writeln!(
+        out,
+        "### 🛑 powderfinger scan-plan: {} finding(s)\n",
+        findings.len()
+    );
+    out.push_str("| Severity | CWE | Resource | Title | Evidence | Remediation |\n");
+    out.push_str("| --- | --- | --- | --- | --- | --- |\n");
+    let shown = findings.len().min(PR_COMMENT_MAX_FINDINGS);
+    for f in &findings[..shown] {
+        let _ = writeln!(
+            out,
+            "| {:?} | {} | `{}` | {} | {} | {} |",
+            f.severity,
+            f.cwe_id,
+            md_escape(&f.resource_id),
+            md_escape(&f.title),
+            md_escape(&f.evidence),
+            md_escape(f.remediation.as_deref().unwrap_or("—"))
+        );
+    }
+    if findings.len() > shown {
+        let extra = findings.len() - shown;
+        let _ = writeln!(
+            out,
+            "\n_…{extra} more finding(s) truncated. Run `powderfinger scan-plan` locally for the full list._"
+        );
+    }
+    out
+}
+
+fn md_escape(s: &str) -> String {
+    s.replace('|', "\\|").replace('\n', " ")
 }

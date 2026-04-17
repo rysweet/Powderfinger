@@ -15,10 +15,13 @@
           "name": "vuln-db",
           "server_id": "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Sql/servers/vuln-srv",
           "sku_name": "S0",
+          "tags": {"environment": "demo"},
+          "transparent_data_encryption": {
+            "status": "Enabled",
+            "serverKeyType": "AzureKeyVault"
+          },
           "threat_detection_policy": [
-            {
-              "state": "Disabled"
-            }
+            {"state": "Disabled"}
           ]
         },
         "after_unknown": {},
