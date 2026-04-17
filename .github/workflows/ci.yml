@@ -244,3 +244,14 @@ jobs:
           else
             echo "investigation_e2e test not found — skipping"
           fi
+
+  canary-dry-run:
+    name: Canary dry-run (creds-free)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Run canary dry-run unit test
+        run: bash scripts/canary_test.sh --dry-run

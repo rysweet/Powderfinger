@@ -46,6 +46,7 @@ nav:
     - Use Recipes: howto/use-recipes.md
     - Remediation Verification Loop: howto/remediation-verify.md
     - Detect Killchains: howto/detect-chains.md
+    - Nightly Canary CI: howto/canary-ci.md
     - Azure End-to-End Testing: azure-e2e.md
   - Reference:
     - CLI: reference/cli.md

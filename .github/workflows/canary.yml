@@ -1,0 +1,106 @@
+name: Canary (nightly closed-loop)
+
+on:
+  schedule:
+    # 06:00 UTC daily
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      cwe_ids:
+        description: 'Comma-separated CWE IDs (default: built-in sample)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-Dwarnings"
+
+jobs:
+  preflight:
+    name: Preflight (detect creds)
+    runs-on: ubuntu-latest
+    outputs:
+      has_creds: ${{ steps.check.outputs.has_creds }}
+    steps:
+      - id: check
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+        run: |
+          if [ -n "${AZURE_CREDENTIALS:-}" ]; then
+            echo "has_creds=true" >> "$GITHUB_OUTPUT"
+            echo "AZURE_CREDENTIALS secret is present — canary will run."
+          else
+            echo "has_creds=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AZURE_CREDENTIALS secret missing — canary skipped."
+          fi
+
+  canary:
+    name: Closed-loop canary
+    needs: preflight
+    if: needs.preflight.outputs.has_creds == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CWE_IDS: ${{ github.event.inputs.cwe_ids }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: canary-cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: canary-cargo-${{ runner.os }}-
+
+      - name: Install Terraform
+        run: |
+          set -euo pipefail
+          TF_VERSION="1.12.0"
+          TF_SHA256="c71fd5d500a7e4d869bf5d12176c72d1dfc00440b862116797694361671f77c8"
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o terraform.zip
+          echo "${TF_SHA256}  terraform.zip" | sha256sum -c -
+          sudo unzip -o terraform.zip -d /usr/local/bin/
+          rm terraform.zip
+          terraform version
+
+      - name: Build powderfinger (release)
+        run: cargo build --release --bin powderfinger
+
+      - name: Azure login
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Export ARM_SUBSCRIPTION_ID
+        run: |
+          set -euo pipefail
+          SUB_ID=$(az account show --query id -o tsv)
+          echo "ARM_SUBSCRIPTION_ID=${SUB_ID}" >> "$GITHUB_ENV"
+          echo "Using subscription: ${SUB_ID}"
+
+      - name: Run canary
+        env:
+          POWDERFINGER_BIN: ${{ github.workspace }}/target/release/powderfinger
+        run: |
+          bash scripts/canary.sh
+
+      - name: Upload canary artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: canary-out
+          path: canary-out/
+          retention-days: 14
+          if-no-files-found: ignore
