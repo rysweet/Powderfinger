@@ -38,6 +38,7 @@ nav:
   - Home: index.md
   - Tutorials:
     - Getting Started: tutorials/getting-started.md
+    - End-to-End Walkthrough: tutorials/walkthrough.md
     - Self-Improvement: tutorials/self-improvement.md
   - How-To:
     - Generate Killchains: howto/generate-killchain.md

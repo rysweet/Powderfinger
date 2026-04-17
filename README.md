@@ -114,6 +114,14 @@ Pin to a specific release tag in CI, e.g.
 
 ---
 
+## End-to-End Walkthrough
+
+For a guided, demo-driven tour of both halves of Powderfinger using only
+captured-from-real-runs CLI output, see the
+[End-to-End Walkthrough](docs/tutorials/walkthrough.md).
+
+---
+
 ## Quick Start: 🔴 Deploy a Vulnerable Environment
 
 **Prerequisites**: Rust toolchain, Azure CLI (`az login`), Terraform — see
