@@ -192,7 +192,7 @@ mod tests {
     use super::*;
 
     fn make_weakness(cwe: &str, name: &str) -> Weakness {
-        let mut w = Weakness::new(name, &format!("Test weakness for {cwe}")).with_cwe(cwe);
+        let mut w = Weakness::new(name, format!("Test weakness for {cwe}")).with_cwe(cwe);
         w.terraform_template = Some(TerraformTemplate::new(format!(
             "# Template for {cwe}\nresource \"azurerm_resource_group\" \"{cwe}\" {{}}"
         )));
@@ -332,6 +332,7 @@ mod tests {
     #[test]
     fn test_default_and_new_produce_equivalent_composer() {
         let c1 = KillchainComposer::new();
+        #[allow(clippy::default_constructed_unit_structs)]
         let c2 = KillchainComposer::default();
         // Both should error identically on empty steps
         let r1 = c1.compose("x", "y", vec![]);

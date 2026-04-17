@@ -98,7 +98,7 @@ mod tests {
             "CWE-862", "CWE-918",
         ];
         for id in &core_ids {
-            let e = catalog.get(id).expect(&format!("missing {id}"));
+            let e = catalog.get(id).unwrap_or_else(|| panic!("missing {id}"));
             assert!(e.severity.is_some(), "{} missing severity", e.id);
             assert!(!e.related_cwes.is_empty(), "{} missing related_cwes", e.id);
             assert!(!e.capec_ids.is_empty(), "{} missing capec_ids", e.id);

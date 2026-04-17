@@ -1559,6 +1559,7 @@ dependencies = [
  "pf-improve",
  "pf-investigate",
  "pf-otel",
+ "pf-rule-scaffold",
  "pf-terraform",
  "pf-terrain",
  "pf-types",
@@ -1717,6 +1718,18 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "pf-rule-scaffold"
+version = "0.1.0"
+dependencies = [
+ "pf-cwe",
+ "serde",
+ "serde_json",
+ "syn",
+ "tempfile",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

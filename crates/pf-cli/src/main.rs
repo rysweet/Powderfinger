@@ -30,6 +30,7 @@ mod remediate_cmd;
 mod remediate_history;
 mod remediate_propose_cmd;
 mod remediate_stats_cmd;
+mod rule_cmd;
 mod scanner_cmd;
 mod scenario_cmd;
 mod scenario_pack_loader;
@@ -199,6 +200,24 @@ async fn main() -> Result<()> {
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
         Commands::Remediate { action } => dispatch_remediate(action).await?,
         Commands::Scanner { action } => scanner_cmd::run(action)?,
+        Commands::Rule { action } => match action {
+            RuleAction::New {
+                cwe_id,
+                resource,
+                description,
+                severity,
+                dry_run,
+                force,
+            } => rule_cmd::new_rule(
+                &cwe_id,
+                &resource,
+                description.as_deref(),
+                &severity,
+                dry_run,
+                force,
+            )?,
+            RuleAction::List => rule_cmd::list_rules()?,
+        },
     }
     Ok(())
 }

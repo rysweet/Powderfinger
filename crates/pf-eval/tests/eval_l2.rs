@@ -5,7 +5,7 @@ use pf_cwe::embedded_catalog;
 #[test]
 fn eval_l2_keyword_search_injection() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let results = search.by_keyword("injection");
     let ids: Vec<&str> = results.iter().map(|e| e.id.as_str()).collect();
     assert!(
@@ -22,7 +22,7 @@ fn eval_l2_keyword_search_injection() {
 #[test]
 fn eval_l2_keyword_search_credential() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let results = search.by_keyword("credential");
     let ids: Vec<&str> = results.iter().map(|e| e.id.as_str()).collect();
     assert!(
@@ -36,7 +36,7 @@ fn eval_l2_keyword_search_credential() {
 #[test]
 fn eval_l2_keyword_search_log() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let results = search.by_keyword("log");
     let ids: Vec<&str> = results.iter().map(|e| e.id.as_str()).collect();
     assert!(
@@ -50,7 +50,7 @@ fn eval_l2_keyword_search_log() {
 #[test]
 fn eval_l2_keyword_search_privilege() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let results = search.by_keyword("privilege");
     let ids: Vec<&str> = results.iter().map(|e| e.id.as_str()).collect();
     assert!(
@@ -64,7 +64,7 @@ fn eval_l2_keyword_search_privilege() {
 #[test]
 fn eval_l2_severity_search() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let critical = search.by_severity("Critical");
     assert!(!critical.is_empty(), "Should have Critical severity CWEs");
     // All returned should have Critical severity
@@ -82,7 +82,7 @@ fn eval_l2_severity_search() {
 #[test]
 fn eval_l2_related_cwe_search() {
     let catalog = embedded_catalog();
-    let search = CweSearch::new(&catalog);
+    let search = CweSearch::new(catalog);
     let related = search.by_related("CWE-532");
     // CWE-532 is related to CWE-200 (info exposure)
     let ids: Vec<&str> = related.iter().map(|e| e.id.as_str()).collect();

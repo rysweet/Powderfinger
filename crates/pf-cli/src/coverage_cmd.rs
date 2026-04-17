@@ -161,6 +161,12 @@ fn print_json(
 /// CWEs detectable by investigation agents via Azure CLI/Resource Graph queries.
 /// These go beyond static scanner rules — agents can reason about runtime config.
 fn agent_detectable_cwes() -> BTreeSet<String> {
+    agent_detectable_cwes_public()
+}
+
+/// Publicly accessible copy — used by the `rule list` command to avoid
+/// duplicating the list.
+pub fn agent_detectable_cwes_public() -> BTreeSet<String> {
     [
         "CWE-200", "CWE-250", "CWE-276", "CWE-284", "CWE-295", "CWE-306", "CWE-311", "CWE-312",
         "CWE-319", "CWE-326", "CWE-327", "CWE-400", "CWE-489", "CWE-522", "CWE-693", "CWE-732",

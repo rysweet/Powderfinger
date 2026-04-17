@@ -276,7 +276,7 @@ mod tests {
             passed: false,
             detail: "missing".into(),
         };
-        assert!((compute_deploy_score(&[d1.clone()]) - 1.0).abs() < f64::EPSILON);
+        assert!((compute_deploy_score(std::slice::from_ref(&d1)) - 1.0).abs() < f64::EPSILON);
         assert!((compute_deploy_score(&[d1, d2]) - 0.5).abs() < f64::EPSILON);
         assert!((compute_deploy_score(&[]) - 0.0).abs() < f64::EPSILON);
     }
