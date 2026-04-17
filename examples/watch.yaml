@@ -1,0 +1,33 @@
+# Example watch config for `powderfinger investigate watch --config watch.yaml`.
+#
+# Each trigger pairs an Azure Activity Log filter with an investigation
+# pattern. On every match the watcher runs:
+#
+#   powderfinger investigate run <tenant> \
+#     --pattern <investigation_pattern> \
+#     --subscription <subscription>
+#
+# See docs/howto/event-driven-investigation.md for the full guide.
+
+subscription: 00000000-0000-0000-0000-000000000000
+tenant: 11111111-1111-1111-1111-111111111111
+poll_interval_seconds: 30
+
+patterns:
+  # 1) Secret exfiltration: someone is reading Key Vault secrets.
+  - name: key-vault-access-anomaly
+    activity_log_query: >-
+      OperationName eq 'Microsoft.KeyVault/vaults/secrets/getSecret/action'
+    investigation_pattern: kv-exfil-debate
+
+  # 2) Storage account key listing — classic lateral-movement precursor.
+  - name: storage-key-listing
+    activity_log_query: >-
+      OperationName eq 'Microsoft.Storage/storageAccounts/listKeys/action'
+    investigation_pattern: storage-exfil
+
+  # 3) Role assignment writes — privilege escalation signal.
+  - name: rbac-role-assignment-write
+    activity_log_query: >-
+      OperationName eq 'Microsoft.Authorization/roleAssignments/write'
+    investigation_pattern: rbac-privesc

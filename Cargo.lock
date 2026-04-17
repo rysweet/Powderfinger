@@ -1564,6 +1564,7 @@ dependencies = [
  "pf-terrain",
  "pf-types",
  "pf-validator",
+ "pf-watcher",
  "pf-workflow",
  "predicates",
  "reqwest 0.12.28",
@@ -1784,6 +1785,21 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "pf-watcher"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

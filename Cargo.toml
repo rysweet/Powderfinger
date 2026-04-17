@@ -17,6 +17,7 @@ members = [
     "crates/pf-investigate",
     "crates/pf-improve",
     "crates/pf-rule-scaffold",
+    "crates/pf-watcher",
     "crates/pf-cli",
     "tools/promote-rules",
 ]
@@ -63,6 +64,7 @@ pf-workflow = { path = "crates/pf-workflow" }
 pf-investigate = { path = "crates/pf-investigate" }
 pf-improve = { path = "crates/pf-improve" }
 pf-rule-scaffold = { path = "crates/pf-rule-scaffold" }
+pf-watcher = { path = "crates/pf-watcher" }
 async-trait = "0.1"
 reqwest = { version = "0.12", features = ["json"] }
 opentelemetry = { version = "0.28", default-features = false, features = ["trace", "metrics"] }

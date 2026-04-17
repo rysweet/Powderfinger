@@ -20,6 +20,7 @@ mod investigate_cmd;
 #[cfg(test)]
 #[path = "investigate_cmd_tests.rs"]
 mod investigate_cmd_tests;
+mod investigate_watch;
 mod multi_chain_cmd;
 mod owasp_cmd;
 mod probe_cmd;
@@ -178,6 +179,15 @@ async fn main() -> Result<()> {
             }
             InvestigateAction::Chains { run_dir, format } => {
                 investigate_chains_cmd::chains(&run_dir, &format)?
+            }
+            InvestigateAction::Watch {
+                config,
+                once,
+                dispatch_binary,
+                output_dir,
+            } => {
+                investigate_watch::watch(&config, once, dispatch_binary.as_deref(), &output_dir)
+                    .await?
             }
         },
         Commands::Improve { action } => match action {
