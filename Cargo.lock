@@ -1802,6 +1802,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "promote-rules"
+version = "0.1.0"
+dependencies = [
+ "pf-investigate",
+ "pf-types",
+ "serde_json",
+]
+
+[[package]]
 name = "prost"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -17,6 +17,7 @@ members = [
     "crates/pf-investigate",
     "crates/pf-improve",
     "crates/pf-cli",
+    "tools/promote-rules",
 ]
 
 [workspace.package]

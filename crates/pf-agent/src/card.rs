@@ -63,7 +63,36 @@ impl AgentCard {
         Ok(card)
     }
 
-    /// Load all agent cards from a directory.
+    /// Load an agent card for a given CWE, falling back to the auto-generated
+    /// cards under `agents/generated/` when no handcrafted specialist exists.
+    ///
+    /// `agents_dir` is the root of the agents tree (typically `"agents"`).
+    /// `handcrafted_names` is the set of specialist agent names already
+    /// provided by the caller — if any of those cards mention the CWE in
+    /// their system prompt, that handcrafted card wins and this function
+    /// returns `None` so the caller keeps using it.
+    ///
+    /// Returns `Some(card)` loaded from `<agents_dir>/generated/<cwe>.md`
+    /// when a generated fallback is available; `Ok(None)` when neither a
+    /// handcrafted nor a generated card covers the CWE.
+    pub fn for_cwe_with_fallback(
+        agents_dir: &Path,
+        cwe_id: &str,
+        handcrafted: &[AgentCard],
+    ) -> Result<Option<Self>, String> {
+        if handcrafted
+            .iter()
+            .any(|c| c.system_prompt.contains(cwe_id) || c.role.contains(cwe_id))
+        {
+            return Ok(None);
+        }
+        let file = format!("{}.md", cwe_id.to_lowercase());
+        let path = agents_dir.join("generated").join(&file);
+        if !path.exists() {
+            return Ok(None);
+        }
+        Self::from_file(&path).map(Some)
+    }
     pub fn load_all(agents_dir: &Path) -> Result<Vec<Self>, String> {
         let mut cards = Vec::new();
         let entries = std::fs::read_dir(agents_dir)
