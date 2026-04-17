@@ -26,6 +26,7 @@ Replace the sections below with information about your project.
 
 ### Technology Stack
 
+- **Language**: JavaScript/TypeScript
 - **Language**: Rust
 - **Framework**: [Main framework if applicable]
 - **Database**: [Database system if applicable]
