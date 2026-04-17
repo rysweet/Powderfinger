@@ -53,13 +53,14 @@ fn weakness_from_cwe(
 ) -> Weakness {
     let plan = planner.plan_for_cwe(cwe_id);
     let template = generator.generate(&plan);
-    let mut w = Weakness::new(name, &format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
+    let mut w = Weakness::new(name, format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
     w.terraform_template = Some(template);
     w.resource_plan = Some(plan);
     w
 }
 
 /// Nationfirst killchain definitions: (id, name, steps as (technique, phase)).
+#[allow(clippy::type_complexity)]
 fn nationfirst_chains() -> Vec<(
     &'static str,
     &'static str,
@@ -291,7 +292,7 @@ fn eval_l10_nationfirst_catalog_population() {
         let entry = CatalogEntry::new(
             CatalogEntryKind::Killchain,
             name,
-            &format!("Nationfirst {id}"),
+            format!("Nationfirst {id}"),
             merged,
         )
         .with_cwes(killchain.cwe_ids());

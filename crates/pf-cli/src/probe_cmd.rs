@@ -169,7 +169,7 @@ mod tests {
         let s = "héllo world, this is a longer string for testing";
         let result = truncate(s, 3);
         // Should not panic and should produce valid UTF-8
-        assert!(result.len() > 0);
+        assert!(!result.is_empty());
         assert!(result.is_ascii() || result.chars().count() > 0);
     }
 

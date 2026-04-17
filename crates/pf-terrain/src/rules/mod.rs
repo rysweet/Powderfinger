@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn test_every_rule_returns_nonempty_resource_plan() {
         for cwe_id in supported_cwes() {
-            let rule = rule_for_cwe(cwe_id).expect(&format!("rule missing for {cwe_id}"));
+            let rule = rule_for_cwe(cwe_id).unwrap_or_else(|| panic!("rule missing for {cwe_id}"));
             assert!(
                 !rule.resources.is_empty(),
                 "{cwe_id} rule returned empty resources"

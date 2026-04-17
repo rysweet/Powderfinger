@@ -1,6 +1,7 @@
 //! Tests for recipe_cmd module.
 
 #[cfg(test)]
+#[allow(clippy::module_inception)]
 mod tests {
     use crate::recipe_cmd::*;
     use std::collections::HashMap;

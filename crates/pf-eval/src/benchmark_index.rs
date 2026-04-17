@@ -184,7 +184,7 @@ mod tests {
     fn test_category_lookup() {
         let (cat, vuln) = category_for_test_number(1000).unwrap();
         assert_eq!(cat, OwaspCategory::SqlInjection);
-        assert!(vuln || !vuln); // just verify it returns
+        let _ = vuln; // just verify it returns
     }
 
     #[test]

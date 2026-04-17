@@ -23,8 +23,8 @@ fn test_deploy_pipeline_generates_terraform() {
     // Without terraform CLI, validate will fail, but generation should work
     let result = deploy_pipeline("S1-EX-01", out, "validate", Some("test1"));
     // If terraform is not installed, it should fail gracefully
-    if result.is_err() {
-        let err = result.unwrap_err().to_string();
+    if let Err(ref e) = result {
+        let err = e.to_string();
         assert!(
             err.contains("terraform") || err.contains("not found"),
             "unexpected error: {err}"

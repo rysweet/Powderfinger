@@ -43,7 +43,7 @@ fn p(s: &str) -> KillchainPhase {
 fn make_w(cwe_id: &str, name: &str, pl: &TerrainPlanner, g: &TerraformGenerator) -> Weakness {
     let plan = pl.plan_for_cwe(cwe_id);
     let tmpl = g.generate(&plan);
-    let mut w = Weakness::new(name, &format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
+    let mut w = Weakness::new(name, format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
     w.terraform_template = Some(tmpl);
     w.resource_plan = Some(plan);
     w
@@ -115,8 +115,8 @@ fn eval_l12_template_dedup_across_chains() {
         let template = generator.generate(&plan);
         let entry = CatalogEntry::new(
             CatalogEntryKind::Weakness,
-            &format!("Weakness {cwe_id}"),
-            &format!("Template for {cwe_id}"),
+            format!("Weakness {cwe_id}"),
+            format!("Template for {cwe_id}"),
             template,
         )
         .with_cwes(vec![cwe_id.to_string()]);
@@ -138,8 +138,8 @@ fn eval_l12_template_dedup_across_chains() {
         let template = generator.generate(&plan);
         let entry = CatalogEntry::new(
             CatalogEntryKind::Weakness,
-            &format!("Weakness {cwe_id}"),
-            &format!("Template for {cwe_id}"),
+            format!("Weakness {cwe_id}"),
+            format!("Template for {cwe_id}"),
             template,
         )
         .with_cwes(vec![cwe_id.to_string()]);
@@ -202,7 +202,7 @@ fn eval_l12_full_catalog_both_evals() {
         let entry = CatalogEntry::new(
             CatalogEntryKind::Killchain,
             name,
-            &format!("Eval {id}"),
+            format!("Eval {id}"),
             merged,
         )
         .with_cwes(kc.cwe_ids());
