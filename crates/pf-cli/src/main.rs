@@ -37,6 +37,9 @@ mod remediate_history;
 mod remediate_propose_cmd;
 mod remediate_stats_cmd;
 mod rule_cmd;
+mod scan_plan_cmd;
+mod scan_plan_format;
+mod scan_plan_normalize;
 mod scanner_cmd;
 mod scenario_cmd;
 mod scenario_pack_loader;
@@ -263,8 +266,40 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             )?,
             RuleAction::List => rule_cmd::list_rules()?,
         },
+        Commands::ScanPlan {
+            plan,
+            format,
+            fail_on,
+            output,
+        } => {
+            use std::str::FromStr;
+            let fmt = scan_plan_format::OutputFormat::from_str(&format)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            let sev = parse_severity(&fail_on)?;
+            let args = scan_plan_cmd::ScanPlanArgs {
+                plan,
+                format: fmt,
+                fail_on: sev,
+                output,
+            };
+            let code = scan_plan_cmd::run(args).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+            std::process::exit(code);
+        }
     }
     Ok(())
+}
+
+fn parse_severity(s: &str) -> Result<pf_types::weakness::Severity> {
+    use pf_types::weakness::Severity;
+    match s.to_ascii_lowercase().as_str() {
+        "low" => Ok(Severity::Low),
+        "medium" => Ok(Severity::Medium),
+        "high" => Ok(Severity::High),
+        "critical" => Ok(Severity::Critical),
+        other => Err(anyhow::anyhow!(
+            "invalid --fail-on '{other}' (expected: low|medium|high|critical)"
+        )),
+    }
 }
 
 async fn dispatch_remediate(action: RemediateAction) -> Result<()> {

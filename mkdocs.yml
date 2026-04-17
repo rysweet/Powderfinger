@@ -43,6 +43,7 @@ nav:
   - How-To:
     - Generate Killchains: howto/generate-killchain.md
     - Investigate a Tenant: howto/investigate-tenant.md
+    - Shift-Left at PR Time (scan-plan): howto/shift-left-pr-time.md
     - Event-Driven Investigation (watch): howto/event-driven-investigation.md
     - Detect Killchains in Findings: howto/detect-chains.md
     - Set Up OTEL: howto/setup-otel.md

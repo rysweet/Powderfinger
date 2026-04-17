@@ -165,6 +165,20 @@ pub enum Commands {
         #[command(subcommand)]
         action: RuleAction,
     },
+    /// Shift-left: scan a `terraform show -json plan.out` document for CWE findings.
+    ScanPlan {
+        /// Path to a terraform plan JSON document (output of `terraform show -json`).
+        plan: std::path::PathBuf,
+        /// Output format: text (default), json, sarif, github-pr-comment
+        #[arg(long, default_value = "text")]
+        format: String,
+        /// Severity threshold at which scan-plan exits non-zero. Default: high.
+        #[arg(long, default_value = "high")]
+        fail_on: String,
+        /// Optional file path to write rendered output to (default: stdout).
+        #[arg(long)]
+        output: Option<std::path::PathBuf>,
+    },
 }
 
 pub use crate::cli_subactions::*;
