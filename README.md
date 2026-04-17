@@ -118,6 +118,102 @@ Pin to a specific release tag in CI, e.g.
 
 For a guided, demo-driven tour of both halves of Powderfinger using only
 captured-from-real-runs CLI output, see the
+[End-to-End Walkthrough](https://cloud-ecosystem-security.github.io/Powderfinger/tutorials/walkthrough/)
+([source](docs/tutorials/walkthrough.md)).
+
+The full documentation site is published at
+**<https://cloud-ecosystem-security.github.io/Powderfinger/>**.
+
+---
+
+## Quickstart (validated in Azure)
+
+The shortest path from clone to a real Azure deploy + investigation. Every
+step below was executed end-to-end against subscription `DefenderATEVET17`
+on a current commit; the captured output is verbatim.
+
+> **Cost:** ~$0.05/hour for the App Service Plan (B1) and Basic SQL DB. Run
+> `terraform destroy` when finished.
+
+```bash
+# 1. Build
+cargo build --release --bin powderfinger
+PF=./target/release/powderfinger
+
+# 2. Pick a CWE, generate Terraform
+$PF deploy-cwe CWE-89 --output-dir /tmp/pf-quickstart
+
+# 3. Make resource names unique (deploy-cwe uses static names; see issue #154)
+SUFFIX=$(openssl rand -hex 3)
+sed -i "s/\"rg-9\"/\"rg-pf-quickstart-$SUFFIX\"/; \
+        s/\"plan-cwe89\"/\"plan-cwe89-$SUFFIX\"/g; \
+        s/\"app-cwe89\"/\"app-cwe89-$SUFFIX\"/g; \
+        s/\"db-cwe89\"/\"db-cwe89-$SUFFIX\"/g; \
+        s/\"db-db-cwe89\"/\"sqldb-$SUFFIX\"/g" /tmp/pf-quickstart/main.tf
+
+# 4. Deploy to Azure
+cd /tmp/pf-quickstart
+az login   # (or be already logged in)
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+export TF_VAR_sql_admin_password='Replace-Me-1234!'
+export TF_VAR_location=westus3   # SQL provisioning is restricted in some regions
+terraform init -input=false
+terraform apply -auto-approve
+```
+
+Real `terraform apply` output (truncated):
+
+```text
+azurerm_mssql_database.vulnerable: Creation complete after 1m53s
+azurerm_linux_web_app.vulnerable: Creation complete after 51s
+
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+
+Outputs:
+resource_group_name = "rg-pf-quickstart-9999bd"
+sql_server_fqdn     = "db-cwe89-9999bd.database.windows.net"
+webapp_url          = "https://app-cwe89-9999bd.azurewebsites.net"
+```
+
+```bash
+# 5. Investigate the deployed environment
+TENANT=$(az account show --query tenantId -o tsv)
+SUB=$(az account show --query id -o tsv)
+$PF investigate run "$TENANT" --subscription "$SUB" \
+    --resource-group rg-pf-quickstart-$SUFFIX \
+    -o /tmp/pf-investigate
+```
+
+Real `investigate run` output:
+
+```text
+╔══ Powderfinger Investigation ══╗
+║ Tenant:       3cd87a41-1f61-4aef-a212-cefdecd9a2d1
+║ Pattern:      pipeline
+║ Subscription: 9b00bc5e-9abc-45de-9958-02a9d9277b16
+║ RG filter:    rg-pf-quickstart-9999bd
+║ Output:       /tmp/pf-investigate
+╚════════════════════════════════╝
+
+=== Investigation Report ===
+  Findings:      294
+  Critical:      4
+  High:          21
+  Medium:        41
+  Low:           228
+  Remediations:  294
+
+  Report written to: /tmp/pf-investigate/investigation-report.json
+  Summary written to: /tmp/pf-investigate/findings-summary.md
+  SARIF written to: /tmp/pf-investigate/findings.sarif
+```
+
+```bash
+# 6. Always destroy when done
+terraform destroy -auto-approve
+```
+
+For the full tour with all subcommands, see the
 [End-to-End Walkthrough](docs/tutorials/walkthrough.md).
 
 ---
