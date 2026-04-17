@@ -1,0 +1,110 @@
+{
+  "version": "powderfinger-curated-1.0",
+  "source": "Curated subset inspired by OWASP Benchmark v1.2 (data/owasp-benchmark/ unavailable). Each case maps one or more Azure resources to the CWEs a perfect scanner should flag.",
+  "cases": [
+    {
+      "id": "BenchmarkTest00001",
+      "expected_cwes": ["CWE-284"],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Storage/storageAccounts/stpublic",
+          "resource_type": "Microsoft.Storage/storageAccounts",
+          "name": "stpublic",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "allowBlobPublicAccess": true,
+            "minimumTlsVersion": "TLS1_2",
+            "supportsHttpsTrafficOnly": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "BenchmarkTest00002",
+      "expected_cwes": [],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Storage/storageAccounts/stgood",
+          "resource_type": "Microsoft.Storage/storageAccounts",
+          "name": "stgood",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "allowBlobPublicAccess": false,
+            "minimumTlsVersion": "TLS1_2",
+            "supportsHttpsTrafficOnly": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "BenchmarkTest00003",
+      "expected_cwes": ["CWE-311"],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Storage/storageAccounts/sttls10",
+          "resource_type": "Microsoft.Storage/storageAccounts",
+          "name": "sttls10",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "allowBlobPublicAccess": false,
+            "minimumTlsVersion": "TLS1_0",
+            "supportsHttpsTrafficOnly": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "BenchmarkTest00004",
+      "expected_cwes": ["CWE-311", "CWE-284"],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Storage/storageAccounts/stbad",
+          "resource_type": "Microsoft.Storage/storageAccounts",
+          "name": "stbad",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "allowBlobPublicAccess": true,
+            "minimumTlsVersion": "TLS1_0",
+            "supportsHttpsTrafficOnly": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "BenchmarkTest00005",
+      "expected_cwes": ["CWE-798"],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Web/sites/appleak",
+          "resource_type": "Microsoft.Web/sites",
+          "name": "appleak",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "connectionString": "Server=tcp:s.db;User ID=admin;Password=P@ssw0rd!Hardcoded123"
+          }
+        }
+      ]
+    },
+    {
+      "id": "BenchmarkTest00006",
+      "expected_cwes": [],
+      "resources": [
+        {
+          "resource_id": "/subscriptions/s/rg/rg1/providers/Microsoft.Web/sites/appclean",
+          "resource_type": "Microsoft.Web/sites",
+          "name": "appclean",
+          "resource_group": "rg1",
+          "location": "eastus",
+          "properties": {
+            "keyVaultReference": "@Microsoft.KeyVault(SecretUri=https://kv.vault.azure.net/secrets/db)"
+          }
+        }
+      ]
+    }
+  ]
+}
