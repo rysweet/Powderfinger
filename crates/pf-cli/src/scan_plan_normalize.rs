@@ -81,29 +81,43 @@ pub fn snake_to_camel(s: &str) -> String {
 ///
 /// Original snake_case keys are preserved alongside their camelCase
 /// counterparts so rules expecting either shape continue to fire.
-pub fn rekey_value(value: &Value) -> Value {
+///
+/// Consumes `value` by move so primitives and unchanged keys are not cloned
+/// during recursion.
+pub fn rekey_value(value: Value) -> Value {
     match value {
         Value::Object(map) => {
-            let mut out = Map::new();
+            let mut out = Map::with_capacity(map.len());
             for (k, v) in map {
                 let v_rekey = rekey_value(v);
-                let alias = alias_for(k).map(str::to_string);
-                let camel = {
-                    let c = snake_to_camel(k);
-                    (c != *k && Some(&c) != alias.as_ref()).then_some(c)
+                let alias = alias_for(&k);
+                let camel_owned = {
+                    let c = snake_to_camel(&k);
+                    if c != k && Some(c.as_str()) != alias {
+                        Some(c)
+                    } else {
+                        None
+                    }
                 };
-                if let Some(a) = alias {
-                    out.insert(a, v_rekey.clone());
+                match (alias, camel_owned) {
+                    (Some(a), Some(c)) => {
+                        out.insert(a.to_string(), v_rekey.clone());
+                        out.insert(c, v_rekey.clone());
+                    }
+                    (Some(a), None) => {
+                        out.insert(a.to_string(), v_rekey.clone());
+                    }
+                    (None, Some(c)) => {
+                        out.insert(c, v_rekey.clone());
+                    }
+                    (None, None) => {}
                 }
-                if let Some(c) = camel {
-                    out.insert(c, v_rekey.clone());
-                }
-                out.insert(k.clone(), v_rekey);
+                out.insert(k, v_rekey);
             }
             Value::Object(out)
         }
-        Value::Array(items) => Value::Array(items.iter().map(rekey_value).collect()),
-        _ => value.clone(),
+        Value::Array(items) => Value::Array(items.into_iter().map(rekey_value).collect()),
+        other => other,
     }
 }
 
@@ -131,7 +145,7 @@ pub fn change_to_resource(change: &Value) -> Option<AzureResource> {
     }
 
     let after = change_obj.get("after").cloned().unwrap_or(Value::Null);
-    let properties: HashMap<String, Value> = match rekey_value(&after) {
+    let properties: HashMap<String, Value> = match rekey_value(after) {
         Value::Object(map) => map.into_iter().collect(),
         _ => HashMap::new(),
     };

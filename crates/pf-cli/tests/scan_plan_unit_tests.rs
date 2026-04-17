@@ -57,7 +57,7 @@ fn action_filter_includes_create_and_update() {
 #[test]
 fn rekey_preserves_snake_and_adds_camel() {
     let v = json!({"min_tls_version": "TLS1_0"});
-    let rekeyed = rekey_value(&v);
+    let rekeyed = rekey_value(v.clone());
     let obj = rekeyed.as_object().expect("object");
     // Either alias-mapped key or mechanical camel must be present.
     assert!(
@@ -74,7 +74,7 @@ fn rekey_recurses_into_nested_objects() {
             "inner_key": "x"
         }
     });
-    let rekeyed = rekey_value(&v);
+    let rekeyed = rekey_value(v.clone());
     let outer = rekeyed
         .get("outerKey")
         .or_else(|| rekeyed.get("outer_key"))
