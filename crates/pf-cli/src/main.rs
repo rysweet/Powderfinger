@@ -15,6 +15,7 @@ mod flashcard_cmd;
 mod gym_cmd;
 mod gym_ext_cmd;
 mod improve_cmd;
+mod investigate_chains_cmd;
 mod investigate_cmd;
 #[cfg(test)]
 #[path = "investigate_cmd_tests.rs"]
@@ -170,6 +171,9 @@ async fn main() -> Result<()> {
             InvestigateAction::History => investigate_cmd::history()?,
             InvestigateAction::Compare { baseline, current } => {
                 investigate_cmd::compare(&baseline, &current)?
+            }
+            InvestigateAction::Chains { run_dir, format } => {
+                investigate_chains_cmd::chains(&run_dir, &format)?
             }
         },
         Commands::Improve { action } => match action {

@@ -5,6 +5,7 @@
 //! and remediation recommendations.
 
 pub mod bridge;
+pub mod chain_detector;
 pub mod enrichment;
 pub mod fixture_gen;
 pub mod orchestrator;
@@ -12,6 +13,7 @@ pub mod persistence;
 pub mod phases;
 pub mod report;
 pub mod report_formats;
+pub mod report_formats_chains;
 pub mod scanner;
 pub mod scanner_rules;
 pub mod scanner_rules_access;

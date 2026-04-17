@@ -364,6 +364,14 @@ ul.findings li.sev-medium { border-left-color:var(--med); } ul.findings li.sev-l
 .desc { margin:6px 0; } .rem { color:var(--muted); margin:4px 0 0; font-size:13px; } .empty { color:var(--muted); }
 </style>";
 
+// ---------------------------------------------------------------------------
+// Detected Killchains — chain-aware extensions (see report_formats_chains.rs)
+// ---------------------------------------------------------------------------
+
+pub use crate::report_formats_chains::{
+    to_html_with_chains, to_sarif_string_with_chains, to_sarif_with_chains,
+};
+
 #[cfg(test)]
 #[path = "report_formats_tests.rs"]
 mod tests;
