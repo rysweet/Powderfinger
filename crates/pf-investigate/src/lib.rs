@@ -4,6 +4,7 @@
 //! security weaknesses, producing structured findings with CWE mappings
 //! and remediation recommendations.
 
+pub mod attack;
 pub mod bridge;
 pub mod chain_detector;
 pub mod enrichment;
@@ -15,6 +16,7 @@ pub mod phases;
 pub mod report;
 pub mod report_formats;
 pub mod report_formats_chains;
+pub mod report_formats_html;
 pub mod scanner;
 pub mod scanner_rules;
 pub mod scanner_rules_access;

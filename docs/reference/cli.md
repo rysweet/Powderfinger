@@ -179,6 +179,32 @@ powderfinger investigate <SUBCOMMAND>
 - `html` — Self-contained HTML dashboard for human review
 - `json` / `text` — Machine-readable JSON or the default text summary
 
+**MITRE ATT&CK enrichment** (`sarif` and `html`):
+
+Both `sarif` and `html` outputs annotate each finding with its MITRE ATT&CK
+techniques and tactics, resolved from the CWE → technique mapping in the
+embedded `pf-cwe` catalog and a curated technique → tactic lookup.
+
+- In SARIF, each result carries:
+
+  ```json
+  "properties": {
+    "severity": "critical",
+    "attack": {
+      "techniques": ["T1190"],
+      "tactics": ["Initial Access"]
+    }
+  }
+  ```
+
+  Sub-techniques (e.g. `T1078.001`) are preserved as-is and their tactics
+  are inherited from the parent technique. Unmapped CWEs simply omit the
+  `attack` property.
+
+- In HTML, the top-level **Findings** table has an `ATT&CK` column whose
+  technique IDs link to the corresponding `https://attack.mitre.org/techniques/`
+  page (including sub-technique anchors), with tactic names shown underneath.
+
 Example:
 
 ```

@@ -150,7 +150,8 @@ fn html_escapes_unsafe_chars() {
 #[test]
 fn html_groups_by_resource() {
     let html = to_html(&sample());
-    let occurrences = html.matches("/sub/a/rg/x/kv</code>").count();
+    // The grouped section uses <details><summary><code>resource_id</code>...
+    let occurrences = html.matches("<summary><code>/sub/a/rg/x/kv</code>").count();
     assert_eq!(occurrences, 1);
 }
 
@@ -158,4 +159,124 @@ fn html_groups_by_resource() {
 fn html_empty_findings_renders_empty_message() {
     let html = to_html(&[]);
     assert!(html.contains("No findings."));
+}
+
+// --- ATT&CK mapping ---------------------------------------------------------
+
+fn sample_with_attack_cwes() -> Vec<Finding> {
+    vec![
+        mk("a1", "CWE-79", Severity::High, "/sub/x/app"),
+        mk("a2", "CWE-89", Severity::Critical, "/sub/x/db"),
+        mk("a3", "CWE-798", Severity::Critical, "/sub/x/kv"),
+    ]
+}
+
+#[test]
+fn sarif_result_has_attack_properties_for_known_cwes() {
+    let v = to_sarif(&sample_with_attack_cwes());
+    let results = v["runs"][0]["results"].as_array().unwrap();
+    assert_eq!(results.len(), 3);
+    for r in results {
+        let attack = &r["properties"]["attack"];
+        assert!(attack.is_object(), "missing attack on {}", r["ruleId"]);
+        let techs = attack["techniques"].as_array().unwrap();
+        let tacs = attack["tactics"].as_array().unwrap();
+        assert!(!techs.is_empty(), "no techniques for {}", r["ruleId"]);
+        assert!(!tacs.is_empty(), "no tactics for {}", r["ruleId"]);
+        for t in techs {
+            assert!(
+                t.as_str().unwrap().starts_with('T'),
+                "bad technique id: {t}"
+            );
+        }
+    }
+}
+
+#[test]
+fn sarif_attack_cwe_89_initial_access() {
+    let v = to_sarif(&sample_with_attack_cwes());
+    let r = v["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["ruleId"] == "CWE-89")
+        .expect("CWE-89 result present");
+    let attack = &r["properties"]["attack"];
+    let techs: Vec<&str> = attack["techniques"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    let tacs: Vec<&str> = attack["tactics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(techs.contains(&"T1190"));
+    assert!(tacs.contains(&"Initial Access"));
+}
+
+#[test]
+fn sarif_attack_cwe_79_execution() {
+    let v = to_sarif(&sample_with_attack_cwes());
+    let r = v["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["ruleId"] == "CWE-79")
+        .expect("CWE-79 result present");
+    let attack = &r["properties"]["attack"];
+    let techs: Vec<String> = attack["techniques"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert!(techs.iter().any(|t| t.starts_with("T1059")));
+    let tacs: Vec<&str> = attack["tactics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(tacs.contains(&"Execution"));
+}
+
+#[test]
+fn sarif_attack_cwe_798_credential_access() {
+    let v = to_sarif(&sample_with_attack_cwes());
+    let r = v["runs"][0]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["ruleId"] == "CWE-798")
+        .expect("CWE-798 result present");
+    let attack = &r["properties"]["attack"];
+    let techs: Vec<String> = attack["techniques"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert!(techs.iter().any(|t| t.starts_with("T1078")));
+    assert!(techs.iter().any(|t| t.starts_with("T1552")));
+    let tacs: Vec<&str> = attack["tactics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert!(tacs.contains(&"Credential Access"));
+}
+
+#[test]
+fn html_table_has_attack_column_with_mitre_links() {
+    let html = to_html(&sample_with_attack_cwes());
+    assert!(html.contains("<th>Severity</th>"));
+    assert!(html.contains("ATT&amp;CK"));
+    assert!(html.contains("https://attack.mitre.org/techniques/T1190/"));
+    assert!(html.contains("https://attack.mitre.org/techniques/T1078/001/"));
+    assert!(html.contains("class=\"attack-tid\""));
 }
