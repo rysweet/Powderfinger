@@ -1,8 +1,8 @@
 //! Prometheus metrics registry.
 
 use prometheus::{
-    register_counter_vec_with_registry, register_histogram_with_registry, CounterVec, Histogram,
-    HistogramOpts, Opts, Registry,
+    CounterVec, Histogram, HistogramOpts, Opts, Registry, register_counter_vec_with_registry,
+    register_histogram_with_registry,
 };
 
 #[derive(Debug)]

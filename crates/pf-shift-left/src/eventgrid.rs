@@ -36,7 +36,31 @@ impl ParsedEvent {
     }
 }
 
-/// Parse a request body as an array of events in either CE 1.0 or legacy form.
-pub fn parse_events(_body: &[u8]) -> Result<Vec<ParsedEvent>, crate::ShiftLeftError> {
-    unimplemented!("eventgrid::parse_events")
+/// Parse a request body as an array (or single object) of events in either
+/// CloudEvents 1.0 or legacy Event Grid envelope form.
+pub fn parse_events(body: &[u8]) -> Result<Vec<ParsedEvent>, crate::ShiftLeftError> {
+    let v: serde_json::Value = serde_json::from_slice(body)
+        .map_err(|e| crate::ShiftLeftError::EventGrid(format!("invalid json: {e}")))?;
+    let arr: Vec<&serde_json::Value> = match &v {
+        serde_json::Value::Array(items) => items.iter().collect(),
+        serde_json::Value::Object(_) => vec![&v],
+        _ => {
+            return Err(crate::ShiftLeftError::EventGrid(
+                "body must be an object or array".into(),
+            ));
+        }
+    };
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        // CloudEvents 1.0 uses `type`; legacy Event Grid uses `eventType`.
+        let event_type = item
+            .get("type")
+            .and_then(|x| x.as_str())
+            .or_else(|| item.get("eventType").and_then(|x| x.as_str()))
+            .unwrap_or("")
+            .to_string();
+        let data = item.get("data").cloned().unwrap_or(serde_json::Value::Null);
+        out.push(ParsedEvent { event_type, data });
+    }
+    Ok(out)
 }

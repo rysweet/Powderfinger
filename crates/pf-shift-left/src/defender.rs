@@ -96,10 +96,23 @@ pub fn assessment_url(
 }
 
 pub async fn put_assessment(
-    _http: &reqwest::Client,
-    _bearer: &str,
-    _url: &str,
-    _payload: &AssessmentPayload,
+    http: &reqwest::Client,
+    bearer: &str,
+    url: &str,
+    payload: &AssessmentPayload,
 ) -> Result<(), ShiftLeftError> {
-    unimplemented!("defender::put_assessment")
+    let resp = http
+        .put(url)
+        .bearer_auth(bearer)
+        .json(payload)
+        .send()
+        .await
+        .map_err(|e| ShiftLeftError::Defender(format!("PUT {url}: {e}")))?;
+    if !resp.status().is_success() {
+        return Err(ShiftLeftError::Defender(format!(
+            "PUT {url} -> {}",
+            resp.status()
+        )));
+    }
+    Ok(())
 }

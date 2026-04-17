@@ -4,9 +4,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use pf_shift_left::{
-    adapter, defender, eventgrid, metrics::Metrics, AppState, Config,
-};
+use pf_shift_left::{AppState, Config, adapter, defender, eventgrid, metrics::Metrics};
 use std::net::SocketAddr;
 use tower::ServiceExt;
 use wiremock::matchers::{header, method, path_regex};
@@ -18,7 +16,10 @@ const FIX_SQL: &str = include_str!("fixtures/eventgrid/write_sql.json");
 
 fn test_state() -> AppState {
     let bind: SocketAddr = "127.0.0.1:0".parse().unwrap();
-    AppState::new(Config::defaults_for(bind, "11111111-1111-1111-1111-111111111111"))
+    AppState::new(Config::defaults_for(
+        bind,
+        "11111111-1111-1111-1111-111111111111",
+    ))
 }
 
 // ---------- eventgrid parsing -------------------------------------------
@@ -39,15 +40,28 @@ fn parse_resource_write_storage_extracts_uri_and_provider() {
     let evts = eventgrid::parse_events(FIX_STORAGE.as_bytes()).expect("parse");
     assert_eq!(evts.len(), 1);
     assert_eq!(evts[0].event_type, eventgrid::RESOURCE_WRITE_SUCCESS_TYPE);
-    assert!(evts[0].resource_uri().unwrap().contains("Microsoft.Storage/storageAccounts/pfdemo01"));
-    assert_eq!(evts[0].resource_provider().as_deref(), Some("Microsoft.Storage"));
+    assert!(
+        evts[0]
+            .resource_uri()
+            .unwrap()
+            .contains("Microsoft.Storage/storageAccounts/pfdemo01")
+    );
+    assert_eq!(
+        evts[0].resource_provider().as_deref(),
+        Some("Microsoft.Storage")
+    );
 }
 
 #[test]
 fn parse_resource_write_sql_extracts_uri() {
     let evts = eventgrid::parse_events(FIX_SQL.as_bytes()).expect("parse");
     assert_eq!(evts.len(), 1);
-    assert!(evts[0].resource_uri().unwrap().contains("Microsoft.Sql/servers/pf-sql-demo"));
+    assert!(
+        evts[0]
+            .resource_uri()
+            .unwrap()
+            .contains("Microsoft.Sql/servers/pf-sql-demo")
+    );
 }
 
 #[test]
@@ -64,7 +78,10 @@ fn parse_supports_cloudevents_1_0() {
     let evts = eventgrid::parse_events(ce.to_string().as_bytes()).expect("parse");
     assert_eq!(evts.len(), 1);
     assert_eq!(evts[0].event_type, eventgrid::RESOURCE_WRITE_SUCCESS_TYPE);
-    assert_eq!(evts[0].resource_provider().as_deref(), Some("Microsoft.Storage"));
+    assert_eq!(
+        evts[0].resource_provider().as_deref(),
+        Some("Microsoft.Storage")
+    );
 }
 
 // ---------- adapter ------------------------------------------------------
@@ -79,21 +96,32 @@ fn adapter_flattens_arm_properties() {
         "properties": {"supportsHttpsTrafficOnly": false, "minimumTlsVersion": "TLS1_0"}
     });
     let r = adapter::to_azure_resource(&arm).expect("adapt");
-    assert_eq!(r.resource_id.to_lowercase(), "/subscriptions/sub/resourcegroups/rg-demo/providers/microsoft.storage/storageaccounts/sa1");
+    assert_eq!(
+        r.resource_id.to_lowercase(),
+        "/subscriptions/sub/resourcegroups/rg-demo/providers/microsoft.storage/storageaccounts/sa1"
+    );
     assert_eq!(r.resource_type, "Microsoft.Storage/storageAccounts");
     assert_eq!(r.name, "sa1");
     assert_eq!(r.location, "eastus");
     assert_eq!(r.resource_group.to_lowercase(), "rg-demo");
-    assert_eq!(r.properties.get("minimumTlsVersion").and_then(|v| v.as_str()), Some("TLS1_0"));
-    assert_eq!(r.properties.get("supportsHttpsTrafficOnly").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(
+        r.properties
+            .get("minimumTlsVersion")
+            .and_then(|v| v.as_str()),
+        Some("TLS1_0")
+    );
+    assert_eq!(
+        r.properties
+            .get("supportsHttpsTrafficOnly")
+            .and_then(|v| v.as_bool()),
+        Some(false)
+    );
 }
 
 #[test]
 fn adapter_parses_resource_group_case_insensitively() {
     assert_eq!(
-        adapter::parse_resource_group(
-            "/subscriptions/x/resourceGroups/MyRG/providers/Foo/bar/baz"
-        ),
+        adapter::parse_resource_group("/subscriptions/x/resourceGroups/MyRG/providers/Foo/bar/baz"),
         Some("MyRG".into())
     );
 }
@@ -107,7 +135,9 @@ fn sample_finding(sev: pf_types::weakness::Severity) -> pf_agent::context::Findi
         title: "Cleartext transmission".into(),
         description: "TLS not enforced".into(),
         severity: sev,
-        resource_id: "/subscriptions/x/resourceGroups/r/providers/Microsoft.Storage/storageAccounts/sa".into(),
+        resource_id:
+            "/subscriptions/x/resourceGroups/r/providers/Microsoft.Storage/storageAccounts/sa"
+                .into(),
         resource_type: "Microsoft.Storage/storageAccounts".into(),
         evidence: "supportsHttpsTrafficOnly=false".into(),
         remediation: Some("Enable HTTPS only".into()),
@@ -145,8 +175,20 @@ fn defender_payload_shape_matches_contract() {
     assert!(p.properties.display_name.starts_with("[Powderfinger]"));
     assert_eq!(p.properties.status.code, "Unhealthy");
     assert_eq!(p.properties.status.cause, "CWE-319");
-    assert_eq!(p.properties.additional_data.get("agent").map(String::as_str), Some("powderfinger-shift-left"));
-    assert_eq!(p.properties.additional_data.get("cweId").map(String::as_str), Some("CWE-319"));
+    assert_eq!(
+        p.properties
+            .additional_data
+            .get("agent")
+            .map(String::as_str),
+        Some("powderfinger-shift-left")
+    );
+    assert_eq!(
+        p.properties
+            .additional_data
+            .get("cweId")
+            .map(String::as_str),
+        Some("CWE-319")
+    );
     assert!(p.properties.additional_data.contains_key("evidence"));
     assert!(p.properties.additional_data.contains_key("remediation"));
 }
@@ -224,7 +266,12 @@ fn metrics_render_includes_all_counter_names() {
 async fn healthz_returns_200_ok() {
     let app = pf_shift_left::build_router(test_state());
     let resp = app
-        .oneshot(Request::builder().uri("/healthz").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
@@ -234,7 +281,12 @@ async fn healthz_returns_200_ok() {
 async fn metrics_endpoint_returns_prometheus_text() {
     let app = pf_shift_left::build_router(test_state());
     let resp = app
-        .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/metrics")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);

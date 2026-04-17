@@ -65,6 +65,14 @@ pub fn build_router(state: AppState) -> axum::Router {
     server::router(state)
 }
 
-pub async fn run_server(_cfg: Config) -> Result<(), ShiftLeftError> {
-    unimplemented!("run_server: implementation forthcoming in TDD step")
+pub async fn run_server(cfg: Config) -> Result<(), ShiftLeftError> {
+    let bind = cfg.bind;
+    let state = AppState::new(cfg);
+    let app = build_router(state);
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    tracing::info!(%bind, "pf-shift-left server listening");
+    axum::serve(listener, app)
+        .await
+        .map_err(|e| ShiftLeftError::Auth(format!("serve: {e}")))?;
+    Ok(())
 }

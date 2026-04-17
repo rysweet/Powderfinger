@@ -28,10 +28,31 @@ impl ArmClient {
 
     pub async fn get_resource(
         &self,
-        _bearer: &str,
-        _resource_uri: &str,
-        _api_version: &str,
+        bearer: &str,
+        resource_uri: &str,
+        api_version: &str,
     ) -> Result<serde_json::Value, ShiftLeftError> {
-        unimplemented!("arm::get_resource")
+        let url = format!(
+            "{}{}?api-version={}",
+            self.endpoint.trim_end_matches('/'),
+            resource_uri,
+            api_version
+        );
+        let resp = self
+            .http
+            .get(&url)
+            .bearer_auth(bearer)
+            .send()
+            .await
+            .map_err(|e| ShiftLeftError::Arm(format!("GET {url}: {e}")))?;
+        if !resp.status().is_success() {
+            return Err(ShiftLeftError::Arm(format!(
+                "GET {url} -> {}",
+                resp.status()
+            )));
+        }
+        resp.json::<serde_json::Value>()
+            .await
+            .map_err(|e| ShiftLeftError::Arm(format!("decode body: {e}")))
     }
 }
