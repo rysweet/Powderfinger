@@ -26,6 +26,7 @@ pf-agent = { path = "../pf-agent" }
 pf-workflow = { path = "../pf-workflow" }
 pf-investigate = { path = "../pf-investigate" }
 pf-improve = { path = "../pf-improve" }
+rustyclawd-core = { git = "https://github.com/rysweet/rustyclawd.git", rev = "43ebaa1" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
@@ -37,6 +38,9 @@ chrono = { workspace = true }
 serde_yaml = { workspace = true }
 uuid = { workspace = true }
 dialoguer = "0.11"
+rusqlite = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
 
 [dev-dependencies]
 assert_cmd = { workspace = true }

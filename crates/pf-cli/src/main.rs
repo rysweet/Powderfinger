@@ -26,6 +26,9 @@ mod recipe_agent_maps;
 mod recipe_agents;
 pub mod recipe_cmd;
 mod remediate_cmd;
+mod remediate_history;
+mod remediate_propose_cmd;
+mod remediate_stats_cmd;
 mod scenario_cmd;
 mod scenario_packs;
 mod scenario_resolver;
@@ -190,13 +193,35 @@ async fn main() -> Result<()> {
         },
         Commands::Explore => explore_cmd::explore()?,
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
-        Commands::Remediate {
+        Commands::Remediate { action } => dispatch_remediate(action).await?,
+    }
+    Ok(())
+}
+
+async fn dispatch_remediate(action: RemediateAction) -> Result<()> {
+    match action {
+        RemediateAction::Run {
             run_id,
             output_dir,
             subscription,
             json,
         } => {
             remediate_cmd::remediate(&run_id, &output_dir, subscription.as_deref(), json)?;
+        }
+        RemediateAction::Stats { cwe, format, db } => {
+            let path = match db {
+                Some(p) => std::path::PathBuf::from(p),
+                None => remediate_history::default_db_path()?,
+            };
+            remediate_stats_cmd::run(&path, cwe.as_deref(), &format)?;
+        }
+        RemediateAction::Propose {
+            cwe_id,
+            output,
+            edit,
+        } => {
+            let out = output.as_deref().map(std::path::Path::new);
+            remediate_propose_cmd::run(&cwe_id, out, edit).await?;
         }
     }
     Ok(())
