@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-566/negative",
+  "resource_type": "sql_database",
+  "name": "fixture-cwe-566-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "start_ip": "10.0.0.1"
+  }
+}

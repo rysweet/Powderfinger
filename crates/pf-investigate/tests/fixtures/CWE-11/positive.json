@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-11/positive",
+  "resource_type": "web_app",
+  "name": "fixture-cwe-11-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "build_configuration": "__pf_fixture_invalid__"
+  }
+}

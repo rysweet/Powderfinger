@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-706/positive",
+  "resource_type": "function_app",
+  "name": "fixture-cwe-706-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "verification": "__pf_fixture_invalid__"
+  }
+}

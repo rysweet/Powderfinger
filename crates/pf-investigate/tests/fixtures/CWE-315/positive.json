@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-315/positive",
+  "resource_type": "web_app",
+  "name": "fixture-cwe-315-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "cookie_encryption": "__pf_fixture_invalid__"
+  }
+}

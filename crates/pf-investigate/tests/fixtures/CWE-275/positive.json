@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-275/positive",
+  "resource_type": "key_vault",
+  "name": "fixture-cwe-275-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "permissions": "__pf_fixture_invalid__"
+  }
+}

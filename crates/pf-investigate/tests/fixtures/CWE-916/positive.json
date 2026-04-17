@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-916/positive",
+  "resource_type": "key_vault",
+  "name": "fixture-cwe-916-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "hash_algorithm": "__pf_fixture_invalid__"
+  }
+}

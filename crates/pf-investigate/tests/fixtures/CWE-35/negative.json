@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-35/negative",
+  "resource_type": "storage_account",
+  "name": "fixture-cwe-35-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "path_validation": "sanitized"
+  }
+}

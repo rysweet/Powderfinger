@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-353/positive",
+  "resource_type": "storage_account",
+  "name": "fixture-cwe-353-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "checksum_mode": "__pf_fixture_invalid__"
+  }
+}

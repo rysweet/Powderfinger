@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-88/positive",
+  "resource_type": "function_app",
+  "name": "fixture-cwe-88-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "arg_validation": "__pf_fixture_invalid__"
+  }
+}

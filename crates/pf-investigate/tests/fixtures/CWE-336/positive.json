@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-336/positive",
+  "resource_type": "function_app",
+  "name": "fixture-cwe-336-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "seed_isolation": "__pf_fixture_invalid__"
+  }
+}

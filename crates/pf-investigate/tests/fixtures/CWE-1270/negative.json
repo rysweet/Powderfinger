@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-1270/negative",
+  "resource_type": "app_registration",
+  "name": "fixture-cwe-1270-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "signing_algorithm": "RS256"
+  }
+}

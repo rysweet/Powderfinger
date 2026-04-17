@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-15/negative",
+  "resource_type": "function_app",
+  "name": "fixture-cwe-15-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "config_source": "app_settings"
+  }
+}

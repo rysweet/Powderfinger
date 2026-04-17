@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-651/positive",
+  "resource_type": "api_management",
+  "name": "fixture-cwe-651-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "wsdl_access": "__pf_fixture_invalid__"
+  }
+}

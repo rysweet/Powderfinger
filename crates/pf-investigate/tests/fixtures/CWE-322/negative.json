@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-322/negative",
+  "resource_type": "api_management",
+  "name": "fixture-cwe-322-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "client_certificate_enabled": true
+  }
+}
