@@ -11,7 +11,14 @@ use pf_types::weakness::Weakness;
 use crate::scenario_resolver::{ResolvedScenario, resolve_scenario};
 
 /// Run the scenario command with the given action.
-pub fn run(description: &str, output_dir: &str, action: &str, provider: &str) -> Result<()> {
+pub fn run(
+    description: &str,
+    output_dir: &str,
+    action: &str,
+    provider: &str,
+    max_cost: Option<f64>,
+    estimate_cost: bool,
+) -> Result<()> {
     let scenario = resolve_scenario(description);
 
     if scenario.steps.is_empty() {
@@ -24,11 +31,38 @@ pub fn run(description: &str, output_dir: &str, action: &str, provider: &str) ->
     print_resolution(&scenario);
 
     match (provider, action) {
-        (_, "resolve") => Ok(()),
-        ("aws", "generate") | ("aws", "deploy") => generate_scenario_aws(&scenario, output_dir),
-        ("azure", "generate") | ("", "generate") => generate_scenario(&scenario, output_dir),
+        (_, "resolve") => {
+            if estimate_cost || max_cost.is_some() {
+                println!(
+                    "  Note: --estimate-cost/--max-cost require `action=generate` or `deploy`."
+                );
+            }
+            Ok(())
+        }
+        ("aws", "generate") | ("aws", "deploy") => {
+            if estimate_cost || max_cost.is_some() {
+                println!(
+                    "  Note: --estimate-cost/--max-cost are currently Azure-only; ignored for AWS."
+                );
+            }
+            generate_scenario_aws(&scenario, output_dir)
+        }
+        ("azure", "generate") | ("", "generate") => {
+            generate_scenario(&scenario, output_dir)?;
+            let chain_dir = format!("{output_dir}/{}", scenario.name);
+            gate_or_return(&chain_dir, max_cost, estimate_cost)
+        }
         ("azure", "deploy") | ("", "deploy") => {
             generate_scenario(&scenario, output_dir)?;
+            let chain_dir = format!("{output_dir}/{}", scenario.name);
+            match crate::cost_cmd::run_gate(
+                std::path::Path::new(&chain_dir),
+                max_cost,
+                estimate_cost,
+            )? {
+                crate::cost_cmd::GateOutcome::EstimatedOnly => return Ok(()),
+                crate::cost_cmd::GateOutcome::Proceed => {}
+            }
             println!("\n=== Deploying to Azure ===");
             crate::deploy_cmd::deploy_pipeline(&scenario.name, output_dir, "apply", None)
         }
@@ -78,6 +112,13 @@ fn generate_scenario_aws(scenario: &ResolvedScenario, output_dir: &str) -> Resul
     println!("  Chain dir: {chain_dir}");
     println!("  main.tf:   {} bytes", main_tf.len());
     Ok(())
+}
+
+fn gate_or_return(chain_dir: &str, max_cost: Option<f64>, estimate_cost: bool) -> Result<()> {
+    match crate::cost_cmd::run_gate(std::path::Path::new(chain_dir), max_cost, estimate_cost)? {
+        crate::cost_cmd::GateOutcome::EstimatedOnly => Ok(()),
+        crate::cost_cmd::GateOutcome::Proceed => Ok(()),
+    }
 }
 
 fn print_resolution(scenario: &ResolvedScenario) {
@@ -228,6 +269,8 @@ mod tests {
             "/tmp/pf-test",
             "resolve",
             "azure",
+            None,
+            false,
         );
         assert!(result.is_ok());
     }
@@ -239,7 +282,14 @@ mod tests {
             .to_string_lossy()
             .to_string();
         let _ = std::fs::remove_dir_all(&dir);
-        let result = run("SQL injection and weak crypto", &dir, "generate", "aws");
+        let result = run(
+            "SQL injection and weak crypto",
+            &dir,
+            "generate",
+            "aws",
+            None,
+            false,
+        );
         assert!(result.is_ok());
         let _ = std::fs::remove_dir_all(&dir);
     }

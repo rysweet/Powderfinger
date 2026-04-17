@@ -5,7 +5,7 @@ use crate::commands::plan_needs_identity;
 fn test_deploy_dry_run() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().to_str().unwrap();
-    assert!(deploy(&["CWE-532".into()], out, false).is_ok());
+    assert!(deploy(&["CWE-532".into()], out, false, None, false).is_ok());
     assert!(dir.path().join("providers.tf").exists());
     assert!(dir.path().join("main.tf").exists());
 }

@@ -51,6 +51,12 @@ pub enum Commands {
         output_dir: String,
         #[arg(long)]
         apply: bool,
+        /// Abort with exit 6 if estimated monthly cost exceeds this USD ceiling.
+        #[arg(long)]
+        max_cost: Option<f64>,
+        /// Print the pre-flight cost estimate and exit (no deploy).
+        #[arg(long)]
+        estimate_cost: bool,
     },
     /// Generate Terraform files for a single CWE and write to disk
     DeployCwe {
