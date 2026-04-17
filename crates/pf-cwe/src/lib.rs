@@ -4,6 +4,7 @@
 //! Azure resource mappings, and category-based queries.
 
 pub mod catalog;
+pub mod embed;
 pub mod embedded;
 pub(crate) mod embedded_data;
 pub(crate) mod embedded_data_10;
@@ -21,6 +22,7 @@ pub(crate) mod hierarchy_data;
 pub(crate) mod hierarchy_data_azure;
 pub(crate) mod hierarchy_data_ext;
 pub mod search;
+pub mod semantic;
 pub mod types;
 
 pub use catalog::CweCatalog;

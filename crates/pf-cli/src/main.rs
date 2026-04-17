@@ -5,6 +5,7 @@ mod aws_cmd;
 mod azure_cmd;
 mod chain_defs;
 mod cli_args;
+mod cli_subactions;
 mod commands;
 mod coverage_cmd;
 mod dashboard_cmd;
@@ -39,6 +40,7 @@ mod scenario_cmd;
 mod scenario_pack_loader;
 mod scenario_packs;
 mod scenario_resolver;
+mod semantic_cmd;
 mod validate_cmd;
 
 use cli_args::*;
@@ -74,7 +76,18 @@ async fn main() -> Result<()> {
     };
 
     match cli.command {
-        Commands::Analyze { input } => commands::analyze(&input)?,
+        Commands::Analyze {
+            input,
+            semantic,
+            top_k,
+            format,
+        } => {
+            if let Some(q) = semantic {
+                commands::analyze_semantic(&q, top_k, &format)?;
+            } else {
+                commands::analyze(&input)?;
+            }
+        }
         Commands::Generate { cwe_id, provider } => commands::generate(&cwe_id, &provider)?,
         Commands::Compose { cwe_ids, provider } => commands::compose(&cwe_ids, &provider)?,
         Commands::Deploy {
