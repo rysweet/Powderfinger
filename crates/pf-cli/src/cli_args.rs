@@ -21,10 +21,16 @@ pub enum Commands {
     },
     Generate {
         cwe_id: String,
+        /// Cloud provider: azure (default) or aws
+        #[arg(long, default_value = "azure")]
+        provider: String,
     },
     Compose {
         #[arg(required = true)]
         cwe_ids: Vec<String>,
+        /// Cloud provider: azure (default) or aws
+        #[arg(long, default_value = "azure")]
+        provider: String,
     },
     Deploy {
         #[arg(required = true)]
@@ -222,6 +228,9 @@ pub enum ScenarioAction {
         output_dir: String,
         #[arg(short, long, default_value = "resolve")]
         action: String,
+        /// Cloud provider: azure (default) or aws
+        #[arg(long, default_value = "azure")]
+        provider: String,
     },
     /// List built-in and installed external packs.
     List,

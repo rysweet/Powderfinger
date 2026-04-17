@@ -1,6 +1,8 @@
 use anyhow::Result;
 use clap::Parser;
 
+mod aws_cmd;
+mod azure_cmd;
 mod chain_defs;
 mod cli_args;
 mod commands;
@@ -73,8 +75,8 @@ async fn main() -> Result<()> {
 
     match cli.command {
         Commands::Analyze { input } => commands::analyze(&input)?,
-        Commands::Generate { cwe_id } => commands::generate(&cwe_id)?,
-        Commands::Compose { cwe_ids } => commands::compose(&cwe_ids)?,
+        Commands::Generate { cwe_id, provider } => commands::generate(&cwe_id, &provider)?,
+        Commands::Compose { cwe_ids, provider } => commands::compose(&cwe_ids, &provider)?,
         Commands::Deploy {
             cwe_ids,
             output_dir,
@@ -138,11 +140,12 @@ async fn main() -> Result<()> {
                 description,
                 output_dir,
                 action,
+                provider,
             } => {
                 if scenario_packs::find_pack(&description).is_some() {
                     scenario_packs::scenario(&description, &output_dir)?;
                 } else {
-                    scenario_cmd::run(&description, &output_dir, &action)?;
+                    scenario_cmd::run(&description, &output_dir, &action, &provider)?;
                 }
             }
         },
