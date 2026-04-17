@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-328/negative",
+  "resource_type": "storage_account",
+  "name": "fixture-cwe-328-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "min_tls_version": "TLS1_2"
+  }
+}

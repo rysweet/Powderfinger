@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-338/negative",
+  "resource_type": "function_app",
+  "name": "fixture-cwe-338-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "random_source": "crypto_random"
+  }
+}

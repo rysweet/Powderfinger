@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-653/positive",
+  "resource_type": "virtual_network",
+  "name": "fixture-cwe-653-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "address_space": "__pf_fixture_invalid__"
+  }
+}

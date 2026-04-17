@@ -6,6 +6,7 @@
 
 pub mod bridge;
 pub mod enrichment;
+pub mod fixture_gen;
 pub mod orchestrator;
 pub mod persistence;
 pub mod phases;

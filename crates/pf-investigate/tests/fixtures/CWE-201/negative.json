@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-201/negative",
+  "resource_type": "web_app",
+  "name": "fixture-cwe-201-negative",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "filter_sensitive": true
+  }
+}

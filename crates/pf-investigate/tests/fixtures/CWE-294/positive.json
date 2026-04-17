@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-294/positive",
+  "resource_type": "app_registration",
+  "name": "fixture-cwe-294-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "hours": 6148914691236517207
+  }
+}

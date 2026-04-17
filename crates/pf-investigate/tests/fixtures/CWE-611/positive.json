@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-611/positive",
+  "resource_type": "app_service_plan",
+  "name": "fixture-cwe-611-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "remote_debugging": true
+  }
+}

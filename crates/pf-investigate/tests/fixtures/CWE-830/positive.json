@@ -1,0 +1,10 @@
+{
+  "resource_id": "/fixtures/CWE-830/positive",
+  "resource_type": "web_app",
+  "name": "fixture-cwe-830-positive",
+  "resource_group": "pf-fixtures",
+  "location": "eastus",
+  "properties": {
+    "content_security_policy": "__pf_fixture_invalid__"
+  }
+}
