@@ -205,7 +205,7 @@ jobs:
       - name: Scenario resolve + terraform validate
         run: |
           set -euo pipefail
-          cargo run --quiet --bin powderfinger -- scenario "SQL injection to privilege escalation" -a generate -o /tmp/pf-scenario
+          cargo run --quiet --bin powderfinger -- scenario run "SQL injection to privilege escalation" -a generate -o /tmp/pf-scenario
           cd /tmp/pf-scenario
           terraform init -no-color -input=false > /dev/null
           terraform validate -no-color

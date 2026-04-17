@@ -93,32 +93,58 @@ powderfinger pipeline <NAME> [OPTIONS]
 
 ### scenario
 
-Deploy a pre-built scenario **pack** or resolve a natural-language attack description into CWEs and templates.
+Deploy a pre-built or installed scenario **pack**, resolve a natural-language
+attack description into CWEs + Terraform, or manage third-party packs.
 
 ```
-powderfinger scenario [DESCRIPTION] [OPTIONS]
-powderfinger scenario --list
+powderfinger scenario <SUBCOMMAND>
 ```
 
-**Arguments:**
+**Subcommands:**
 
-- `DESCRIPTION` — Either a pre-built pack name (e.g. `owasp-top10`, `nist-800-53`, `cis-benchmarks`) or a free-form natural-language attack description.
+| Subcommand                       | Description                                                    |
+|----------------------------------|----------------------------------------------------------------|
+| `run <DESCRIPTION>`              | Resolve a description or pack name and generate templates      |
+| `list`                           | List built-in + installed external packs                       |
+| `install <URL\|PATH>`            | Install a pack YAML from URL or path into `~/.powderfinger/packs/` |
+| `uninstall <NAME>`               | Remove an installed external pack                              |
+| `info <NAME>`                    | Print full metadata for a pack                                 |
 
-**Options:**
+**`run` options:**
 
-- `--list` — List available pre-built scenario packs and exit.
 - `-o, --output-dir <DIR>` — Output directory (default: `./deploy`).
-- `-a, --action <ACTION>` — For NL mode: `resolve` (default, print CWE mapping) or `generate` (emit Terraform).
+- `-a, --action <ACTION>` — For NL mode: `resolve` (default), `generate`, or `deploy`.
+
+`run`'s positional argument accepts either a pre-built pack name
+(`owasp-top10`, `nist-800-53`, `cis-benchmarks`), an installed external pack
+name, or a free-form attack description.
 
 **Pre-built packs:**
 
 | Pack | CWEs | Purpose |
 |------|------|---------|
-| `owasp-top10` | 16 | OWASP Top 10 (2021) — one CWE subdir per category |
-| `nist-800-53` | 7 | NIST 800-53 control-failure CWEs |
+| `owasp-top10` | 16 | OWASP Top 10 (2021) |
+| `nist-800-53` | 7  | NIST 800-53 control-failure CWEs |
 | `cis-benchmarks` | 7 | CIS Azure Benchmark misconfigurations |
 
-When a pack name is passed, the command writes one Terraform subdir per CWE under `<output-dir>/<pack>/<cwe-id>/`.
+When a pack name is passed to `run`, the command writes one Terraform subdir
+per CWE under `<output-dir>/<pack>/<cwe-id>/`.
+
+**External packs:**
+
+Community packs live in `~/.powderfinger/packs/*.yaml` and are merged at
+startup. See [`scenario-pack-schema.md`](./scenario-pack-schema.md) for the
+required YAML schema and [`../howto/install-scenario-pack.md`](../howto/install-scenario-pack.md)
+for an install walkthrough.
+
+Example:
+
+```
+powderfinger scenario install ./examples/packs/attack-emulation-apt29.yaml
+powderfinger scenario info attack-emulation-apt29
+powderfinger scenario run attack-emulation-apt29
+powderfinger scenario uninstall attack-emulation-apt29
+```
 
 ---
 

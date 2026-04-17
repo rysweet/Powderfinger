@@ -1,0 +1,43 @@
+name: attack-emulation-apt29
+version: 1.0.0
+description: APT29 (Cozy Bear) TTP-aligned CWE pack — Nobelium/SolarWinds era intrusion set across identity, cloud, and supply-chain TTPs.
+author: Powderfinger Community <packs@powderfinger.dev>
+
+# TTP → CWE mapping draws on MITRE ATT&CK G0016 (APT29) and the
+# Nobelium SUNBURST / GoldMax / GoldFinder disclosures.
+cwes:
+  # T1078.004 — valid cloud accounts (stolen tokens, password spray)
+  - CWE-287   # Improper Authentication
+  - CWE-522   # Insufficiently Protected Credentials
+  - CWE-798   # Use of Hard-coded Credentials
+  # T1552.001 — credentials in files / logs
+  - CWE-532   # Insertion of Sensitive Information into Log File
+  # T1098.005 — device registration / persistence via OAuth consent
+  - CWE-284   # Improper Access Control
+  # T1195.002 — compromise software supply chain
+  - CWE-494   # Download of Code Without Integrity Check
+  - CWE-1104  # Use of Unmaintained Third-Party Components
+  # T1562.008 — disable or modify cloud logs
+  - CWE-778   # Insufficient Logging
+  # T1071.001 — C2 over HTTPS to misconfigured egress
+  - CWE-16    # Configuration
+  # T1555.004 — credentials from password stores (weak crypto at rest)
+  - CWE-327   # Use of Broken/Risky Cryptographic Algorithm
+
+setup_notes: |
+  This pack assumes an isolated Azure subscription dedicated to
+  adversary emulation. Before deploying:
+    1. Set ARM_SUBSCRIPTION_ID to the sandbox subscription.
+    2. Ensure the deploying principal has Owner on the subscription
+       (APT29 emulation includes identity / RBAC manipulation).
+    3. Enable the Microsoft.Insights resource provider — several
+       CWE scenarios toggle diagnostic settings.
+  The pack intentionally leaves weak crypto and plaintext secrets
+  in storage. DO NOT deploy to a production tenant.
+
+post_deploy_checks:
+  - "az login --tenant $ARM_TENANT_ID >/dev/null"
+  - "az storage account list --query '[?publicNetworkAccess==`Enabled`].name' -o tsv"
+  - "az ad sp list --filter \"displayName eq 'pf-apt29-emulation'\" -o table"
+  - "terraform output -raw log_analytics_workspace_id"
+  - "grep -r 'AccountKey=' ./deploy/attack-emulation-apt29 || echo 'no plaintext keys - good'"
