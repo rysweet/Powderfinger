@@ -13,7 +13,7 @@ fn weakness_from_cwe(
 ) -> Weakness {
     let plan = planner.plan_for_cwe(cwe_id);
     let template = generator.generate(&plan);
-    let mut w = Weakness::new(name, &format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
+    let mut w = Weakness::new(name, format!("Weakness based on {cwe_id}")).with_cwe(cwe_id);
     w.terraform_template = Some(template);
     w.resource_plan = Some(plan);
     w

@@ -145,6 +145,37 @@ pub enum Commands {
         #[command(subcommand)]
         action: RemediateAction,
     },
+    /// Author new terrain + scanner rules for a CWE
+    Rule {
+        #[command(subcommand)]
+        action: RuleAction,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum RuleAction {
+    /// Scaffold a new terrain rule, scanner rule, and fixture stubs for a CWE
+    New {
+        /// CWE identifier (e.g., "CWE-94" or "94")
+        cwe_id: String,
+        /// Azure resource type (e.g., "web_app", "storage_account", "key_vault")
+        #[arg(long)]
+        resource: String,
+        /// Optional human description; defaults to the CWE name from the catalog
+        #[arg(long)]
+        description: Option<String>,
+        /// Severity for the scanner rule: critical|high|medium|low
+        #[arg(long, default_value = "medium")]
+        severity: String,
+        /// Show the plan without writing any files
+        #[arg(long)]
+        dry_run: bool,
+        /// Allow scaffolding when terrain/scanner rules already exist for this CWE
+        #[arg(long)]
+        force: bool,
+    },
+    /// List all CWEs with their terrain/scanner/agent coverage tier
+    List,
 }
 
 #[derive(Subcommand)]

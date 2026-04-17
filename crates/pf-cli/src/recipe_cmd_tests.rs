@@ -1,7 +1,7 @@
 //! Tests for recipe_cmd module.
 
 #[cfg(test)]
-mod tests {
+mod recipe_cmd_tests {
     use crate::recipe_cmd::*;
     use std::collections::HashMap;
 

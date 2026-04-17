@@ -67,10 +67,7 @@ fn feedback_batch_consistency() {
     }
     let batch = feedback::generate_feedback_all(&entries);
     assert_eq!(batch.len(), 2);
-    let individual: Vec<_> = entries
-        .iter()
-        .map(|e| feedback::generate_feedback(e))
-        .collect();
+    let individual: Vec<_> = entries.iter().map(feedback::generate_feedback).collect();
     for (b, i) in batch.iter().zip(individual.iter()) {
         assert_eq!(
             b.cwe_id, i.cwe_id,
