@@ -68,9 +68,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-          key: cargo-registry-${{ runner.os }}-${{ matrix.crate }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles(format('crates/{0}/**/Cargo.toml', matrix.crate)) }}
+          key: cargo-registry-${{ runner.os }}-${{ matrix.crate }}-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            cargo-registry-${{ runner.os }}-${{ matrix.crate }}-${{ hashFiles('**/Cargo.lock') }}-
             cargo-registry-${{ runner.os }}-${{ matrix.crate }}-
             cargo-registry-${{ runner.os }}-
 
