@@ -465,6 +465,10 @@ Rule quality is measured against the OWASP Benchmark corpus via `powderfinger sc
 
 Investigation output is available as JSON, Markdown, SARIF 2.1.0 (with MITRE ATT&CK technique/tactic tags for GitHub Code Scanning), and standalone HTML. See [Investigate a Tenant](docs/howto/investigate-tenant.md).
 
+### Shift-Left at PR Time (`scan-plan`)
+
+Run the same scanner against a Terraform plan before any infrastructure is created. `powderfinger scan-plan plan.json --format sarif` produces SARIF for GitHub Code Scanning; `--format github-pr-comment` produces a markdown table you can post with `gh pr comment`; `--fail-on high` (default) makes the command exit non-zero when a finding meets or exceeds the threshold so it can gate a PR. See [Shift-Left at PR Time](docs/howto/shift-left-pr-time.md).
+
 ### Killchain Correlation
 
 The killchain correlator chains individual findings into attack paths against the nationfirst, ridgeline, and OWASP reference templates:

@@ -1,0 +1,92 @@
+# Example shift-left CI workflow for `powderfinger scan-plan`.
+#
+# This file ships with the `.example` suffix so GitHub Actions does NOT
+# load it automatically. To enable in your own repository:
+#
+#   1. Copy this file to .github/workflows/pf-scan-plan.yml
+#   2. Adjust the working-directory and Terraform module path as needed
+#   3. Provide AZURE_* secrets if your `terraform plan` requires Azure auth
+#
+# The workflow:
+#   - runs `terraform plan` against the IaC under tf/
+#   - converts the binary plan to JSON via `terraform show -json`
+#   - runs `powderfinger scan-plan` four times: SARIF (for code-scanning
+#     upload), JSON (artifact), markdown PR comment, and a gated text
+#     summary that fails the job on any finding ≥ HIGH severity
+#   - uploads the SARIF to GitHub Code Scanning
+#   - posts the markdown table as a PR comment
+#
+# This template intentionally pins action versions; bump them with care.
+
+name: pf-scan-plan (example)
+
+on:
+  pull_request:
+    paths:
+      - 'tf/**'
+      - '.github/workflows/pf-scan-plan.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+jobs:
+  scan-plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
+
+      - name: terraform init
+        run: terraform init -backend=false
+
+      - name: terraform plan
+        run: |
+          terraform plan -out=plan.out -input=false
+          terraform show -json plan.out > plan.json
+
+      - name: Install Powderfinger
+        run: |
+          # Replace with your preferred install method (cargo install,
+          # release artifact download, container image, etc.).
+          curl -sSL https://example.invalid/powderfinger-install.sh | bash
+
+      - name: scan-plan → SARIF
+        run: powderfinger scan-plan plan.json --format sarif --output pf-findings.sarif --fail-on critical
+
+      - name: scan-plan → JSON artifact
+        run: powderfinger scan-plan plan.json --format json --output pf-findings.json --fail-on critical
+
+      - name: scan-plan → PR comment body
+        run: powderfinger scan-plan plan.json --format github-pr-comment --output pf-comment.md --fail-on critical
+
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: tf/pf-findings.sarif
+          category: powderfinger-scan-plan
+
+      - name: Upload findings JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: pf-scan-plan-findings
+          path: |
+            tf/pf-findings.sarif
+            tf/pf-findings.json
+            tf/pf-comment.md
+
+      - name: Post PR comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file pf-comment.md
+
+      - name: Gate on HIGH-or-above findings
+        run: powderfinger scan-plan plan.json --fail-on high

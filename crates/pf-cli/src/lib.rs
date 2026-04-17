@@ -15,6 +15,9 @@ pub mod probe_cmd;
 pub mod recipe_agent_maps;
 pub mod recipe_agents;
 pub mod recipe_cmd;
+pub mod scan_plan_cmd;
+pub mod scan_plan_format;
+pub mod scan_plan_normalize;
 pub mod semantic_cmd;
 
 #[cfg(test)]
