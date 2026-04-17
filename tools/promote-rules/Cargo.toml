@@ -1,0 +1,16 @@
+[package]
+name = "promote-rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Build-time generator that promotes pf-investigate scanner rules into per-CWE agent cards under agents/generated/."
+
+[[bin]]
+name = "promote-rules"
+path = "src/main.rs"
+
+[dependencies]
+pf-investigate = { path = "../../crates/pf-investigate" }
+pf-types = { path = "../../crates/pf-types" }
+serde_json.workspace = true
