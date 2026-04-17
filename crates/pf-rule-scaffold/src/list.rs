@@ -67,7 +67,7 @@ pub fn build_rows(
             }
         })
         .collect();
-    rows.sort_by(|a, b| cwe_numeric(&a.cwe_id).cmp(&cwe_numeric(&b.cwe_id)));
+    rows.sort_by_key(|a| cwe_numeric(&a.cwe_id));
     rows
 }
 

@@ -264,6 +264,9 @@ fn write_chain_output(
     Ok(())
 }
 
+/// Semantic CWE search moved to `semantic_cmd` module.
+pub use crate::semantic_cmd::analyze_semantic;
+
 #[cfg(test)]
 mod tests {
     use super::*;

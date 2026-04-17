@@ -13,6 +13,7 @@ pub mod probe_cmd;
 pub mod recipe_agent_maps;
 pub mod recipe_agents;
 pub mod recipe_cmd;
+pub mod semantic_cmd;
 
 #[cfg(test)]
 mod tests {
