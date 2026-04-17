@@ -19,3 +19,4 @@ investigate/
 .cargo/config.toml
 investigate-atevet17/
 .scenario-worktree-path
+.pf-gym-history.db
