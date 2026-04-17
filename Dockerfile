@@ -58,8 +58,8 @@ RUN set -eux; \
         > /etc/apt/sources.list.d/azure-cli.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends azure-cli; \
-    # Create non-root user while passwd is still installed (before auto-remove).
-    useradd --create-home --shell /bin/bash pf; \
+    # Create non-root user (useradd lives in /usr/sbin which is not in sh PATH).
+    /usr/sbin/useradd --create-home --shell /bin/bash pf; \
     # Purge build-only packages and caches to shrink the final layer
     apt-get purge -y --auto-remove gnupg; \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /root/.cache; \
