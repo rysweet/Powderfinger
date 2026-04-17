@@ -45,6 +45,7 @@ nav:
     - Investigate a Tenant: howto/investigate-tenant.md
     - Shift-Left at PR Time (scan-plan): howto/shift-left-pr-time.md
     - Event-Driven Investigation (watch): howto/event-driven-investigation.md
+    - Deploy-Time Shift-Left: howto/shift-left-deploy-time.md
     - Detect Killchains in Findings: howto/detect-chains.md
     - Set Up OTEL: howto/setup-otel.md
     - Use Recipes: howto/use-recipes.md

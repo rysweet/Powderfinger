@@ -46,6 +46,7 @@ mod scenario_pack_loader;
 mod scenario_packs;
 mod scenario_resolver;
 mod semantic_cmd;
+mod serve_cmd;
 mod validate_cmd;
 
 use cli_args::*;
@@ -284,6 +285,22 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             };
             let code = scan_plan_cmd::run(args).map_err(|e| anyhow::anyhow!(e.to_string()))?;
             std::process::exit(code);
+        }
+        Commands::Serve {
+            bind,
+            subscription,
+            arm_endpoint,
+            assessments_api_version,
+            dry_run,
+        } => {
+            serve_cmd::run(
+                bind,
+                subscription,
+                arm_endpoint,
+                assessments_api_version,
+                dry_run,
+            )
+            .await?
         }
     }
     Ok(())

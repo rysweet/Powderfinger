@@ -179,6 +179,24 @@ pub enum Commands {
         #[arg(long)]
         output: Option<std::path::PathBuf>,
     },
+    /// Run the deploy-time shift-left HTTP webhook server (Event Grid → Defender).
+    Serve {
+        /// Bind address, e.g. 0.0.0.0:8080
+        #[arg(long)]
+        bind: std::net::SocketAddr,
+        /// Subscription ID this server is scoped to
+        #[arg(long)]
+        subscription: String,
+        /// ARM endpoint (override for sovereign clouds)
+        #[arg(long, default_value = "https://management.azure.com")]
+        arm_endpoint: String,
+        /// Microsoft.Security/assessments API version
+        #[arg(long, default_value = "2021-06-01")]
+        assessments_api_version: String,
+        /// Log assessment payloads instead of PUT-ing them
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 pub use crate::cli_subactions::*;

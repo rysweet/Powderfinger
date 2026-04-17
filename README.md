@@ -489,6 +489,16 @@ powderfinger investigate watch --config examples/watch.yaml
 
 See [Event-Driven Investigation](docs/howto/event-driven-investigation.md).
 
+### Deploy-Time Shift-Left (preview)
+
+`powderfinger serve` runs an HTTP webhook that subscribes to Azure Event Grid `Microsoft.Resources.ResourceWriteSuccess` events, scans each newly-provisioned resource via ARM, and publishes findings to Microsoft Defender for Cloud as custom `Microsoft.Security/assessments` — surfacing misconfigurations the moment they are created, not the next night.
+
+```bash
+powderfinger serve --bind 0.0.0.0:8080 --subscription <SUBSCRIPTION_ID>
+```
+
+A reference Bicep template (`examples/shift-left/main.bicep`) deploys it as a Function App with managed identity, Event Grid system topic, and Application Insights. See [Deploy-Time Shift-Left](docs/howto/shift-left-deploy-time.md).
+
 ### Remediation
 
 Plan → Apply → Verify lifecycle with Terraform fix templates and az CLI commands. Findings track through: Planned → Applying → Applied → Verifying → Verified/Failed/RolledBack.

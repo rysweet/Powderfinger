@@ -29,6 +29,7 @@ pf-improve = { path = "../pf-improve" }
 rustyclawd-core = { git = "https://github.com/rysweet/rustyclawd.git", rev = "43ebaa1" }
 pf-rule-scaffold = { workspace = true }
 pf-watcher = { path = "../pf-watcher" }
+pf-shift-left = { path = "../pf-shift-left" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
