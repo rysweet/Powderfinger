@@ -39,6 +39,7 @@ RUN set -eux; \
         gnupg \
         lsb-release \
         git \
+        passwd \
         python3-minimal \
         python3-pip \
     ; \
