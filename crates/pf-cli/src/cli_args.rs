@@ -285,6 +285,14 @@ pub enum InvestigateAction {
         /// Current snapshot ID
         current: String,
     },
+    /// Correlate findings into killchains (nationfirst, ridgeline, OWASP).
+    Chains {
+        /// Run directory containing findings.json (or investigation-report.json).
+        run_dir: String,
+        /// Output format: table | json.
+        #[arg(long, default_value = "table")]
+        format: String,
+    },
 }
 
 #[derive(Subcommand)]
