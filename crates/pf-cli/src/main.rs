@@ -43,6 +43,7 @@ mod scenario_pack_loader;
 mod scenario_packs;
 mod scenario_resolver;
 mod semantic_cmd;
+mod serve_cmd;
 mod validate_cmd;
 
 use cli_args::*;
@@ -263,6 +264,22 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             )?,
             RuleAction::List => rule_cmd::list_rules()?,
         },
+        Commands::Serve {
+            bind,
+            subscription,
+            arm_endpoint,
+            assessments_api_version,
+            dry_run,
+        } => {
+            serve_cmd::run(
+                bind,
+                subscription,
+                arm_endpoint,
+                assessments_api_version,
+                dry_run,
+            )
+            .await?
+        }
     }
     Ok(())
 }

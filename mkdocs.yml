@@ -44,6 +44,7 @@ nav:
     - Generate Killchains: howto/generate-killchain.md
     - Investigate a Tenant: howto/investigate-tenant.md
     - Event-Driven Investigation (watch): howto/event-driven-investigation.md
+    - Deploy-Time Shift-Left: howto/shift-left-deploy-time.md
     - Detect Killchains in Findings: howto/detect-chains.md
     - Set Up OTEL: howto/setup-otel.md
     - Use Recipes: howto/use-recipes.md
