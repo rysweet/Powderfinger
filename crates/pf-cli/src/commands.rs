@@ -1,7 +1,6 @@
 //! CLI command implementations.
 
 use anyhow::Result;
-use pf_catalog::{CatalogEntry, CatalogEntryKind, TemplateCatalog};
 use pf_composer::KillchainComposer;
 use pf_cwe::CweSearch;
 use pf_cwe::embedded_catalog;
@@ -61,40 +60,12 @@ pub fn analyze(input: &str) -> Result<()> {
 }
 
 /// Generate Terraform templates for a CWE
-pub fn generate(cwe_id: &str) -> Result<()> {
-    let catalog = embedded_catalog();
-    let entry = catalog
-        .get(cwe_id)
-        .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
-
-    println!("=== Generating template for {} ===", entry.name);
-
-    // Step 1: Plan terrain
-    let planner = TerrainPlanner::new();
-    let plan = planner.plan_for_cwe(cwe_id);
-    println!("  Terrain: {} resources planned", plan.resources.len());
-    for r in &plan.resources {
-        println!("    - {:?}: {}", r.resource_type, r.name);
+pub fn generate(cwe_id: &str, provider: &str) -> Result<()> {
+    match provider {
+        "aws" => crate::aws_cmd::generate_aws(cwe_id),
+        "azure" | "" => crate::azure_cmd::generate_azure(cwe_id),
+        other => anyhow::bail!("Unknown provider: {other}. Use 'azure' or 'aws'"),
     }
-
-    // Step 2: Generate Terraform
-    let generator = TerraformGenerator::new();
-    let template = generator.generate(&plan);
-    println!("  Terraform: {} bytes generated", template.main_tf.len());
-
-    // Step 3: Output
-    println!("\n--- main.tf ---");
-    println!("{}", template.main_tf);
-    if !template.variables_tf.is_empty() {
-        println!("\n--- variables.tf ---");
-        println!("{}", template.variables_tf);
-    }
-    if !template.outputs_tf.is_empty() {
-        println!("\n--- outputs.tf ---");
-        println!("{}", template.outputs_tf);
-    }
-
-    Ok(())
 }
 
 /// Map CWE to a default killchain phase
@@ -110,75 +81,12 @@ pub fn cwe_to_phase(cwe_id: &str) -> KillchainPhase {
 }
 
 /// Compose a killchain from CWE IDs
-pub fn compose(cwe_ids: &[String]) -> Result<()> {
-    let cwe_catalog = embedded_catalog();
-    let planner = TerrainPlanner::new();
-    let generator = TerraformGenerator::new();
-    let composer = KillchainComposer::new();
-
-    println!("=== Composing killchain from {} CWEs ===", cwe_ids.len());
-
-    let mut steps = Vec::new();
-    for cwe_id in cwe_ids {
-        let entry = cwe_catalog
-            .get(cwe_id)
-            .ok_or_else(|| anyhow::anyhow!("Unknown CWE: {cwe_id}"))?;
-
-        let plan = planner.plan_for_cwe(cwe_id);
-        let template = generator.generate(&plan);
-
-        let mut weakness = Weakness::new(&entry.name, &entry.description).with_cwe(cwe_id);
-        weakness.terraform_template = Some(template);
-        weakness.resource_plan = Some(plan);
-
-        let phase = cwe_to_phase(cwe_id);
-        println!("  Step {}: {} ({:?})", steps.len() + 1, entry.name, phase);
-        steps.push((weakness, phase));
+pub fn compose(cwe_ids: &[String], provider: &str) -> Result<()> {
+    match provider {
+        "aws" => crate::aws_cmd::compose_aws(cwe_ids),
+        "azure" | "" => crate::azure_cmd::compose_azure(cwe_ids),
+        other => anyhow::bail!("Unknown provider: {other}. Use 'azure' or 'aws'"),
     }
-
-    let name = format!("Killchain-{}", cwe_ids.join("-"));
-    let killchain = composer.compose(&name, "Auto-composed killchain", steps)?;
-
-    println!(
-        "\n  {} steps composed, {} connections",
-        killchain.step_count(),
-        killchain.connections.len()
-    );
-    println!("  Deployable: {}", killchain.is_deployable());
-
-    let merged = composer.merge_templates(&killchain)?;
-    println!("  Merged template: {} bytes", merged.main_tf.len());
-
-    catalog_and_validate(&name, cwe_ids, &killchain, &merged)?;
-
-    println!("\n--- Merged main.tf ---");
-    println!("{}", merged.main_tf);
-
-    Ok(())
-}
-
-/// Store a composed killchain in the catalog and plan validation probes.
-fn catalog_and_validate(
-    name: &str,
-    cwe_ids: &[String],
-    killchain: &pf_types::killchain::Killchain,
-    merged: &pf_types::terraform::TerraformTemplate,
-) -> Result<()> {
-    let mut template_catalog = TemplateCatalog::new();
-    let entry = CatalogEntry::new(
-        CatalogEntryKind::Killchain,
-        name,
-        "Auto-composed",
-        merged.clone(),
-    )
-    .with_cwes(cwe_ids.to_vec());
-    let hash = template_catalog.insert(entry);
-    println!("  Catalog hash: {}", &hash[..12]);
-
-    let validator = Validator::new();
-    let probes = validator.plan_probes(killchain);
-    println!("  Validation probes planned: {}", probes.len());
-    Ok(())
 }
 
 /// Run evaluation framework
@@ -372,12 +280,22 @@ mod tests {
 
     #[test]
     fn test_generate() {
-        assert!(generate("CWE-532").is_ok());
+        assert!(generate("CWE-532", "azure").is_ok());
+    }
+
+    #[test]
+    fn test_generate_aws() {
+        assert!(generate("CWE-22", "aws").is_ok());
     }
 
     #[test]
     fn test_compose() {
-        assert!(compose(&["CWE-532".into(), "CWE-522".into()]).is_ok());
+        assert!(compose(&["CWE-532".into(), "CWE-522".into()], "azure").is_ok());
+    }
+
+    #[test]
+    fn test_compose_aws() {
+        assert!(compose(&["CWE-22".into(), "CWE-79".into()], "aws").is_ok());
     }
 
     #[test]

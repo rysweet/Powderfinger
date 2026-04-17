@@ -1,5 +1,7 @@
 //! Powderfinger CLI - dynamic killchain generation from CWE descriptions.
 
+pub mod aws_cmd;
+pub mod azure_cmd;
 pub mod chain_defs;
 pub mod commands;
 pub mod deploy_cmd;
@@ -16,7 +18,7 @@ pub mod recipe_cmd;
 mod tests {
     #[test]
     fn test_generate_known_cwe_succeeds() {
-        let result = crate::commands::generate("CWE-79");
+        let result = crate::commands::generate("CWE-79", "azure");
         assert!(result.is_ok(), "generate should succeed for known CWE-79");
     }
 }

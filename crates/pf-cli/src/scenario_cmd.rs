@@ -11,7 +11,7 @@ use pf_types::weakness::Weakness;
 use crate::scenario_resolver::{ResolvedScenario, resolve_scenario};
 
 /// Run the scenario command with the given action.
-pub fn run(description: &str, output_dir: &str, action: &str) -> Result<()> {
+pub fn run(description: &str, output_dir: &str, action: &str, provider: &str) -> Result<()> {
     let scenario = resolve_scenario(description);
 
     if scenario.steps.is_empty() {
@@ -23,16 +23,61 @@ pub fn run(description: &str, output_dir: &str, action: &str) -> Result<()> {
 
     print_resolution(&scenario);
 
-    match action {
-        "resolve" => Ok(()),
-        "generate" => generate_scenario(&scenario, output_dir),
-        "deploy" => {
+    match (provider, action) {
+        (_, "resolve") => Ok(()),
+        ("aws", "generate") | ("aws", "deploy") => generate_scenario_aws(&scenario, output_dir),
+        ("azure", "generate") | ("", "generate") => generate_scenario(&scenario, output_dir),
+        ("azure", "deploy") | ("", "deploy") => {
             generate_scenario(&scenario, output_dir)?;
             println!("\n=== Deploying to Azure ===");
             crate::deploy_cmd::deploy_pipeline(&scenario.name, output_dir, "apply", None)
         }
-        _ => anyhow::bail!("Unknown action: {action}. Use: resolve, generate, deploy"),
+        (p, a) => anyhow::bail!("Unknown provider/action: {p}/{a}"),
     }
+}
+
+fn generate_scenario_aws(scenario: &ResolvedScenario, output_dir: &str) -> Result<()> {
+    use pf_terraform::AwsTerraformGenerator;
+    use pf_terrain::aws;
+
+    let awsg = AwsTerraformGenerator::new();
+    let chain_dir = format!("{output_dir}/{}", scenario.name);
+    std::fs::create_dir_all(&chain_dir)?;
+
+    let mut main_tf = String::new();
+    let mut outputs_tf = String::new();
+    let mut variables_tf = String::new();
+    let mut unknown = Vec::new();
+    for step in &scenario.steps {
+        match aws::rule_for_cwe(&step.cwe_id) {
+            Some(rule) => {
+                let tpl = awsg.generate(&rule);
+                if variables_tf.is_empty() {
+                    variables_tf = tpl.variables_tf.clone();
+                }
+                main_tf.push_str(&tpl.main_tf);
+                main_tf.push('\n');
+                outputs_tf.push_str(&tpl.outputs_tf);
+                outputs_tf.push('\n');
+            }
+            None => unknown.push(step.cwe_id.clone()),
+        }
+    }
+    if !unknown.is_empty() {
+        println!("  Skipped (no AWS rule): {}", unknown.join(", "));
+    }
+    std::fs::write(format!("{chain_dir}/providers.tf"), awsg.providers_tf())?;
+    std::fs::write(format!("{chain_dir}/main.tf"), &main_tf)?;
+    if !variables_tf.is_empty() {
+        std::fs::write(format!("{chain_dir}/variables.tf"), &variables_tf)?;
+    }
+    if !outputs_tf.is_empty() {
+        std::fs::write(format!("{chain_dir}/outputs.tf"), &outputs_tf)?;
+    }
+    println!("\n=== Generated (AWS) ===");
+    println!("  Chain dir: {chain_dir}");
+    println!("  main.tf:   {} bytes", main_tf.len());
+    Ok(())
 }
 
 fn print_resolution(scenario: &ResolvedScenario) {
@@ -178,7 +223,24 @@ mod tests {
 
     #[test]
     fn test_run_resolve() {
-        let result = run("SSRF and path traversal", "/tmp/pf-test", "resolve");
+        let result = run(
+            "SSRF and path traversal",
+            "/tmp/pf-test",
+            "resolve",
+            "azure",
+        );
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_run_aws_generate() {
+        let dir = std::env::temp_dir()
+            .join("pf-scenario-aws-test")
+            .to_string_lossy()
+            .to_string();
+        let _ = std::fs::remove_dir_all(&dir);
+        let result = run("SQL injection and weak crypto", &dir, "generate", "aws");
+        assert!(result.is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

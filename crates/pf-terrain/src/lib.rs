@@ -1,5 +1,6 @@
-//! CWE to Azure resource terrain planning.
+//! CWE to Azure resource terrain planning (default), plus an AWS pilot.
 
+pub mod aws;
 pub mod connections;
 pub mod planner;
 pub mod rules;

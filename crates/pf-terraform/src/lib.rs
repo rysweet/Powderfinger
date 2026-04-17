@@ -1,5 +1,7 @@
 //! Terraform HCL template generation for Azure resources.
 
+pub mod aws_generator;
+pub mod aws_resources;
 pub mod azure_identity_resources;
 pub mod azure_resources;
 pub mod azure_resources_ext;
@@ -12,6 +14,7 @@ pub mod vuln_apps;
 pub mod vuln_apps_ext;
 pub mod vuln_apps_ext2;
 
+pub use aws_generator::AwsTerraformGenerator;
 pub use generator::TerraformGenerator;
 pub use hcl::{HclBlock, HclValue};
 pub use providers::{providers_tf, providers_tf_with_identity};
