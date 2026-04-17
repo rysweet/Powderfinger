@@ -30,6 +30,7 @@ mod remediate_cmd;
 mod remediate_history;
 mod remediate_propose_cmd;
 mod remediate_stats_cmd;
+mod scanner_cmd;
 mod scenario_cmd;
 mod scenario_packs;
 mod scenario_resolver;
@@ -198,6 +199,7 @@ async fn main() -> Result<()> {
         Commands::Explore => explore_cmd::explore()?,
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,
         Commands::Remediate { action } => dispatch_remediate(action).await?,
+        Commands::Scanner { action } => scanner_cmd::run(action)?,
     }
     Ok(())
 }

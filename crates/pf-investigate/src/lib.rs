@@ -8,6 +8,7 @@ pub mod bridge;
 pub mod chain_detector;
 pub mod enrichment;
 pub mod fixture_gen;
+pub mod metrics;
 pub mod orchestrator;
 pub mod persistence;
 pub mod phases;

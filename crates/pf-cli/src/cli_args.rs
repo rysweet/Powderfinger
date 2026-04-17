@@ -135,6 +135,11 @@ pub enum Commands {
         #[arg(short, long, default_value = "table")]
         format: String,
     },
+    /// Static scanner diagnostics (precision / recall / F1 metrics).
+    Scanner {
+        #[command(subcommand)]
+        action: ScannerAction,
+    },
     /// Apply remediation Terraform to a prior run and re-scan to verify.
     Remediate {
         #[command(subcommand)]
@@ -354,4 +359,21 @@ pub enum DashboardAction {
     Up,
     Down,
     Status,
+}
+
+#[derive(Subcommand)]
+pub enum ScannerAction {
+    /// Compute per-rule precision / recall / F1 against the OWASP Benchmark corpus.
+    Metrics {
+        /// Output format: table (default), json, or markdown.
+        #[arg(short, long, default_value = "table")]
+        format: String,
+        /// Optional path to write the report to instead of stdout.
+        #[arg(short, long)]
+        output: Option<String>,
+        /// Override the benchmark corpus path (defaults search paths include
+        /// data/owasp-benchmark/ and tests/fixtures/benchmark-subset.json).
+        #[arg(long)]
+        corpus: Option<String>,
+    },
 }
