@@ -1,8 +1,11 @@
-//! Pre-built scenario packs — curated CWE collections mapped to
-//! well-known security frameworks (OWASP Top 10, NIST 800-53,
-//! CIS Azure Benchmarks).
+//! Scenario packs — curated CWE collections.
 //!
-//! A pack is deployed by generating Terraform templates for every
+//! Built-in packs cover well-known frameworks (OWASP Top 10, NIST 800-53,
+//! CIS Azure Benchmarks). External packs are YAML files under
+//! `~/.powderfinger/packs/` loaded by
+//! [`crate::scenario_pack_loader::load_external_packs`] at startup.
+//!
+//! A pack is "deployed" by generating Terraform templates for every
 //! CWE it contains into a pack-scoped output directory. CWEs that
 //! have no terrain rule are skipped with a warning rather than
 //! failing the whole pack.
@@ -12,12 +15,25 @@ use pf_terrain::rules::rule_for_cwe;
 
 use crate::deploy_cmd::deploy_cwe;
 
-/// A named collection of CWE IDs tied to a security framework.
+/// Where a pack was sourced from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackSource {
+    BuiltIn,
+    External,
+}
+
+/// A named collection of CWE IDs tied to a security framework or
+/// threat-actor emulation.
 #[derive(Debug, Clone)]
 pub struct ScenarioPack {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub cwe_ids: Vec<&'static str>,
+    pub name: String,
+    pub version: Option<String>,
+    pub description: String,
+    pub author: Option<String>,
+    pub cwe_ids: Vec<String>,
+    pub setup_notes: Option<String>,
+    pub post_deploy_checks: Vec<String>,
+    pub source: PackSource,
 }
 
 /// Result of deploying a scenario pack.
@@ -38,78 +54,91 @@ impl ScenarioReport {
     }
 }
 
-/// All built-in packs.
+fn builtin(name: &str, description: &str, cwe_ids: &[&str]) -> ScenarioPack {
+    ScenarioPack {
+        name: name.to_string(),
+        version: Some(env!("CARGO_PKG_VERSION").to_string()),
+        description: description.to_string(),
+        author: Some("Powderfinger".to_string()),
+        cwe_ids: cwe_ids.iter().map(|s| (*s).to_string()).collect(),
+        setup_notes: None,
+        post_deploy_checks: Vec::new(),
+        source: PackSource::BuiltIn,
+    }
+}
+
+/// Names of all built-in packs (for collision checks during install).
+pub fn builtin_names() -> &'static [&'static str] {
+    &["owasp-top10", "nist-800-53", "cis-benchmarks"]
+}
+
+/// Built-in + installed external packs, sorted by name.
 pub fn all_packs() -> Vec<ScenarioPack> {
+    let mut packs = builtin_packs();
+    packs.extend(crate::scenario_pack_loader::load_external_packs());
+    packs.sort_by(|a, b| a.name.cmp(&b.name));
+    packs
+}
+
+/// Built-in packs only (no I/O — safe for tests).
+pub fn builtin_packs() -> Vec<ScenarioPack> {
     vec![owasp_top10(), nist_800_53(), cis_benchmarks()]
 }
 
 /// OWASP Top 10 (2021 edition) — one or two representative CWEs per category.
 pub fn owasp_top10() -> ScenarioPack {
     #[rustfmt::skip]
-    let cwe_ids = vec![
-        // A01 Broken Access Control
+    let cwe_ids = &[
         "CWE-284", "CWE-285",
-        // A02 Cryptographic Failures
         "CWE-327", "CWE-326",
-        // A03 Injection
         "CWE-89", "CWE-79",
-        // A04 Insecure Design
         "CWE-209",
-        // A05 Security Misconfiguration
         "CWE-16", "CWE-1004",
-        // A06 Vulnerable & Outdated Components
         "CWE-1104",
-        // A07 Identification & Authentication Failures
         "CWE-287", "CWE-798",
-        // A08 Software & Data Integrity Failures
         "CWE-494",
-        // A09 Security Logging & Monitoring Failures
         "CWE-532", "CWE-778",
-        // A10 Server-Side Request Forgery
         "CWE-918",
     ];
-    ScenarioPack {
-        name: "owasp-top10",
-        description: "OWASP Top 10 (2021) — ten category-representative CWEs",
+    builtin(
+        "owasp-top10",
+        "OWASP Top 10 (2021) — ten category-representative CWEs",
         cwe_ids,
-    }
+    )
 }
 
 /// NIST 800-53 — common control-failure CWEs.
 pub fn nist_800_53() -> ScenarioPack {
-    ScenarioPack {
-        name: "nist-800-53",
-        description: "NIST 800-53 — top access-control and crypto failures",
-        cwe_ids: vec![
+    builtin(
+        "nist-800-53",
+        "NIST 800-53 — top access-control and crypto failures",
+        &[
             "CWE-284", "CWE-522", "CWE-319", "CWE-521", "CWE-732", "CWE-778", "CWE-798",
         ],
-    }
+    )
 }
 
 /// CIS Azure Benchmarks — typical Azure misconfigurations.
 pub fn cis_benchmarks() -> ScenarioPack {
-    ScenarioPack {
-        name: "cis-benchmarks",
-        description: "CIS Azure Benchmarks — common cloud misconfigurations",
-        cwe_ids: vec![
+    builtin(
+        "cis-benchmarks",
+        "CIS Azure Benchmarks — common cloud misconfigurations",
+        &[
             "CWE-16", "CWE-732", "CWE-798", "CWE-1059", "CWE-306", "CWE-319", "CWE-521",
         ],
-    }
+    )
 }
 
-/// Look up a pack by name.
+/// Look up a pack by name, searching built-ins + external packs.
 pub fn find_pack(name: &str) -> Option<ScenarioPack> {
     all_packs().into_iter().find(|p| p.name == name)
 }
 
 /// Deploy every CWE in the named pack into `<output_dir>/<pack-name>/<cwe-id>/`.
-///
-/// CWEs without a terrain rule are logged and skipped rather than failing
-/// the whole pack.
 pub fn scenario(pack_name: &str, output_dir: &str) -> Result<ScenarioReport> {
     let pack = find_pack(pack_name).ok_or_else(|| {
-        let mut names: Vec<&'static str> = all_packs().iter().map(|p| p.name).collect();
-        names.sort_by_key(|n| *n);
+        let mut names: Vec<String> = all_packs().into_iter().map(|p| p.name).collect();
+        names.sort();
         anyhow::anyhow!(
             "Unknown pack '{pack_name}'. Available packs: {}",
             names.join(", ")
@@ -131,11 +160,11 @@ pub fn scenario(pack_name: &str, output_dir: &str) -> Result<ScenarioReport> {
     for cwe_id in &pack.cwe_ids {
         if rule_for_cwe(cwe_id).is_none() {
             tracing::warn!(
-                cwe = cwe_id,
+                cwe = cwe_id.as_str(),
                 "no terrain rule for CWE — skipping in pack deploy"
             );
             println!("  ⚠ {cwe_id}: no terrain rule — skipped");
-            skipped.push((*cwe_id).to_string());
+            skipped.push(cwe_id.clone());
             continue;
         }
 
@@ -144,11 +173,11 @@ pub fn scenario(pack_name: &str, output_dir: &str) -> Result<ScenarioReport> {
             .with_context(|| format!("deploying {cwe_id} into {cwe_dir}"))?;
 
         total += dir_size_bytes(std::path::Path::new(&cwe_dir));
-        deployed.push((*cwe_id).to_string());
+        deployed.push(cwe_id.clone());
     }
 
     let report = ScenarioReport {
-        pack_name: pack.name.to_string(),
+        pack_name: pack.name.clone(),
         deployed,
         skipped,
         total_size_bytes: total,
@@ -158,16 +187,20 @@ pub fn scenario(pack_name: &str, output_dir: &str) -> Result<ScenarioReport> {
     Ok(report)
 }
 
-/// Print the list of available packs to stdout.
+/// Print the list of available packs (built-in + external) to stdout.
 pub fn list_packs() {
-    let mut packs = all_packs();
-    packs.sort_by_key(|p| p.name);
+    let packs = all_packs();
     println!("Available scenario packs:");
     for p in &packs {
+        let tag = match p.source {
+            PackSource::BuiltIn => "built-in",
+            PackSource::External => "external",
+        };
         println!(
-            "  {:<16} {:>3} CWEs  — {}",
+            "  {:<28} {:>3} CWEs  [{}]  — {}",
             p.name,
             p.cwe_ids.len(),
+            tag,
             p.description
         );
     }
@@ -209,10 +242,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_owasp_top10_pack_has_10_entries() {
-        // 10 OWASP categories, but some have 2 representative CWEs — we
-        // assert the total CWE count matches the hardcoded list length
-        // and that every category is represented.
+    fn test_owasp_top10_pack_has_16_entries() {
         let pack = owasp_top10();
         assert_eq!(pack.name, "owasp-top10");
         assert_eq!(pack.cwe_ids.len(), 16);
@@ -221,18 +251,19 @@ mod tests {
             "CWE-532", "CWE-918",
         ] {
             assert!(
-                pack.cwe_ids.contains(&expected),
+                pack.cwe_ids.iter().any(|s| s == expected),
                 "missing representative CWE {expected}"
             );
         }
     }
 
     #[test]
-    fn test_all_packs_nonempty() {
-        let packs = all_packs();
+    fn test_builtin_packs_nonempty() {
+        let packs = builtin_packs();
         assert_eq!(packs.len(), 3);
         for p in &packs {
             assert!(!p.cwe_ids.is_empty(), "pack {} is empty", p.name);
+            assert_eq!(p.source, PackSource::BuiltIn);
         }
     }
 
@@ -257,20 +288,10 @@ mod tests {
     fn test_scenario_deploy_generates_all_tf_files() {
         let tmp = tempfile::tempdir().unwrap();
         let out = tmp.path().to_str().unwrap();
-        // Use nist-800-53 pack — smaller (7 CWEs) so the test is fast.
         let report = scenario("nist-800-53", out).expect("pack deploy");
         assert_eq!(report.pack_name, "nist-800-53");
-        assert_eq!(
-            report.deployed_count() + report.skipped_count(),
-            7,
-            "expected 7 CWEs total, got deployed={} skipped={}",
-            report.deployed_count(),
-            report.skipped_count()
-        );
-        assert!(
-            report.deployed_count() > 0,
-            "expected at least one deployed CWE"
-        );
+        assert_eq!(report.deployed_count() + report.skipped_count(), 7);
+        assert!(report.deployed_count() > 0);
         for cwe in &report.deployed {
             let main_tf = std::path::Path::new(out)
                 .join("nist-800-53")

@@ -95,17 +95,10 @@ pub enum Commands {
         #[command(subcommand)]
         action: OwaspAction,
     },
-    /// Natural language attack scenario OR pre-built pack (owasp-top10, nist-800-53, cis-benchmarks)
+    /// Natural language attack scenario, pre-built pack, or pack management.
     Scenario {
-        /// Scenario description OR pre-built pack name
-        description: Option<String>,
-        #[arg(short, long, default_value = "./deploy")]
-        output_dir: String,
-        #[arg(short, long, default_value = "resolve")]
-        action: String,
-        /// List available pre-built scenario packs
-        #[arg(long)]
-        list: bool,
+        #[command(subcommand)]
+        action: ScenarioAction,
     },
     /// Detection evaluation gym
     Gym {
@@ -186,6 +179,30 @@ pub enum RemediateAction {
         #[arg(long)]
         edit: bool,
     },
+}
+
+#[derive(Subcommand)]
+pub enum ScenarioAction {
+    /// Resolve a description or built-in/external pack into Terraform.
+    Run {
+        /// Scenario description OR pack name (built-in or installed external).
+        description: String,
+        #[arg(short, long, default_value = "./deploy")]
+        output_dir: String,
+        #[arg(short, long, default_value = "resolve")]
+        action: String,
+    },
+    /// List built-in and installed external packs.
+    List,
+    /// Install an external pack from a URL or filesystem path.
+    Install {
+        /// http(s):// URL or path to a pack YAML file.
+        source: String,
+    },
+    /// Remove an installed external pack by name.
+    Uninstall { name: String },
+    /// Print full metadata for a pack (built-in or external).
+    Info { name: String },
 }
 
 #[derive(Subcommand)]

@@ -47,11 +47,13 @@ nav:
     - Remediation Verification Loop: howto/remediation-verify.md
     - Detect Killchains: howto/detect-chains.md
     - Nightly Canary CI: howto/canary-ci.md
+    - Install Scenario Pack: howto/install-scenario-pack.md
     - Azure End-to-End Testing: azure-e2e.md
   - Reference:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
     - Agents: reference/agents.md
+    - Scenario Pack Schema: reference/scenario-pack-schema.md
   - Concepts:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
