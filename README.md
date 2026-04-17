@@ -55,9 +55,68 @@ graph LR
 
 ---
 
+## Installation
+
+Three supported install methods. Each produces a `powderfinger` binary on your
+`$PATH`. Terraform and Azure CLI are runtime dependencies for deploy /
+investigate; the container image bundles them.
+
+### 1. `cargo install` (from source)
+
+Requires a stable Rust toolchain (`rustup`).
+
+```bash
+# From the repo
+cargo install --path crates/pf-cli --locked
+
+# Or directly from git (main branch)
+cargo install --locked --git https://github.com/cloud-ecosystem-security/Powderfinger powderfinger
+
+powderfinger --version
+```
+
+You will still need `terraform` and `az` on `$PATH` for deploy / investigate
+commands.
+
+### 2. Homebrew (when formula lands in the tap)
+
+A formula template lives in
+[`packaging/homebrew/powderfinger.rb`](packaging/homebrew/powderfinger.rb). Once
+it is published to `cloud-ecosystem-security/homebrew-tap`:
+
+```bash
+brew tap cloud-ecosystem-security/tap
+brew install powderfinger            # released version
+brew install --HEAD powderfinger     # build from main
+```
+
+Homebrew pulls in `azure-cli` and `terraform` as declared dependencies.
+
+### 3. Docker (GHCR)
+
+The release workflow publishes images to GitHub Container Registry on every
+`v*.*.*` tag. The image is based on `debian:bookworm-slim` and bundles
+`powderfinger`, `terraform`, and `azure-cli`.
+
+```bash
+docker pull ghcr.io/cloud-ecosystem-security/powderfinger:latest
+
+# Run against your local Azure credentials
+docker run --rm -it \
+    -v "$HOME/.azure:/home/pf/.azure" \
+    -v "$PWD:/work" -w /work \
+    ghcr.io/cloud-ecosystem-security/powderfinger:latest analyze CWE-532
+```
+
+Pin to a specific release tag in CI, e.g.
+`ghcr.io/cloud-ecosystem-security/powderfinger:v0.1.0`.
+
+---
+
 ## Quick Start: 🔴 Deploy a Vulnerable Environment
 
-**Prerequisites**: Rust toolchain, Azure CLI (`az login`), Terraform
+**Prerequisites**: Rust toolchain, Azure CLI (`az login`), Terraform — see
+[Installation](#installation) for cargo / Homebrew / Docker options.
 
 ```bash
 # Build Powderfinger
