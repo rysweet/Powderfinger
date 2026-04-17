@@ -1,15 +1,18 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- Stage 1: builder ----
-FROM rust:1.80-bookworm AS builder
+FROM rust:1.85-bookworm AS builder
 
 WORKDIR /src
 
 # Pre-copy manifests so dependency resolution can be cached separately from
 # source edits. Copying the whole workspace is acceptable because this is a
 # single-image build; we rely on BuildKit layer caching for incremental speed.
+# The workspace lists both `crates/*` and `tools/promote-rules` as members, so
+# both directories must be copied before `cargo build`.
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
+COPY tools ./tools
 
 # Build only the CLI binary in release mode; strip debug info to keep the
 # runtime image small.
