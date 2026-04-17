@@ -378,6 +378,21 @@ pub enum InvestigateAction {
         #[arg(long, default_value = "table")]
         format: String,
     },
+    /// Watch Azure Activity Log and dispatch investigations on matches
+    Watch {
+        /// Path to watch config YAML (see examples/watch.yaml)
+        #[arg(short, long)]
+        config: String,
+        /// Exit after the first dispatched investigation (useful in CI)
+        #[arg(long)]
+        once: bool,
+        /// Override the powderfinger binary used for dispatch (defaults to argv[0])
+        #[arg(long)]
+        dispatch_binary: Option<String>,
+        /// Output dir passed to each investigate run
+        #[arg(short, long, default_value = "./investigate")]
+        output_dir: String,
+    },
 }
 
 #[derive(Subcommand)]
