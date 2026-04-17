@@ -16,7 +16,7 @@ Given a CWE, OWASP category, or plain-English attack description, Powderfinger g
 
 ### 🔵 Weakness Investigation — "Find what's already wrong"
 
-Given an Azure tenant, Powderfinger runs 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
+Given an Azure or AWS tenant, Powderfinger runs agents and a multi-CWE static scanner to discover cloud weaknesses, map attack paths, generate remediation plans, and dispatch investigations from live activity-log events.
 
 `Azure tenant → static scan + agent investigation → findings → remediation → verification`
 
@@ -34,10 +34,11 @@ graph LR
     end
 
     subgraph BLUE["🔵 Weakness Investigation"]
-        Tenant[Azure Tenant] --> Scanner[Static Scanner<br/>80 CWEs, 14 domains]
-        Tenant --> Agents[29 Investigation Agents<br/>7 workflow patterns]
+        Tenant[Azure / AWS Tenant] --> Scanner[Static Scanner<br/>230+ CWEs, 24 domains]
+        Tenant --> Agents[Investigation Agents<br/>7 workflow patterns]
         Scanner --> Merge[Finding Merger]
         Agents --> Merge
+        Merge --> Chains[Killchain Correlator]
         Merge --> Remediate[Remediation Planner]
     end
 
@@ -52,27 +53,6 @@ graph LR
     Merge --> D13
     Improve -->|better prompts| Agents
 ```
-
----
-
-## What's New
-
-Recent capability expansions (all merged to main):
-
-| Area | Capability | Docs |
-|---|---|---|
-| 🔴 Deploy | **AWS provider pilot** — 25 CWEs with AWS-native terrain | [aws-provider](docs/howto/aws-provider.md) |
-| 🔴 Deploy | **Pre-flight cost estimator** + `--max-cost` deployment gate | [cost-governance](docs/howto/cost-governance.md) |
-| 🔴 Deploy | **Scenario pack marketplace** — `scenario install/uninstall/info`; APT29 example | [install-scenario-pack](docs/howto/install-scenario-pack.md) |
-| 🔴 Deploy | **Rule authoring scaffold** — `powderfinger rule new <CWE> --resource ...` | [authoring-rules](docs/howto/authoring-rules.md) |
-| 🔵 Investigate | **`investigate watch`** — event-driven dispatch from Azure Activity Log | [event-driven-investigation](docs/howto/event-driven-investigation.md) |
-| 🔵 Investigate | **Killchain correlator** — chains across nationfirst/ridgeline/OWASP | [detect-chains](docs/howto/detect-chains.md) |
-| 🔵 Investigate | **MITRE ATT&CK mapping** in SARIF and HTML output | [investigate-tenant](docs/howto/investigate-tenant.md) |
-| Shared | **Semantic CWE search** over the 959-entry catalog | [semantic-cwe-search](docs/howto/semantic-cwe-search.md) |
-| Shared | **Scanner precision/recall/F1** vs OWASP Benchmark | [scanner-metrics](docs/reference/scanner-metrics.md) |
-| Shared | **Remediation history DB + proposer** for uncovered CWEs | [remediation-learning](docs/howto/remediation-learning.md) |
-| CI/Ops | **Container image (GHCR) + Homebrew formula** | [Installation](#installation) |
-| CI/Ops | **Nightly closed-loop canary** + per-crate matrix CI | [canary-ci](docs/howto/canary-ci.md) · [ci-troubleshooting](docs/howto/ci-troubleshooting.md) |
 
 ---
 
@@ -262,8 +242,9 @@ Both halves share a single CWE knowledge graph with **959 entries** (full MITRE 
 | Tier | Coverage | Description |
 |------|----------|-------------|
 | Catalog | 959 CWEs | Full MITRE hierarchy, categories, ATT&CK mappings |
-| Terrain rules | 223 CWEs | Azure resource plans for Terraform deployment |
-| Scanner rules | 80 CWEs | Static property checks across 14 Azure resource domains |
+| Terrain rules | 223+ CWEs | Azure resource plans for Terraform deployment |
+| AWS terrain rules | 25 CWEs | Pilot coverage for the AWS provider |
+| Scanner rules | 230+ CWEs | Static property checks across 24 Azure resource domains |
 | OWASP Top 10 | 100% | All 10 categories with deployable templates |
 | OWASP Benchmark | 2,740 test cases | 11 categories, queryable via CLI |
 | MITRE Top 25 | 100% | All 25 most dangerous software weaknesses |
@@ -272,10 +253,15 @@ Both halves share a single CWE knowledge graph with **959 entries** (full MITRE 
 # Check coverage at a glance
 powderfinger cwe-coverage
 
+# Semantic search across the 959-CWE catalog
+powderfinger analyze --semantic "server-side request forgery"
+
 # Query OWASP Benchmark test cases
 powderfinger owasp benchmark all
 powderfinger owasp benchmark CWE-89
 ```
+
+See [Semantic CWE Search](docs/howto/semantic-cwe-search.md).
 
 ## Reference Killchains
 
@@ -288,17 +274,56 @@ All 12 chains pass `terraform validate`. The gym evaluates both deployment quali
 
 ## 🔴 Weakness Deployment — Details
 
+### Providers
+
+- **Azure** (default) — full catalog across all supported CWEs.
+- **AWS** — pilot coverage across 25 CWEs via `--provider aws`. See [AWS Provider Pilot](docs/howto/aws-provider.md).
+
 ### Scenario Command
 
 Natural language → CWE resolution → Terraform, using 4-pass resolution:
 
 ```bash
-powderfinger scenario "buffer overflow leading to remote code execution"
-powderfinger scenario "OWASP A01 broken access control" -a generate
-powderfinger scenario "data exfiltration via misconfigured storage" -a deploy
+powderfinger scenario run "buffer overflow leading to remote code execution"
+powderfinger scenario run "OWASP A01 broken access control" -a generate
+powderfinger scenario run "data exfiltration via misconfigured storage" -a deploy
 ```
 
 Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, privilege escalation, and more.
+
+### Scenario Packs
+
+Built-in packs (OWASP Top 10, NIST 800-53, CIS benchmarks) and installable external packs (e.g. APT29 emulation):
+
+```bash
+powderfinger scenario list
+powderfinger scenario install <url-or-path>
+powderfinger scenario info <name>
+powderfinger scenario uninstall <name>
+```
+
+See [Install a Scenario Pack](docs/howto/install-scenario-pack.md).
+
+### Cost Governance
+
+`powderfinger deploy` runs a pre-flight cost estimator and enforces an optional `--max-cost` gate before provisioning anything:
+
+```bash
+powderfinger deploy CWE-89 --max-cost 10   # aborts if estimate exceeds $10/mo
+```
+
+See [Cost Governance](docs/howto/cost-governance.md).
+
+### Rule Authoring
+
+Scaffold new terrain + scanner rules + fixtures for any CWE:
+
+```bash
+powderfinger rule new CWE-352 --resource web_app --severity high
+powderfinger rule list   # show coverage tier per CWE
+```
+
+See [Authoring New Rules](docs/howto/authoring-rules.md).
 
 ### Evaluation Framework (pf-eval)
 
@@ -326,15 +351,43 @@ Supports 96 concept keywords covering injection, XSS, SSRF, deserialization, pri
 
 ### Static Scanner
 
-80 CWE-specific rules across 14 Azure resource domains. No LLM required — all property-based:
+230+ CWE-specific rules across 24 Azure resource domains. No LLM required — all property-based:
 
-Storage · SQL · Network · Identity · Crypto · Containers · API Management · Messaging · Monitoring · Key Vault · Cosmos DB · Web Apps · Caching · IAM
+Storage · SQL · Network · Identity · Crypto · Containers · API Management · Messaging · Monitoring · Key Vault · Cosmos DB · Web Apps · Caching · IAM · (and 10 more)
+
+Rule quality is measured against the OWASP Benchmark corpus via `powderfinger scanner metrics` — see [Scanner Metrics](docs/reference/scanner-metrics.md).
+
+### Output Formats
+
+Investigation output is available as JSON, Markdown, SARIF 2.1.0 (with MITRE ATT&CK technique/tactic tags for GitHub Code Scanning), and standalone HTML. See [Investigate a Tenant](docs/howto/investigate-tenant.md).
+
+### Killchain Correlation
+
+The killchain correlator chains individual findings into attack paths against the nationfirst, ridgeline, and OWASP reference templates:
+
+```bash
+powderfinger investigate chains <run-dir>
+```
+
+See [Detect Killchains](docs/howto/detect-chains.md).
+
+### Event-Driven Investigation
+
+`powderfinger investigate watch` tails the Azure Activity Log and dispatches investigations on matching events — useful for continuous drift/incident detection:
+
+```bash
+powderfinger investigate watch --config examples/watch.yaml
+```
+
+See [Event-Driven Investigation](docs/howto/event-driven-investigation.md).
 
 ### Remediation
 
-Plan → Apply → Verify lifecycle with Terraform fix templates (11 patterns: storage, SQL, Key Vault, NSG, web app, container, identity, monitoring, path traversal (CWE-22), XSS/App Gateway WAF (CWE-79), information exposure (CWE-200)) and az CLI commands. Findings track through: Planned → Applying → Applied → Verifying → Verified/Failed/RolledBack.
+Plan → Apply → Verify lifecycle with Terraform fix templates and az CLI commands. Findings track through: Planned → Applying → Applied → Verifying → Verified/Failed/RolledBack.
 
-Use `powderfinger remediate run <run-id>` to close the loop on an existing run directory — it loads findings, writes `remediation.tf`, runs `terraform apply` (when available), re-scans, and prints a before/after report. See the [Remediation Verification Loop how-to](docs/howto/remediation-verify.md) for examples.
+Use `powderfinger remediate run <run-id>` to close the loop on an existing run directory — it loads findings, writes `remediation.tf`, runs `terraform apply` (when available), re-scans, and prints a before/after report.
+
+A history DB records success rates per CWE/template, and `remediate propose` generates draft templates for CWEs that have no coverage yet. See [Remediation Verification Loop](docs/howto/remediation-verify.md) and [Remediation Learning](docs/howto/remediation-learning.md).
 
 ### Investigation Agents
 
