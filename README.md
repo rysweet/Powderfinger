@@ -55,6 +55,27 @@ graph LR
 
 ---
 
+## What's New
+
+Recent capability expansions (all merged to main):
+
+| Area | Capability | Docs |
+|---|---|---|
+| 🔴 Deploy | **AWS provider pilot** — 25 CWEs with AWS-native terrain | [aws-provider](docs/howto/aws-provider.md) |
+| 🔴 Deploy | **Pre-flight cost estimator** + `--max-cost` deployment gate | [cost-governance](docs/howto/cost-governance.md) |
+| 🔴 Deploy | **Scenario pack marketplace** — `scenario install/uninstall/info`; APT29 example | [install-scenario-pack](docs/howto/install-scenario-pack.md) |
+| 🔴 Deploy | **Rule authoring scaffold** — `powderfinger rule new <CWE> --resource ...` | [authoring-rules](docs/howto/authoring-rules.md) |
+| 🔵 Investigate | **`investigate watch`** — event-driven dispatch from Azure Activity Log | [event-driven-investigation](docs/howto/event-driven-investigation.md) |
+| 🔵 Investigate | **Killchain correlator** — chains across nationfirst/ridgeline/OWASP | [detect-chains](docs/howto/detect-chains.md) |
+| 🔵 Investigate | **MITRE ATT&CK mapping** in SARIF and HTML output | [investigate-tenant](docs/howto/investigate-tenant.md) |
+| Shared | **Semantic CWE search** over the 959-entry catalog | [semantic-cwe-search](docs/howto/semantic-cwe-search.md) |
+| Shared | **Scanner precision/recall/F1** vs OWASP Benchmark | [scanner-metrics](docs/reference/scanner-metrics.md) |
+| Shared | **Remediation history DB + proposer** for uncovered CWEs | [remediation-learning](docs/howto/remediation-learning.md) |
+| CI/Ops | **Container image (GHCR) + Homebrew formula** | [Installation](#installation) |
+| CI/Ops | **Nightly closed-loop canary** + per-crate matrix CI | [canary-ci](docs/howto/canary-ci.md) · [ci-troubleshooting](docs/howto/ci-troubleshooting.md) |
+
+---
+
 ## Installation
 
 Three supported install methods. Each produces a `powderfinger` binary on your

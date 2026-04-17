@@ -18,7 +18,7 @@ user-supplied ceiling.
    output directory, the estimator parses it; otherwise it falls back to
    counting `resource "..."` declarations in the raw HCL.
 3. Each resource type is multiplied by the static
-   [pricing table](../../crates/pf-deployer/src/pricing.rs) — approximate
+   [pricing table](https://github.com/cloud-ecosystem-security/Powderfinger/blob/main/crates/pf-deployer/src/pricing.rs) — approximate
    list prices from the Azure retail pricing pages.
 4. A **20% safety buffer** is applied to cover data-transfer egress,
    operations, and other variable charges the static table cannot know

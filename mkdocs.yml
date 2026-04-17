@@ -42,18 +42,26 @@ nav:
   - How-To:
     - Generate Killchains: howto/generate-killchain.md
     - Investigate a Tenant: howto/investigate-tenant.md
+    - Event-Driven Investigation (watch): howto/event-driven-investigation.md
+    - Detect Killchains in Findings: howto/detect-chains.md
     - Set Up OTEL: howto/setup-otel.md
     - Use Recipes: howto/use-recipes.md
     - Remediation Verification Loop: howto/remediation-verify.md
-    - Detect Killchains: howto/detect-chains.md
+    - Remediation Learning (history DB): howto/remediation-learning.md
+    - Cost Governance & --max-cost Gate: howto/cost-governance.md
     - Nightly Canary CI: howto/canary-ci.md
+    - CI Troubleshooting: howto/ci-troubleshooting.md
     - Install Scenario Pack: howto/install-scenario-pack.md
+    - Authoring New Rules (rule new): howto/authoring-rules.md
+    - Semantic CWE Search: howto/semantic-cwe-search.md
+    - AWS Provider Pilot: howto/aws-provider.md
     - Azure End-to-End Testing: azure-e2e.md
   - Reference:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
     - Agents: reference/agents.md
     - Scenario Pack Schema: reference/scenario-pack-schema.md
+    - Scanner Metrics (precision/recall): reference/scanner-metrics.md
   - Concepts:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
