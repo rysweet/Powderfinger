@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- Stage 1: builder ----
-FROM rust:1.85-bookworm AS builder
+FROM rust:1.86-bookworm AS builder
 
 WORKDIR /src
 
