@@ -6,6 +6,8 @@
 //! - `sarif` — SARIF 2.1.0 (delegates to `pf_investigate::report_formats`)
 //! - `github-pr-comment` — markdown table suitable for `gh pr comment --body-file`
 
+#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use std::fmt::Write as _;
 use std::str::FromStr;
 
@@ -47,6 +49,11 @@ impl FromStr for OutputFormat {
 /// well below that and append a truncation notice when applicable.
 pub const PR_COMMENT_MAX_FINDINGS: usize = 50;
 
+/// Maximum length, in characters, of any single finding's evidence string
+/// rendered into a `github-pr-comment` body. Bounds accidental disclosure
+/// of credentials embedded in plan input. See SECURITY_REQUIREMENTS §3.
+pub const PR_COMMENT_MAX_EVIDENCE: usize = 500;
+
 /// Render findings to the chosen output format.
 pub fn format(format: OutputFormat, findings: &[Finding]) -> String {
     match format {
@@ -68,11 +75,19 @@ pub fn render_text(findings: &[Finding]) -> String {
         let _ = writeln!(
             out,
             "  [{:?}] {} — {} on {} ({})",
-            f.severity, f.cwe_id, f.title, f.resource_id, f.resource_type
+            f.severity,
+            sanitize_for_terminal(&f.cwe_id),
+            sanitize_for_terminal(&f.title),
+            sanitize_for_terminal(&f.resource_id),
+            sanitize_for_terminal(&f.resource_type),
         );
-        let _ = writeln!(out, "      evidence: {}", f.evidence);
+        let _ = writeln!(
+            out,
+            "      evidence: {}",
+            sanitize_for_terminal(&f.evidence)
+        );
         if let Some(rem) = &f.remediation {
-            let _ = writeln!(out, "      remediation: {rem}");
+            let _ = writeln!(out, "      remediation: {}", sanitize_for_terminal(rem));
         }
     }
     out
@@ -100,15 +115,17 @@ pub fn render_pr_comment(findings: &[Finding]) -> String {
     out.push_str("| --- | --- | --- | --- | --- | --- |\n");
     let shown = findings.len().min(PR_COMMENT_MAX_FINDINGS);
     for f in &findings[..shown] {
+        let evidence = truncate_chars(&f.evidence, PR_COMMENT_MAX_EVIDENCE);
+        let remediation_owned = f.remediation.as_deref().unwrap_or("—").to_string();
         let _ = writeln!(
             out,
             "| {:?} | {} | `{}` | {} | {} | {} |",
             f.severity,
-            f.cwe_id,
-            md_escape(&f.resource_id),
+            md_escape(&f.cwe_id),
+            md_escape_code(&f.resource_id),
             md_escape(&f.title),
-            md_escape(&f.evidence),
-            md_escape(f.remediation.as_deref().unwrap_or("—"))
+            md_escape(&evidence),
+            md_escape(&remediation_owned),
         );
     }
     if findings.len() > shown {
@@ -121,6 +138,73 @@ pub fn render_pr_comment(findings: &[Finding]) -> String {
     out
 }
 
+/// Escape a string for use as a Markdown table cell.
+///
+/// Strips C0 control characters (preventing ANSI / line-injection attacks
+/// that could break out of the surrounding cell) and escapes the
+/// metacharacters that have structural meaning in GFM tables / rendering:
+/// pipe, backslash, backtick, angle brackets, and brackets. Newlines are
+/// replaced with spaces so a single row stays on one line.
 fn md_escape(s: &str) -> String {
-    s.replace('|', "\\|").replace('\n', " ")
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\n' | '\r' | '\t' => out.push(' '),
+            // Strip remaining C0 / DEL controls (incl. ESC \x1B used by ANSI).
+            c if (c as u32) < 0x20 || c as u32 == 0x7F => {}
+            '\\' => out.push_str("\\\\"),
+            '|' => out.push_str("\\|"),
+            '`' => out.push_str("\\`"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '[' => out.push_str("\\["),
+            ']' => out.push_str("\\]"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Escape a string for use inside a backticked code span in a Markdown
+/// table cell. Backticks must not appear (they would close the span);
+/// pipe must be escaped (table delimiter); control chars stripped.
+fn md_escape_code(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\n' | '\r' | '\t' => out.push(' '),
+            c if (c as u32) < 0x20 || c as u32 == 0x7F => {}
+            '`' => out.push('\''),
+            '|' => out.push_str("\\|"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Strip C0 / DEL control characters from a string before printing to a
+/// terminal. Prevents ANSI escape injection (terminal hijack) via
+/// attacker-controlled resource names / property values surfaced in
+/// finding text. Tab is preserved.
+fn sanitize_for_terminal(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '\t' | '\n' => out.push(ch),
+            c if (c as u32) < 0x20 || c as u32 == 0x7F => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Truncate a string to at most `max_chars` Unicode scalar values, appending
+/// `…` when truncation occurred. Char-aware, never panics on multibyte input.
+fn truncate_chars(s: &str, max_chars: usize) -> String {
+    if s.chars().count() <= max_chars {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max_chars).collect();
+    out.push('…');
+    out
 }

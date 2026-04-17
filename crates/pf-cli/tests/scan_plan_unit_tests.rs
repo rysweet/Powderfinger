@@ -57,7 +57,7 @@ fn action_filter_includes_create_and_update() {
 #[test]
 fn rekey_preserves_snake_and_adds_camel() {
     let v = json!({"min_tls_version": "TLS1_0"});
-    let rekeyed = rekey_value(v.clone());
+    let rekeyed = rekey_value(v.clone()).expect("ok");
     let obj = rekeyed.as_object().expect("object");
     // Either alias-mapped key or mechanical camel must be present.
     assert!(
@@ -74,7 +74,7 @@ fn rekey_recurses_into_nested_objects() {
             "inner_key": "x"
         }
     });
-    let rekeyed = rekey_value(v.clone());
+    let rekeyed = rekey_value(v.clone()).expect("ok");
     let outer = rekeyed
         .get("outerKey")
         .or_else(|| rekeyed.get("outer_key"))
@@ -97,7 +97,7 @@ fn change_to_resource_skips_delete() {
             "after": null
         }
     });
-    assert!(change_to_resource(&change).is_none());
+    assert!(change_to_resource(&change).expect("ok").is_none());
 }
 
 #[test]
@@ -116,7 +116,9 @@ fn change_to_resource_emits_for_create() {
             }
         }
     });
-    let r: AzureResource = change_to_resource(&change).expect("must produce resource");
+    let r: AzureResource = change_to_resource(&change)
+        .expect("ok")
+        .expect("must produce resource");
     assert_eq!(r.resource_type, "azurerm_storage_account");
     assert_eq!(r.name, "stg");
     assert_eq!(r.resource_group, "rg-x");
@@ -306,4 +308,64 @@ fn empty_findings_sarif_is_still_schema_valid() {
         let messages: Vec<String> = errors.map(|e| e.to_string()).collect();
         panic!("Empty SARIF must validate:\n{}", messages.join("\n"));
     }
+}
+
+// ---------------------------------------------------------------------------
+// 6. Security hardening (SECURITY_REQUIREMENTS §2 / §4)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn rekey_value_rejects_excessive_nesting() {
+    // Build a JSON object nested ~200 levels deep.
+    let mut v = serde_json::json!("leaf");
+    for _ in 0..200 {
+        v = serde_json::json!({ "n": v });
+    }
+    let result = rekey_value(v);
+    assert!(matches!(
+        result,
+        Err(scan_plan_normalize::NormalizeError::TooDeep(_))
+    ));
+}
+
+#[test]
+fn render_text_strips_ansi_escapes_from_findings() {
+    let mut f = sample_finding("CWE-89", Severity::High);
+    // Attacker controlled resource id with ANSI red + reset.
+    f.resource_id = "\x1B[31mEVIL\x1B[0m".into();
+    f.title = "ti\x1B[7mtle".into();
+    let out = scan_plan_format::render_text(&[f]);
+    assert!(!out.contains('\x1B'), "ANSI ESC must be stripped: {out:?}");
+    assert!(out.contains("EVIL"));
+}
+
+#[test]
+fn render_pr_comment_escapes_markdown_metacharacters() {
+    let mut f = sample_finding("CWE-89", Severity::High);
+    f.resource_id = "rid|with`backtick".into();
+    f.title = "Bad <script>alert(1)</script>".into();
+    f.evidence = "evil | row\nsecond line".into();
+    let out = scan_plan_format::render_pr_comment(&[f]);
+    // No raw pipe inside cell content (other than the row delimiters).
+    assert!(
+        !out.contains("rid|with"),
+        "pipe in id must be escaped: {out}"
+    );
+    // Backticks in code-span cell must be neutralized so the span doesn't
+    // close prematurely.
+    assert!(!out.contains("rid|with`backtick"));
+    // Angle brackets in non-code cells must be HTML-escaped.
+    assert!(out.contains("&lt;script&gt;"));
+    // Newline in evidence must not break the row.
+    assert!(!out.contains("evil | row\nsecond"));
+}
+
+#[test]
+fn render_pr_comment_truncates_long_evidence() {
+    let mut f = sample_finding("CWE-89", Severity::High);
+    f.evidence = "x".repeat(2_000);
+    let out = scan_plan_format::render_pr_comment(&[f]);
+    // Truncation marker present and full 2000 chars are not.
+    assert!(out.contains('…'), "must mark truncation: {out}");
+    assert!(!out.contains(&"x".repeat(2_000)));
 }

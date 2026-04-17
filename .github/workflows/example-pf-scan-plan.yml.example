@@ -17,6 +17,15 @@
 #   - posts the markdown table as a PR comment
 #
 # This template intentionally pins action versions; bump them with care.
+#
+# SECURITY: For production use, replace each `@vN` tag below with the
+# corresponding immutable commit SHA (e.g. `actions/checkout@<sha> # v4.1.7`)
+# to defend against tag-rewrite supply-chain attacks. See
+# https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions#using-third-party-actions
+#
+# SECURITY: This workflow uses `pull_request` (not `pull_request_target`)
+# so the PR's restricted GITHUB_TOKEN applies; do NOT change without a
+# threat-model review (privilege-escalation risk on fork PRs).
 
 name: pf-scan-plan (example)
 

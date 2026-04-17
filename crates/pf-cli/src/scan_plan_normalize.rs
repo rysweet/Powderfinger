@@ -4,7 +4,13 @@
 //! This module is pure and stateless. It is exercised by both unit tests in
 //! `tests/scan_plan_tests.rs` and by `scan_plan_cmd::run`.
 
+#![warn(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
 use std::collections::HashMap;
+
+/// Maximum recursion depth for re-keying nested JSON objects/arrays.
+/// Bounds stack usage on adversarial input. See SECURITY_REQUIREMENTS §2.
+pub const MAX_RECURSION_DEPTH: usize = 64;
 
 use pf_agent::context::AzureResource;
 use serde_json::{Map, Value};
@@ -17,6 +23,8 @@ pub enum NormalizeError {
     MissingResourceChanges,
     #[error("invalid plan JSON: {0}")]
     Invalid(String),
+    #[error("plan JSON exceeds maximum nesting depth of {0}")]
+    TooDeep(usize),
 }
 
 /// Hand-curated Terraform-snake → ARM-camel property aliases for cases where
@@ -84,12 +92,23 @@ pub fn snake_to_camel(s: &str) -> String {
 ///
 /// Consumes `value` by move so primitives and unchanged keys are not cloned
 /// during recursion.
-pub fn rekey_value(value: Value) -> Value {
+///
+/// Returns `Err(NormalizeError::TooDeep)` if the input exceeds
+/// [`MAX_RECURSION_DEPTH`], protecting against stack overflow from
+/// adversarial nested JSON.
+pub fn rekey_value(value: Value) -> Result<Value, NormalizeError> {
+    rekey_value_inner(value, 0)
+}
+
+fn rekey_value_inner(value: Value, depth: usize) -> Result<Value, NormalizeError> {
+    if depth > MAX_RECURSION_DEPTH {
+        return Err(NormalizeError::TooDeep(MAX_RECURSION_DEPTH));
+    }
     match value {
         Value::Object(map) => {
             let mut out = Map::with_capacity(map.len());
             for (k, v) in map {
-                let v_rekey = rekey_value(v);
+                let v_rekey = rekey_value_inner(v, depth + 1)?;
                 let alias = alias_for(&k);
                 let camel_owned = {
                     let c = snake_to_camel(&k);
@@ -114,38 +133,53 @@ pub fn rekey_value(value: Value) -> Value {
                 }
                 out.insert(k, v_rekey);
             }
-            Value::Object(out)
+            Ok(Value::Object(out))
         }
-        Value::Array(items) => Value::Array(items.into_iter().map(rekey_value).collect()),
-        other => other,
+        Value::Array(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(rekey_value_inner(item, depth + 1)?);
+            }
+            Ok(Value::Array(out))
+        }
+        other => Ok(other),
     }
 }
 
 /// Convert one Terraform `resource_changes[]` entry into an `AzureResource`.
 ///
-/// Returns `None` if the change action is not in scope (delete, no-op, read).
-pub fn change_to_resource(change: &Value) -> Option<AzureResource> {
-    let obj = change.as_object()?;
-    let resource_type = obj.get("type")?.as_str()?.to_string();
+/// Returns `Ok(None)` if the change action is not in scope (delete, no-op,
+/// read), `Err` if the entry triggers a depth-limit violation while
+/// re-keying.
+pub fn change_to_resource(change: &Value) -> Result<Option<AzureResource>, NormalizeError> {
+    let Some(obj) = change.as_object() else {
+        return Ok(None);
+    };
+    let Some(resource_type) = obj.get("type").and_then(|v| v.as_str()).map(str::to_string) else {
+        return Ok(None);
+    };
     let address = obj
         .get("address")
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let change_obj = obj.get("change")?.as_object()?;
+    let Some(change_obj) = obj.get("change").and_then(|v| v.as_object()) else {
+        return Ok(None);
+    };
 
-    let actions: Vec<String> = change_obj
-        .get("actions")?
-        .as_array()?
+    let Some(actions_arr) = change_obj.get("actions").and_then(|v| v.as_array()) else {
+        return Ok(None);
+    };
+    let actions: Vec<String> = actions_arr
         .iter()
         .filter_map(|v| v.as_str().map(String::from))
         .collect();
     if !is_in_scope_action(&actions) {
-        return None;
+        return Ok(None);
     }
 
     let after = change_obj.get("after").cloned().unwrap_or(Value::Null);
-    let properties: HashMap<String, Value> = match rekey_value(after) {
+    let properties: HashMap<String, Value> = match rekey_value(after)? {
         Value::Object(map) => map.into_iter().collect(),
         _ => HashMap::new(),
     };
@@ -170,14 +204,14 @@ pub fn change_to_resource(change: &Value) -> Option<AzureResource> {
         .unwrap_or_default()
         .to_string();
 
-    Some(AzureResource {
+    Ok(Some(AzureResource {
         resource_id: address,
         resource_type,
         name,
         resource_group,
         location,
         properties,
-    })
+    }))
 }
 
 /// Top-level: convert a parsed `terraform show -json` document into the
@@ -194,7 +228,7 @@ pub fn plan_to_resources(plan: &Value) -> Result<Vec<AzureResource>, NormalizeEr
 
     let mut out = Vec::new();
     for c in changes {
-        if let Some(r) = change_to_resource(c) {
+        if let Some(r) = change_to_resource(c)? {
             out.push(r);
         }
     }
