@@ -7,9 +7,11 @@ mod chain_defs;
 mod cli_args;
 mod cli_subactions;
 mod commands;
+mod cost_cmd;
 mod coverage_cmd;
 mod dashboard_cmd;
 mod deploy_cmd;
+mod deploy_helpers;
 mod eval_runner;
 mod explore_cmd;
 mod explore_data;
@@ -94,7 +96,9 @@ async fn main() -> Result<()> {
             cwe_ids,
             output_dir,
             apply,
-        } => deploy_cmd::deploy(&cwe_ids, &output_dir, apply)?,
+            max_cost,
+            estimate_cost,
+        } => deploy_cmd::deploy(&cwe_ids, &output_dir, apply, max_cost, estimate_cost)?,
         Commands::DeployCwe {
             cwe_id,
             output_dir,
@@ -154,11 +158,26 @@ async fn main() -> Result<()> {
                 output_dir,
                 action,
                 provider,
+                max_cost,
+                estimate_cost,
             } => {
                 if scenario_packs::find_pack(&description).is_some() {
+                    if estimate_cost || max_cost.is_some() {
+                        eprintln!(
+                            "Note: --estimate-cost / --max-cost are not yet wired through \
+scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
+                        );
+                    }
                     scenario_packs::scenario(&description, &output_dir)?;
                 } else {
-                    scenario_cmd::run(&description, &output_dir, &action, &provider)?;
+                    scenario_cmd::run(
+                        &description,
+                        &output_dir,
+                        &action,
+                        &provider,
+                        max_cost,
+                        estimate_cost,
+                    )?;
                 }
             }
         },

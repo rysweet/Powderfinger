@@ -5,9 +5,11 @@ use pf_composer::KillchainComposer;
 use pf_cwe::embedded_catalog;
 use pf_terraform::TerraformGenerator;
 use pf_terrain::planner::TerrainPlanner;
-use tracing::warn;
 
 use crate::commands::build_weakness_from_cwe;
+use crate::deploy_helpers::{
+    capture_outputs, collect_kv_names, copy_dir_recursive, purge_soft_deleted_kvs,
+};
 /// Normalize a CWE identifier: accepts "89" or "CWE-89", returns "CWE-89".
 pub(crate) fn normalize_cwe_id(raw: &str) -> String {
     let trimmed = raw.trim();
@@ -102,8 +104,14 @@ fn run_terraform_validate(dir: &str) -> Result<()> {
     Ok(())
 }
 
-/// Deploy a killchain (dry-run or real)
-pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
+/// Deploy a killchain (dry-run or real), with optional pre-flight cost gate.
+pub fn deploy(
+    cwe_ids: &[String],
+    output_dir: &str,
+    apply: bool,
+    max_cost: Option<f64>,
+    estimate_cost: bool,
+) -> Result<()> {
     use pf_deployer::Deployer;
 
     let cwe_catalog = embedded_catalog();
@@ -136,6 +144,18 @@ pub fn deploy(cwe_ids: &[String], output_dir: &str, apply: bool) -> Result<()> {
         pf_terraform::providers_tf("~> 4.0")
     };
     std::fs::write(format!("{output_dir}/providers.tf"), providers)?;
+    std::fs::write(format!("{output_dir}/main.tf"), &merged.main_tf)?;
+    if !merged.variables_tf.is_empty() {
+        std::fs::write(format!("{output_dir}/variables.tf"), &merged.variables_tf)?;
+    }
+    if !merged.outputs_tf.is_empty() {
+        std::fs::write(format!("{output_dir}/outputs.tf"), &merged.outputs_tf)?;
+    }
+
+    match crate::cost_cmd::run_gate(std::path::Path::new(output_dir), max_cost, estimate_cost)? {
+        crate::cost_cmd::GateOutcome::EstimatedOnly => return Ok(()),
+        crate::cost_cmd::GateOutcome::Proceed => {}
+    }
 
     let deployer = Deployer::new(output_dir);
     let result = if apply {
@@ -285,111 +305,6 @@ fn generate_run_id() -> u32 {
         .unwrap_or_default()
         .subsec_nanos();
     t ^ (std::process::id() << 16)
-}
-
-/// Copy a directory tree recursively.
-fn copy_dir_recursive(src: &str, dst: &str) -> Result<()> {
-    std::fs::create_dir_all(dst)?;
-    for entry in std::fs::read_dir(src)? {
-        let entry = entry?;
-        let dest_path = format!("{}/{}", dst, entry.file_name().to_string_lossy());
-        if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&entry.path().to_string_lossy(), &dest_path)?;
-        } else {
-            std::fs::copy(entry.path(), &dest_path)?;
-        }
-    }
-    Ok(())
-}
-
-/// Parse Key Vault names from terraform state so we can purge them after destroy.
-fn collect_kv_names(chain_path: &std::path::Path) -> Vec<String> {
-    let output = std::process::Command::new("terraform")
-        .current_dir(chain_path)
-        .args(["state", "list"])
-        .output();
-    let mut names = Vec::new();
-    let out = match output {
-        Ok(o) if o.status.success() => o,
-        Ok(o) => {
-            warn!(
-                "terraform state list failed: {}",
-                String::from_utf8_lossy(&o.stderr)
-            );
-            return names;
-        }
-        Err(e) => {
-            warn!("failed to run terraform state list: {e}");
-            return names;
-        }
-    };
-    let state = String::from_utf8_lossy(&out.stdout);
-    for line in state.lines() {
-        if line.contains("azurerm_key_vault.") {
-            names.extend(extract_kv_name(chain_path, line.trim()));
-        }
-    }
-    names
-}
-
-/// Extract the `name` attribute from a terraform state resource.
-fn extract_kv_name(chain_path: &std::path::Path, resource_addr: &str) -> Option<String> {
-    let show = std::process::Command::new("terraform")
-        .current_dir(chain_path)
-        .args(["state", "show", resource_addr])
-        .output();
-    let show = match show {
-        Ok(o) => o,
-        Err(e) => {
-            warn!("terraform state show {resource_addr} failed: {e}");
-            return None;
-        }
-    };
-    let detail = String::from_utf8_lossy(&show.stdout);
-    for l in detail.lines() {
-        let l = l.trim();
-        if l.starts_with("name") && l.contains('=') {
-            let n = l.split('=').nth(1)?.trim().trim_matches('"');
-            if !n.is_empty() {
-                return Some(n.to_string());
-            }
-        }
-    }
-    None
-}
-
-/// Purge soft-deleted Key Vaults to free names for reuse.
-fn purge_soft_deleted_kvs(kv_names: &[String]) {
-    for name in kv_names {
-        println!("  Purging soft-deleted Key Vault: {name}");
-        let status = std::process::Command::new("az")
-            .args(["keyvault", "purge", "--name", name, "--no-wait"])
-            .status();
-        match status {
-            Ok(s) if s.success() => println!("    Purged {name}"),
-            Ok(_) => warn!("KV purge skipped (may already be purged): {name}"),
-            Err(e) => warn!("KV purge failed for {name}: {e}"),
-        }
-    }
-}
-
-/// Capture terraform output values and write to outputs.json
-fn capture_outputs(chain_path: &std::path::Path, chain_dir: &str) -> Result<()> {
-    let output = std::process::Command::new("terraform")
-        .current_dir(chain_path)
-        .args(["output", "-json"])
-        .output()?;
-    if output.status.success() {
-        let json = String::from_utf8_lossy(&output.stdout);
-        std::fs::write(format!("{chain_dir}/outputs.json"), json.as_ref())?;
-        println!("  Outputs saved to {chain_dir}/outputs.json");
-    } else {
-        warn!(
-            "terraform output failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-    Ok(())
 }
 
 #[cfg(test)]

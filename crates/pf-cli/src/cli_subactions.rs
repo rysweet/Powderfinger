@@ -84,6 +84,12 @@ pub enum ScenarioAction {
         /// Cloud provider: azure (default) or aws
         #[arg(long, default_value = "azure")]
         provider: String,
+        /// Maximum allowed estimated monthly cost (USD). Blocks apply if exceeded.
+        #[arg(long)]
+        max_cost: Option<f64>,
+        /// Print cost estimate and exit without applying.
+        #[arg(long, default_value_t = false)]
+        estimate_cost: bool,
     },
     /// List built-in and installed external packs.
     List,

@@ -130,7 +130,7 @@ fn run_deploy(cwe_id: &str) -> Result<()> {
         .default(default_dir)
         .interact_text()?;
 
-    deploy_cmd::deploy(&[cwe_id.to_string()], &output_dir, false)
+    deploy_cmd::deploy(&[cwe_id.to_string()], &output_dir, false, None, false)
         .with_context(|| format!("deploy failed for {cwe_id}"))?;
     Ok(())
 }
