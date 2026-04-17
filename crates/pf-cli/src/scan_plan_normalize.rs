@@ -87,18 +87,18 @@ pub fn rekey_value(value: &Value) -> Value {
             let mut out = Map::new();
             for (k, v) in map {
                 let v_rekey = rekey_value(v);
-                // Always preserve original snake-case key.
-                out.insert(k.clone(), v_rekey.clone());
-                // Add alias-mapped camelCase form, if any.
-                if let Some(arm) = alias_for(k) {
-                    out.insert(arm.to_string(), v_rekey.clone());
+                let alias = alias_for(k).map(str::to_string);
+                let camel = {
+                    let c = snake_to_camel(k);
+                    (c != *k && Some(&c) != alias.as_ref()).then_some(c)
+                };
+                if let Some(a) = alias {
+                    out.insert(a, v_rekey.clone());
                 }
-                // Add mechanical camelCase form when it differs from both
-                // the original key and any alias already inserted.
-                let camel = snake_to_camel(k);
-                if camel != *k {
-                    out.entry(camel).or_insert(v_rekey);
+                if let Some(c) = camel {
+                    out.insert(c, v_rekey.clone());
                 }
+                out.insert(k.clone(), v_rekey);
             }
             Value::Object(out)
         }
@@ -131,19 +131,16 @@ pub fn change_to_resource(change: &Value) -> Option<AzureResource> {
     }
 
     let after = change_obj.get("after").cloned().unwrap_or(Value::Null);
-    let after_rekeyed = rekey_value(&after);
-
-    let mut properties: HashMap<String, Value> = HashMap::new();
-    if let Some(map) = after_rekeyed.as_object() {
-        for (k, v) in map {
-            properties.insert(k.clone(), v.clone());
-        }
-    }
+    let properties: HashMap<String, Value> = match rekey_value(&after) {
+        Value::Object(map) => map.into_iter().collect(),
+        _ => HashMap::new(),
+    };
 
     let name = properties
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or_else(|| obj.get("name").and_then(|v| v.as_str()).unwrap_or_default())
+        .or_else(|| obj.get("name").and_then(|v| v.as_str()))
+        .unwrap_or_default()
         .to_string();
 
     let resource_group = properties
