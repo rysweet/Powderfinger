@@ -14,14 +14,94 @@ env:
   RUSTFLAGS: "-Dwarnings"
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
+  RUSTC_WRAPPER: sccache
+  SCCACHE_GHA_ENABLED: "true"
 
 jobs:
-  check:
-    name: Check & Test
+  build-test:
+    name: build+test (${{ matrix.crate }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - pf-types
+          - pf-cwe
+          - pf-terrain
+          - pf-terraform
+          - pf-catalog
+          - pf-composer
+          - pf-deployer
+          - pf-validator
+          - pf-eval
+          - pf-agent
+          - pf-workflow
+          - pf-otel
+          - pf-improve
+          - pf-investigate
+          - pf-gym
+          - powderfinger
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Reclaim runner disk space
+        run: |
+          echo "=== before cleanup ==="
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          sudo apt-get clean
+          echo "=== after cleanup ==="
+          df -h /
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
+
+      - name: Cache cargo registry
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-registry-${{ runner.os }}-${{ matrix.crate }}-${{ hashFiles('**/Cargo.lock') }}-${{ hashFiles(format('crates/{0}/**/Cargo.toml', matrix.crate)) }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-${{ matrix.crate }}-${{ hashFiles('**/Cargo.lock') }}-
+            cargo-registry-${{ runner.os }}-${{ matrix.crate }}-
+            cargo-registry-${{ runner.os }}-
+
+      - name: Build
+        run: cargo build -p ${{ matrix.crate }}
+
+      - name: Test
+        run: cargo test -p ${{ matrix.crate }}
+
+      - name: sccache stats
+        run: sccache --show-stats || true
+
+      - name: Final disk usage
+        if: always()
+        run: df -h /
+
+  workspace-lint:
+    name: workspace-lint (clippy + fmt + module-size)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Reclaim runner disk space
+        run: |
+          echo "=== before cleanup ==="
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          sudo apt-get clean
+          echo "=== after cleanup ==="
+          df -h /
 
       - name: Install Rust stable
         run: |
@@ -29,33 +109,25 @@ jobs:
           rustup default stable
           rustup component add clippy rustfmt
 
-      - name: Cache cargo registry and build
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
+
+      - name: Cache cargo registry
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: cargo-${{ runner.os }}-
-
-      - name: Clean stale build artifacts
-        run: |
-          cargo clean --doc 2>/dev/null || true
-          find target -name "*.d" -mtime +7 -delete 2>/dev/null || true
-          df -h / | tail -1
-
-      - name: Check
-        run: cargo check --workspace
-
-      - name: Clippy
-        run: cargo clippy --workspace -- -D warnings
+          key: cargo-registry-${{ runner.os }}-lint-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-lint-
+            cargo-registry-${{ runner.os }}-
 
       - name: Format
         run: cargo fmt --all -- --check
 
-      - name: Test
-        run: cargo test --workspace
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Module size check
         run: |
@@ -66,6 +138,45 @@ jobs:
             find crates -name "*.rs" -exec wc -l {} + | grep -v ' total$' | sort -rn | awk '$1 > 400'
             exit 1
           fi
+
+      - name: sccache stats
+        run: sccache --show-stats || true
+
+  integration:
+    name: integration (terraform + gym + investigate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [build-test, workspace-lint]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Reclaim runner disk space
+        run: |
+          echo "=== before cleanup ==="
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          sudo apt-get clean
+          echo "=== after cleanup ==="
+          df -h /
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
+
+      - name: Cache cargo registry
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-registry-${{ runner.os }}-integration-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-integration-
+            cargo-registry-${{ runner.os }}-
 
       - name: Install Terraform
         run: |
