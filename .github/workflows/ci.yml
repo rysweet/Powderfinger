@@ -14,8 +14,6 @@ env:
   RUSTFLAGS: "-Dwarnings"
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
-  RUSTC_WRAPPER: sccache
-  SCCACHE_GHA_ENABLED: "true"
 
 jobs:
   build-test:
@@ -59,8 +57,6 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
-      - name: Set up sccache
-        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
 
       - name: Cache cargo registry
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
@@ -79,8 +75,6 @@ jobs:
       - name: Test
         run: cargo test -p ${{ matrix.crate }}
 
-      - name: sccache stats
-        run: sccache --show-stats || true
 
       - name: Final disk usage
         if: always()
@@ -108,8 +102,6 @@ jobs:
           rustup default stable
           rustup component add clippy rustfmt
 
-      - name: Set up sccache
-        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
 
       - name: Cache cargo registry
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
@@ -138,8 +130,6 @@ jobs:
             exit 1
           fi
 
-      - name: sccache stats
-        run: sccache --show-stats || true
 
   integration:
     name: integration (terraform + gym + investigate)
@@ -163,8 +153,6 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
-      - name: Set up sccache
-        uses: mozilla-actions/sccache-action@2e7f9ec7921547d4b46598398ca573513895d0bd # v0.0.5
 
       - name: Cache cargo registry
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
