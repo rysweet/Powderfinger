@@ -93,20 +93,32 @@ powderfinger pipeline <NAME> [OPTIONS]
 
 ### scenario
 
-Resolve a natural language attack scenario to CWEs and generate templates.
+Deploy a pre-built scenario **pack** or resolve a natural-language attack description into CWEs and templates.
 
 ```
-powderfinger scenario <DESCRIPTION> [OPTIONS]
+powderfinger scenario [DESCRIPTION] [OPTIONS]
+powderfinger scenario --list
 ```
 
 **Arguments:**
 
-- `DESCRIPTION` — Natural language attack description
+- `DESCRIPTION` — Either a pre-built pack name (e.g. `owasp-top10`, `nist-800-53`, `cis-benchmarks`) or a free-form natural-language attack description.
 
 **Options:**
 
-- `-o, --output-dir <DIR>` — Output directory (default: `./deploy`)
-- `-a, --action <ACTION>` — Action: `resolve` (default) or `generate`
+- `--list` — List available pre-built scenario packs and exit.
+- `-o, --output-dir <DIR>` — Output directory (default: `./deploy`).
+- `-a, --action <ACTION>` — For NL mode: `resolve` (default, print CWE mapping) or `generate` (emit Terraform).
+
+**Pre-built packs:**
+
+| Pack | CWEs | Purpose |
+|------|------|---------|
+| `owasp-top10` | 16 | OWASP Top 10 (2021) — one CWE subdir per category |
+| `nist-800-53` | 7 | NIST 800-53 control-failure CWEs |
+| `cis-benchmarks` | 7 | CIS Azure Benchmark misconfigurations |
+
+When a pack name is passed, the command writes one Terraform subdir per CWE under `<output-dir>/<pack>/<cwe-id>/`.
 
 ---
 
@@ -147,13 +159,32 @@ powderfinger investigate <SUBCOMMAND>
 |------------|-------------|
 | `run <TENANT_ID>` | Run investigation |
 | `patterns` | List available patterns |
+| `history` | List saved investigation snapshots |
+| `compare <BASELINE> <CURRENT>` | Compare two snapshots (or use `latest`) |
 
 **Run Options:**
 
-- `-p, --pattern <PATTERN>` — Workflow pattern (default: `pipeline`)
+- `-p, --pattern <PATTERN>` — Workflow pattern (default: `pipeline`; see `investigate patterns`)
 - `-s, --subscription <ID>` — Filter to specific subscription
 - `-o, --output-dir <DIR>` — Output directory (default: `./investigate`)
-- `--azure-config-dir <DIR>` — Azure CLI config directory
+- `--azure-config-dir <DIR>` — Azure CLI config directory (e.g. `~/.azure-cybergym11`)
+- `--stream` — Stream findings to stdout as they are discovered
+- `--format <FMT>` — Emit a single formatted report instead of the multi-file bundle. One of `text`, `json`, `sarif`, `html`.
+- `-O, --output <FILE>` — Destination file for `--format` (use `-` for stdout)
+- `-g, --resource-group <RG>` — Limit enumeration to one or more resource groups (repeatable)
+
+**Report formats:**
+
+- `sarif` — SARIF 2.1.0 for IDE/CI consumption (VS Code SARIF viewer, GitHub code scanning)
+- `html` — Self-contained HTML dashboard for human review
+- `json` / `text` — Machine-readable JSON or the default text summary
+
+Example:
+
+```
+powderfinger investigate run 3cd87a41-... \
+  -g rg-pftest-001 --format sarif -O findings.sarif
+```
 
 ---
 
@@ -315,3 +346,40 @@ powderfinger library <SUBCOMMAND>
 |------------|-------------|
 | `list` | List available library templates |
 | `deploy` | Deploy a library template |
+
+---
+
+### explore
+
+Interactive terminal browser for the CWE catalog. Pick a category, drill into specific CWEs, inspect their metadata, and optionally deploy a Terraform template — without leaving the terminal.
+
+```
+powderfinger explore
+```
+
+**Navigation:**
+
+1. Top-level menu: weakness families (Injection, Auth, Crypto, ...) plus curated sets (OWASP Top 10, MITRE Top 25).
+2. CWE list: filter-as-you-type; shows severity and whether a terrain rule exists.
+3. Detail view: CWE description, ATT&CK mapping, Azure resource plan summary.
+4. Action menu: generate Terraform, add to a composition, or go back.
+
+Requires an interactive terminal. Powered by `dialoguer` — arrow keys + Enter.
+
+---
+
+### cwe-coverage
+
+Print a coverage report across the four Powderfinger tiers (catalog, terrain, scanner, agent) for every CWE.
+
+```
+powderfinger cwe-coverage [OPTIONS]
+```
+
+**Options:**
+
+- `-f, --format <FMT>` — `table` (default, coloured summary) or `json` (machine-readable)
+
+Useful for auditing gaps between catalog, terraform-deployable CWEs, and statically-detectable CWEs.
+
+---

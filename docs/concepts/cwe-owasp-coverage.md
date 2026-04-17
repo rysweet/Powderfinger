@@ -18,7 +18,7 @@ The `pf-cwe` crate maintains a knowledge graph of **959 CWEs** — the full MITR
 |------|-------|-------------|
 | Catalog | 959 | Full MITRE CWE Research Concepts — metadata, hierarchy, categories |
 | Terrain | 223 | Azure resource planning rules for Terraform deployment |
-| Scanner | 80 | Static property-based detection rules (14 resource domains) |
+| Scanner | 230 | Static property-based detection rules (20 resource domains) |
 | Agent | 23+ | LLM-detectable via investigation agents |
 
 ### Terrain Coverage
@@ -30,11 +30,14 @@ Of the 959 CWEs in the knowledge graph, **223** have direct terrain rules that m
 
 ### Static Scanner Coverage
 
-The investigation system includes **80 CWE-specific scanner rules** across **14 resource domains**:
+The investigation system includes **230 CWE-specific scanner rules** across **20 resource domains**:
 
-- SQL, Storage, Network, Identity, Crypto
-- Containers, API Management, Messaging, Monitoring
-- Key Vault, Cosmos DB, Web Apps, Caching, IAM
+- Core: SQL, Storage, Network, Identity, Crypto
+- Platform: Containers, API Management, Messaging, Monitoring, Key Vault
+- Data: Cosmos DB, Web Apps, Caching, IAM, Logic Apps, AKS
+- Gap modules (`scanner_rules_gap1`–`gap6`) close the terrain↔scanner coverage gap for an additional 134 CWEs.
+
+Run `powderfinger cwe-coverage` for a live, authoritative coverage snapshot across all four tiers.
 
 ## OWASP Top 10:2025
 

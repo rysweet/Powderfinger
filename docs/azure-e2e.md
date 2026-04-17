@@ -1,6 +1,6 @@
 # Real Azure end-to-end harness
 
-The script at [`tests/azure-e2e/run.sh`](../tests/azure-e2e/run.sh) exercises
+The script at [`tests/azure-e2e/run.sh`](https://github.com/cloud-ecosystem-security/Powderfinger/blob/main/tests/azure-e2e/run.sh) exercises
 Powderfinger against a live Azure subscription:
 
 1. Generate Terraform for a CWE template (`powderfinger deploy-cwe`).

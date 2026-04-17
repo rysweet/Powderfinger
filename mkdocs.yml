@@ -45,6 +45,7 @@ nav:
     - Set Up OTEL: howto/setup-otel.md
     - Use Recipes: howto/use-recipes.md
     - Remediation Verification Loop: howto/remediation-verify.md
+    - Azure End-to-End Testing: azure-e2e.md
   - Reference:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
