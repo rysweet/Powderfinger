@@ -183,27 +183,6 @@ pub fn app_insights(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
     block
 }
 
-pub fn service_principal(name: &str, misconfigs: &[Misconfiguration]) -> HclBlock {
-    let app = HclBlock::resource("azuread_application", &format!("{name}_app"))
-        .attr_str("display_name", name);
-    let mut sp = HclBlock::resource("azuread_service_principal", "vulnerable").attr_ref(
-        "client_id",
-        &format!("azuread_application.{name}_app.client_id"),
-    );
-
-    if let Some(mc) = has_misconfig(misconfigs, "account_enabled") {
-        sp = sp
-            .comment(&misconfig_comment(mc))
-            .attr_bool("account_enabled", true);
-    } else {
-        sp = sp.attr_bool("account_enabled", true);
-    }
-    // Return app first, then SP (order matters for dependencies)
-    // Caller should handle this as two blocks
-    let _ = app; // We return both via the generator
-    sp
-}
-
 pub fn service_principal_with_app(name: &str, misconfigs: &[Misconfiguration]) -> Vec<HclBlock> {
     let app = HclBlock::resource("azuread_application", &format!("{name}_app"))
         .attr_str("display_name", name);
