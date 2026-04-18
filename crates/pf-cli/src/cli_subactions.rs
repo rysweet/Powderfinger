@@ -226,6 +226,11 @@ pub enum InvestigateAction {
         /// Filter enumeration to one or more resource groups (repeatable)
         #[arg(short = 'g', long = "resource-group")]
         resource_group: Vec<String>,
+        /// Substitute fabricated sample resources when az CLI is unavailable
+        /// or returns no resources. Use only for tutorials/CI — produces
+        /// SYNTHETIC findings unrelated to your tenant.
+        #[arg(long)]
+        demo: bool,
     },
     /// List available investigation patterns
     Patterns,

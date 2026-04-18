@@ -10,9 +10,25 @@ pub struct ArmClient {
 
 impl ArmClient {
     pub fn new(endpoint: impl Into<String>) -> Self {
+        // See pf-shift-left::build_default_http_client — a silent fallback to
+        // `Client::new()` would defeat DEFAULT_HTTP_TIMEOUT and reintroduce
+        // unbounded ARM call latency.
+        let http = reqwest::Client::builder()
+            .timeout(crate::DEFAULT_HTTP_TIMEOUT)
+            .connect_timeout(std::time::Duration::from_secs(10))
+            .build()
+            .expect("reqwest client builder with fixed timeouts must succeed");
         Self {
             endpoint: endpoint.into(),
-            http: reqwest::Client::new(),
+            http,
+        }
+    }
+
+    /// Construct an ArmClient that reuses a pre-built (timed) HTTP client.
+    pub fn with_client(endpoint: impl Into<String>, http: reqwest::Client) -> Self {
+        Self {
+            endpoint: endpoint.into(),
+            http,
         }
     }
 

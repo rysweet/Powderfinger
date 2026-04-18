@@ -50,7 +50,7 @@ pub async fn run_investigation(
     // 2. Azure resource enumeration (multi-subscription aware)
     let resources = if az_available {
         let subscriptions = resolve_subscriptions(config, az_config).await;
-        let raw = enumerate_across_subscriptions(az_config, &subscriptions).await;
+        let raw = enumerate_across_subscriptions(az_config, &subscriptions, config.demo_mode).await;
         if let Some(rgs) = &config.resource_group_filter {
             let lowered: Vec<String> = rgs.iter().map(|s| s.to_lowercase()).collect();
             let before = raw.len();
@@ -72,9 +72,17 @@ pub async fn run_investigation(
         } else {
             raw
         }
-    } else {
-        tracing::info!("Azure CLI not available — using sample resources");
+    } else if config.demo_mode {
+        tracing::warn!(
+            "Azure CLI not available — demo_mode=true, using SYNTHETIC sample resources"
+        );
         sample_resources()
+    } else {
+        tracing::error!(
+            "Azure CLI not available and demo_mode=false — investigation will produce \
+             no findings. Authenticate with `az login` or pass --demo for tutorial mode."
+        );
+        Vec::new()
     };
 
     // 2b. Enrich scannable resources with properties

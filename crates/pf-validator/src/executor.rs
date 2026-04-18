@@ -4,6 +4,7 @@ use std::process::Command;
 use tracing::{info, warn};
 
 use crate::checkers;
+use crate::cmd_timeout::{DEFAULT_CMD_TIMEOUT, output_with_timeout};
 use crate::probes::{Probe, ProbeKind, ProbeResult};
 
 /// Context for executing probes against a deployed chain.
@@ -161,10 +162,9 @@ fn execute_cli_check(probe: &Probe, ctx: &ExecutionContext) -> ProbeResult {
                     format!("Rejected unsafe characters: {safe_preview}"),
                 );
             }
-            let output = Command::new(program)
-                .args(&parts[1..])
-                .current_dir(&ctx.chain_dir)
-                .output();
+            let mut command = Command::new(program);
+            command.args(&parts[1..]).current_dir(&ctx.chain_dir);
+            let output = output_with_timeout(command, DEFAULT_CMD_TIMEOUT);
             match output {
                 Ok(o) if o.status.success() => {
                     let stdout = String::from_utf8_lossy(&o.stdout).to_string();
@@ -226,7 +226,9 @@ fn execute_custom(probe: &Probe, ctx: &ExecutionContext) -> ProbeResult {
 
 /// Run an `az` CLI command and return stdout.
 pub(crate) fn az_query(args: &[&str]) -> Option<String> {
-    let output = Command::new("az").args(args).output();
+    let mut cmd = Command::new("az");
+    cmd.args(args);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT);
     match output {
         Ok(o) if o.status.success() => Some(String::from_utf8_lossy(&o.stdout).trim().to_string()),
         Ok(o) => {
@@ -235,7 +237,7 @@ pub(crate) fn az_query(args: &[&str]) -> Option<String> {
             None
         }
         Err(e) => {
-            warn!("az not available: {e}");
+            warn!("az not available or timed out: {e}");
             None
         }
     }
@@ -243,10 +245,9 @@ pub(crate) fn az_query(args: &[&str]) -> Option<String> {
 
 /// Get a terraform output value. Logs failures for diagnostics.
 pub(crate) fn tf_output(chain_dir: &str, key: &str) -> Option<String> {
-    let output = Command::new("terraform")
-        .current_dir(chain_dir)
-        .args(["output", "-raw", key])
-        .output();
+    let mut cmd = Command::new("terraform");
+    cmd.current_dir(chain_dir).args(["output", "-raw", key]);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT);
     match output {
         Ok(o) if o.status.success() => {
             let val = String::from_utf8_lossy(&o.stdout).trim().to_string();
@@ -258,7 +259,7 @@ pub(crate) fn tf_output(chain_dir: &str, key: &str) -> Option<String> {
             None
         }
         Err(e) => {
-            warn!("terraform not available for output {key}: {e}");
+            warn!("terraform not available or timed out for output {key}: {e}");
             None
         }
     }
@@ -266,10 +267,9 @@ pub(crate) fn tf_output(chain_dir: &str, key: &str) -> Option<String> {
 
 /// Detect resource group name from terraform state. Logs failures for diagnostics.
 fn detect_rg_from_state(chain_dir: &str) -> Option<String> {
-    let output = Command::new("terraform")
-        .current_dir(chain_dir)
-        .args(["state", "list"])
-        .output();
+    let mut cmd = Command::new("terraform");
+    cmd.current_dir(chain_dir).args(["state", "list"]);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT);
     match output {
         Ok(o) if o.status.success() => {
             let stdout = String::from_utf8_lossy(&o.stdout);
@@ -287,7 +287,7 @@ fn detect_rg_from_state(chain_dir: &str) -> Option<String> {
             None
         }
         Err(e) => {
-            warn!("terraform not available for state list: {e}");
+            warn!("terraform not available or timed out for state list: {e}");
             None
         }
     }
@@ -295,10 +295,10 @@ fn detect_rg_from_state(chain_dir: &str) -> Option<String> {
 
 /// Extract an attribute from a terraform state resource.
 fn extract_tf_attr(chain_dir: &str, resource_addr: &str, attr: &str) -> Option<String> {
-    let output = Command::new("terraform")
-        .current_dir(chain_dir)
-        .args(["state", "show", resource_addr])
-        .output();
+    let mut cmd = Command::new("terraform");
+    cmd.current_dir(chain_dir)
+        .args(["state", "show", resource_addr]);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT);
     let output = match output {
         Ok(o) => o,
         Err(e) => {

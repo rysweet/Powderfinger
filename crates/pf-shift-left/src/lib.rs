@@ -15,6 +15,24 @@ pub use error::ShiftLeftError;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
+
+/// Default timeout for outbound HTTP calls (ARM, Defender) made by the
+/// shift-left server. Bounds tail latency so a hung Azure endpoint cannot
+/// stall request handlers indefinitely.
+pub const DEFAULT_HTTP_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+fn build_default_http_client() -> reqwest::Client {
+    // The fixed-timeout configuration above cannot fail at runtime; a panic
+    // here surfaces a build-environment bug instead of silently degrading to
+    // an unbounded `Client::new()` that would defeat DEFAULT_HTTP_TIMEOUT.
+    reqwest::Client::builder()
+        .timeout(DEFAULT_HTTP_TIMEOUT)
+        .connect_timeout(DEFAULT_HTTP_CONNECT_TIMEOUT)
+        .build()
+        .expect("reqwest client builder with fixed timeouts must succeed")
+}
 
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +71,7 @@ impl AppState {
     pub fn new(cfg: Config) -> Self {
         Self {
             cfg: Arc::new(cfg),
-            http: reqwest::Client::new(),
+            http: build_default_http_client(),
             token: Arc::new(auth::TokenProvider::new()),
             scanner: Arc::new(pf_investigate::scanner::StaticScanner::new()),
             metrics: Arc::new(metrics::Metrics::new()),

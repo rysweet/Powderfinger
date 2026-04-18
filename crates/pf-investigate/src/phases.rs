@@ -93,11 +93,32 @@ pub fn run_triage(all_agent_results: &[AgentResult]) -> Vec<MergedFinding> {
     merge_findings_with_consensus(all_agent_results, &config)
 }
 
+/// Maximum number of prior findings included in deep-dive context.
+/// Bounded to keep the LLM prompt within reasonable token budgets;
+/// findings are pre-sorted by consensus confidence so the most-trusted
+/// items are kept.
+pub const DEEP_DIVE_CONTEXT_MAX_FINDINGS: usize = 20;
+
+/// Maximum characters of evidence retained per finding in the deep-dive
+/// context summary. Truncation keeps the aggregate prompt size predictable.
+pub const DEEP_DIVE_CONTEXT_EVIDENCE_CHARS: usize = 200;
+
 /// Build a context supplement for deep-dive agents from prior findings.
 pub fn findings_as_context(findings: &[MergedFinding]) -> String {
     let mut ctx = String::from("Prior investigation findings:\n\n");
-    for (i, f) in findings.iter().take(20).enumerate() {
-        let evidence: String = f.finding.evidence.chars().take(200).collect();
+    let total = findings.len();
+    let shown = total.min(DEEP_DIVE_CONTEXT_MAX_FINDINGS);
+    for (i, f) in findings
+        .iter()
+        .take(DEEP_DIVE_CONTEXT_MAX_FINDINGS)
+        .enumerate()
+    {
+        let evidence: String = f
+            .finding
+            .evidence
+            .chars()
+            .take(DEEP_DIVE_CONTEXT_EVIDENCE_CHARS)
+            .collect();
         ctx.push_str(&format!(
             "{}. [{:?}] {} — {} (confidence: {:.0}%, {} agents agree)\n   Resource: {}\n   Evidence: {}\n\n",
             i + 1,
@@ -108,6 +129,12 @@ pub fn findings_as_context(findings: &[MergedFinding]) -> String {
             f.consensus_count,
             f.finding.resource_id,
             evidence,
+        ));
+    }
+    if total > shown {
+        ctx.push_str(&format!(
+            "(+ {} additional finding(s) omitted to bound context size)\n",
+            total - shown
         ));
     }
     ctx
@@ -126,85 +153,9 @@ pub fn needs_cross_validation(findings: &[MergedFinding]) -> Vec<&MergedFinding>
         .collect()
 }
 
-/// Convergence tracker for iterative investigation passes.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ConvergenceTracker {
-    pub passes: Vec<PassMetrics>,
-}
-
-/// Metrics for a single investigation pass.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PassMetrics {
-    pub pass_number: usize,
-    pub finding_count: usize,
-    pub avg_confidence: f64,
-    pub avg_consensus: f64,
-    pub new_findings: usize,
-    pub resolved_findings: usize,
-}
-
-impl ConvergenceTracker {
-    pub fn new() -> Self {
-        Self { passes: Vec::new() }
-    }
-
-    /// Record metrics from a triage pass.
-    pub fn record_pass(&mut self, triaged: &[MergedFinding], prev_keys: &[String]) {
-        let current_keys = Self::finding_keys(triaged);
-        let new_count = current_keys
-            .iter()
-            .filter(|k| !prev_keys.contains(k))
-            .count();
-        let resolved = prev_keys
-            .iter()
-            .filter(|k| !current_keys.contains(k))
-            .count();
-        let (avg_conf, avg_cons) = if triaged.is_empty() {
-            (0.0, 0.0)
-        } else {
-            let n = triaged.len() as f64;
-            (
-                triaged.iter().map(|f| f.consensus_confidence).sum::<f64>() / n,
-                triaged
-                    .iter()
-                    .map(|f| f.consensus_count as f64)
-                    .sum::<f64>()
-                    / n,
-            )
-        };
-        self.passes.push(PassMetrics {
-            pass_number: self.passes.len(),
-            finding_count: triaged.len(),
-            avg_confidence: avg_conf,
-            avg_consensus: avg_cons,
-            new_findings: new_count,
-            resolved_findings: resolved,
-        });
-    }
-
-    /// Check if findings have converged (no change in last pass).
-    pub fn has_converged(&self) -> bool {
-        self.passes.len() >= 2
-            && self
-                .passes
-                .last()
-                .is_some_and(|p| p.new_findings == 0 && p.resolved_findings == 0)
-    }
-
-    /// Extract finding keys for tracking across passes.
-    pub fn finding_keys(triaged: &[MergedFinding]) -> Vec<String> {
-        triaged
-            .iter()
-            .map(|f| format!("{}::{}", f.finding.cwe_id, f.finding.resource_id))
-            .collect()
-    }
-}
-
-impl Default for ConvergenceTracker {
-    fn default() -> Self {
-        Self::new()
-    }
-}
+// Convergence tracking lives in the sibling `convergence` module. Re-exported
+// here for backward compatibility with existing imports.
+pub use crate::convergence::{ConvergenceTracker, PassMetrics};
 
 #[cfg(test)]
 mod tests {
@@ -334,44 +285,5 @@ mod tests {
         let parsed: PipelineResult = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.total_findings_raw, 100);
         assert_eq!(parsed.total_findings_deduped, 50);
-    }
-
-    #[test]
-    fn test_convergence_tracker_basic() {
-        let mut tracker = ConvergenceTracker::new();
-        assert!(!tracker.has_converged());
-        let pass1 = vec![make_merged("CWE-89", Severity::High, 0.8, 2)];
-        tracker.record_pass(&pass1, &[]);
-        assert!(!tracker.has_converged()); // Only 1 pass
-        let keys = ConvergenceTracker::finding_keys(&pass1);
-        tracker.record_pass(&pass1, &keys);
-        assert!(tracker.has_converged()); // Same findings = converged
-    }
-
-    #[test]
-    fn test_convergence_tracker_not_converged() {
-        let mut tracker = ConvergenceTracker::new();
-        let pass1 = vec![make_merged("CWE-89", Severity::High, 0.8, 2)];
-        tracker.record_pass(&pass1, &[]);
-        let keys1 = ConvergenceTracker::finding_keys(&pass1);
-        let pass2 = vec![
-            make_merged("CWE-89", Severity::High, 0.9, 3),
-            make_merged("CWE-79", Severity::Medium, 0.7, 1),
-        ];
-        tracker.record_pass(&pass2, &keys1);
-        assert!(!tracker.has_converged()); // New finding appeared
-    }
-
-    #[test]
-    fn test_convergence_metrics() {
-        let mut tracker = ConvergenceTracker::new();
-        let pass1 = vec![
-            make_merged("CWE-89", Severity::High, 0.8, 2),
-            make_merged("CWE-79", Severity::Medium, 0.6, 1),
-        ];
-        tracker.record_pass(&pass1, &[]);
-        assert_eq!(tracker.passes[0].finding_count, 2);
-        assert_eq!(tracker.passes[0].new_findings, 2);
-        assert!((tracker.passes[0].avg_confidence - 0.7).abs() < 0.01);
     }
 }
