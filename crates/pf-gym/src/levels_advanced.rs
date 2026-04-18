@@ -115,13 +115,15 @@ pub fn eval_d11() -> DetectionLevelResult {
 
     let history = match RunHistory::load(HISTORY_PATH) {
         Ok(h) => h,
-        Err(_) => {
+        Err(e) => {
             return DetectionLevelResult {
                 level: DetectionLevel::D11,
                 passed: false,
                 score: empty_score(),
                 target: "No regression between runs".into(),
-                actual: "no gym history found — run 'gym all' twice to populate".into(),
+                actual: format!(
+                    "gym history unavailable ({e}) — run 'gym all' twice to populate"
+                ),
             };
         }
     };
@@ -170,13 +172,13 @@ pub fn eval_d12() -> DetectionLevelResult {
 
     let history = match RunHistory::load(HISTORY_PATH) {
         Ok(h) => h,
-        Err(_) => {
+        Err(e) => {
             return DetectionLevelResult {
                 level: DetectionLevel::D12,
                 passed: false,
                 score: empty_score(),
                 target: "Consistent over 5+ runs".into(),
-                actual: "no gym history found".into(),
+                actual: format!("gym history unavailable ({e})"),
             };
         }
     };
