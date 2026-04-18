@@ -12,6 +12,7 @@ members = [
     "crates/pf-eval",
     "crates/pf-gym",
     "crates/pf-otel",
+    "crates/pf-prompts",
     "crates/pf-agent",
     "crates/pf-workflow",
     "crates/pf-investigate",
@@ -62,6 +63,7 @@ pf-catalog = { path = "crates/pf-catalog" }
 pf-eval = { path = "crates/pf-eval" }
 pf-gym = { path = "crates/pf-gym" }
 pf-otel = { path = "crates/pf-otel" }
+pf-prompts = { path = "crates/pf-prompts" }
 pf-agent = { path = "crates/pf-agent" }
 pf-workflow = { path = "crates/pf-workflow" }
 pf-investigate = { path = "crates/pf-investigate" }

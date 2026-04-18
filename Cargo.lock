@@ -1743,6 +1743,7 @@ dependencies = [
  "async-trait",
  "pf-cwe",
  "pf-otel",
+ "pf-prompts",
  "pf-types",
  "rustyclawd-core",
  "serde",
@@ -1792,6 +1793,7 @@ dependencies = [
  "pf-improve",
  "pf-investigate",
  "pf-otel",
+ "pf-prompts",
  "pf-rule-scaffold",
  "pf-shift-left",
  "pf-terraform",
@@ -1955,6 +1957,10 @@ dependencies = [
  "tracing-opentelemetry",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "pf-prompts"
+version = "0.1.0"
 
 [[package]]
 name = "pf-rule-scaffold"
@@ -2633,7 +2639,6 @@ checksum = "b39cdef0fa800fc44525c84ccb54a029961a8215f9619753635a9c0d2538d46d"
 [[package]]
 name = "rustyclawd-core"
 version = "0.1.1"
-source = "git+https://github.com/rysweet/rustyclawd.git?rev=43ebaa1#43ebaa1c1b18a5630c53f0519989a2bacd42ef62"
 dependencies = [
  "anyhow",
  "async-trait",
