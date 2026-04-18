@@ -1,6 +1,15 @@
 //! CLI handlers for the `dashboard` subcommand (OTEL observability).
+//!
+//! All `docker compose` invocations are wrapped in
+//! [`pf_validator::cmd_timeout::output_with_timeout`] so a hung docker daemon
+//! (unreachable socket, frozen plugin) cannot stall the CLI indefinitely.
 
 use anyhow::Result;
+use pf_validator::cmd_timeout::{DEFAULT_CMD_TIMEOUT, output_with_timeout};
+use std::time::Duration;
+
+/// Docker compose `up -d` may pull images on first run; allow extra headroom.
+const DOCKER_UP_TIMEOUT: Duration = Duration::from_secs(300);
 
 /// Start the OTEL dashboard (Jaeger + Grafana via docker-compose).
 pub fn up() -> Result<()> {
@@ -12,9 +21,10 @@ pub fn up() -> Result<()> {
     }
 
     println!("Starting OTEL dashboard...");
-    let status = std::process::Command::new("docker")
-        .args(["compose", "-f", compose_path, "up", "-d"])
-        .status()?;
+    let mut cmd = std::process::Command::new("docker");
+    cmd.args(["compose", "-f", compose_path, "up", "-d"]);
+    let output = output_with_timeout(cmd, DOCKER_UP_TIMEOUT)?;
+    let status = output.status;
 
     if status.success() {
         println!("\n╔══ Dashboard Running ══╗");
@@ -32,9 +42,10 @@ pub fn up() -> Result<()> {
 /// Stop the OTEL dashboard.
 pub fn down() -> Result<()> {
     let compose_path = "docker/otel-dashboard.yaml";
-    let status = std::process::Command::new("docker")
-        .args(["compose", "-f", compose_path, "down"])
-        .status()?;
+    let mut cmd = std::process::Command::new("docker");
+    cmd.args(["compose", "-f", compose_path, "down"]);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT)?;
+    let status = output.status;
     if status.success() {
         println!("Dashboard stopped.");
     } else {
@@ -50,9 +61,9 @@ pub fn status() -> Result<()> {
         println!("Dashboard not configured. Run `powderfinger dashboard up` first.");
         return Ok(());
     }
-    let output = std::process::Command::new("docker")
-        .args(["compose", "-f", compose_path, "ps", "--format", "table"])
-        .output()?;
+    let mut cmd = std::process::Command::new("docker");
+    cmd.args(["compose", "-f", compose_path, "ps", "--format", "table"]);
+    let output = output_with_timeout(cmd, DEFAULT_CMD_TIMEOUT)?;
     println!("{}", String::from_utf8_lossy(&output.stdout));
     Ok(())
 }

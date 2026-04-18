@@ -220,11 +220,24 @@ pub(crate) fn select_specialists(
         .map(String::from)
         .collect();
     if available.is_empty() {
-        cards.iter().take(3).map(|c| c.name.clone()).collect()
+        tracing::warn!(
+            cwe_count = cwes.len(),
+            fallback = FALLBACK_SPECIALIST_COUNT,
+            "no CWE-matched specialists found; falling back to first {FALLBACK_SPECIALIST_COUNT} agent cards"
+        );
+        cards
+            .iter()
+            .take(FALLBACK_SPECIALIST_COUNT)
+            .map(|c| c.name.clone())
+            .collect()
     } else {
         available
     }
 }
+
+/// Number of generic agent cards to fall back to when no CWE-matched
+/// specialist is available. Kept small to avoid blowing up the swarm budget.
+const FALLBACK_SPECIALIST_COUNT: usize = 3;
 
 /// Select debate agents for cross-validation (pro, con, synthesizer).
 ///

@@ -71,7 +71,8 @@ All artefacts land under `tests/azure-e2e/out/<cwe>-<timestamp>/`:
 For each supported CWE the script looks in the investigation report for either:
 
 1. a finding whose `cwe_id` field matches the target CWE and whose
-   `resource_id` lives in the RG we just created, **or**
+   `resource_id` lives in the resource group provisioned by this harness,
+   **or**
 2. a finding in that RG whose `evidence` string contains the rule marker
    for the CWE (e.g. `retentionInDays` for CWE-532).
 

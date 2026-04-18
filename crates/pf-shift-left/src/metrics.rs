@@ -80,7 +80,16 @@ impl Metrics {
         let encoder = prometheus::TextEncoder::new();
         let mfs = self.registry.gather();
         let mut buf = Vec::new();
-        encoder.encode(&mfs, &mut buf).ok();
-        String::from_utf8(buf).unwrap_or_default()
+        if let Err(e) = encoder.encode(&mfs, &mut buf) {
+            tracing::warn!("prometheus encode failed: {e}");
+            return String::new();
+        }
+        match String::from_utf8(buf) {
+            Ok(s) => s,
+            Err(e) => {
+                tracing::warn!("prometheus output was not valid UTF-8: {e}");
+                String::new()
+            }
+        }
     }
 }
