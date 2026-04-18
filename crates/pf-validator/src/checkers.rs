@@ -253,12 +253,5 @@ pub fn check_resource_group_resources(probe: &Probe, rg: &str) -> ProbeResult {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_resolve_webapp_url_no_rg() {
-        let ctx = ExecutionContext::new("/tmp/test");
-        assert!(resolve_webapp_url(&ctx, None).is_none());
-    }
-}
+#[path = "checkers_tests.rs"]
+mod tests;

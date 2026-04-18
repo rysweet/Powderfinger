@@ -14,6 +14,7 @@ pub mod reference_matching;
 pub mod scoring;
 pub mod template_validation;
 pub(crate) mod terraform_check;
+mod test_mocks;
 mod validator;
 
 pub use executor::{ExecutionContext, execute_probes};
