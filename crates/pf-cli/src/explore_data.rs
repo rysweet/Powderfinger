@@ -72,12 +72,21 @@ pub fn cwes_for_keyword<'a>(catalog: &'a CweCatalog, keyword: &str) -> Vec<&'a C
     out
 }
 
-/// Resolve the ordered OWASP Top 10 entries. Missing IDs are silently skipped.
+/// Resolve the ordered OWASP Top 10 entries. Missing IDs trigger a stderr
+/// warning so a stale or incomplete catalog is visible to the operator
+/// (the OWASP Top 10 is a fixed canonical set; missing entries are bugs).
 pub fn owasp_top_10_entries(catalog: &CweCatalog) -> Vec<&CweEntry> {
-    OWASP_TOP_10
-        .iter()
-        .filter_map(|id| catalog.get(id))
-        .collect()
+    let mut resolved = Vec::with_capacity(OWASP_TOP_10.len());
+    for id in OWASP_TOP_10 {
+        match catalog.get(id) {
+            Some(entry) => resolved.push(entry),
+            None => eprintln!(
+                "warning: OWASP Top 10 entry {id} missing from CWE catalog \
+                 — catalog may be incomplete or stale"
+            ),
+        }
+    }
+    resolved
 }
 
 /// Format a list row for a CWE, marking entries without a terrain rule.
