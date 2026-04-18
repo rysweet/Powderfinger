@@ -54,6 +54,7 @@ nav:
     - Cost Governance & --max-cost Gate: howto/cost-governance.md
     - Nightly Canary CI: howto/canary-ci.md
     - CI Troubleshooting: howto/ci-troubleshooting.md
+    - Testing Exploit Executor: howto/testing-exploit-executor.md
     - Install Scenario Pack: howto/install-scenario-pack.md
     - Authoring New Rules (rule new): howto/authoring-rules.md
     - Semantic CWE Search: howto/semantic-cwe-search.md

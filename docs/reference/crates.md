@@ -103,6 +103,8 @@ Validates deployed infrastructure with exploit probes.
 - Scoring with precision/recall/F1
 - HTTP probe tests use an unbounded loopback server pattern — see
   [CI troubleshooting § HTTP probe tests](../howto/ci-troubleshooting.md#debugging-pf-validator-http-probe-tests)
+- Exploit executor with ≥70% test coverage across four sibling test files
+  (see [Testing Exploit Executor](../howto/testing-exploit-executor.md))
 
 ### pf-eval
 
