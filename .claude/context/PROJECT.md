@@ -10,7 +10,7 @@ Replace the sections below with information about your project.
 
 ---
 
-## Project: issue-157-workstream-b-implement-pr-time-iac-time-shift-left
+## Project: p2
 
 ## Overview
 

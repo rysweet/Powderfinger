@@ -101,6 +101,8 @@ Validates deployed infrastructure with exploit probes.
 - Probe catalog: HTTP, DNS, credential, RBAC probes
 - Plan analysis against Terraform state
 - Scoring with precision/recall/F1
+- HTTP probe tests use an unbounded loopback server pattern — see
+  [CI troubleshooting § HTTP probe tests](../howto/ci-troubleshooting.md#debugging-pf-validator-http-probe-tests)
 
 ### pf-eval
 
