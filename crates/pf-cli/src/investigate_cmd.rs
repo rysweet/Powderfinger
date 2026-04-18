@@ -21,9 +21,11 @@ pub async fn run(
     format: Option<&str>,
     output: Option<&str>,
     resource_groups: &[String],
+    demo: bool,
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
+    config.demo_mode = demo;
     if let Some(sub) = subscription {
         config.subscription_filter = Some(vec![sub.to_string()]);
     }
@@ -49,6 +51,9 @@ pub async fn run(
     println!("║ Output:       {output_dir}");
     if stream {
         println!("║ Streaming:    enabled");
+    }
+    if demo {
+        println!("║ ⚠ DEMO MODE:  fabricated sample resources may be used");
     }
     println!("╚════════════════════════════════╝\n");
 

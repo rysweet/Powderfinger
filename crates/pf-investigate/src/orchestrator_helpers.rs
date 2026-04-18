@@ -47,16 +47,27 @@ pub async fn enumerate_all_subscriptions(config_dir: Option<&str>) -> Vec<String
     }
 }
 /// Enumerate resources across multiple subscriptions, merging results.
+///
+/// When all subscriptions yield zero resources (or none are provided and the
+/// single-subscription enumeration fails), the behaviour depends on
+/// `demo_mode`:
+/// * `demo_mode = false` (default): returns an empty `Vec` and logs an
+///   error. Downstream scanning produces no findings — accurate for a tenant
+///   that genuinely has nothing to report.
+/// * `demo_mode = true`: returns [`sample_resources`] so users running
+///   tutorials/demos see realistic findings without a live Azure tenant.
 pub(crate) async fn enumerate_across_subscriptions(
     az_config: Option<&str>,
     subscriptions: &[String],
+    demo_mode: bool,
 ) -> Vec<AzureResource> {
     if subscriptions.is_empty() {
         return match enumerate_azure_resources(az_config, None).await {
-            Ok(r) => r,
+            Ok(r) if !r.is_empty() => r,
+            Ok(_) => empty_or_demo(demo_mode, "Azure enumeration returned 0 resources"),
             Err(e) => {
-                tracing::warn!(error = %e, "Azure enumeration failed, falling back to samples");
-                sample_resources()
+                tracing::error!(error = %e, "Azure enumeration failed");
+                empty_or_demo(demo_mode, "Azure enumeration failed")
             }
         };
     }
@@ -74,10 +85,30 @@ pub(crate) async fn enumerate_across_subscriptions(
         }
     }
     if all.is_empty() {
-        tracing::warn!("No resources found across subscriptions, falling back to samples");
-        sample_resources()
+        empty_or_demo(demo_mode, "No resources found across subscriptions")
     } else {
         all
+    }
+}
+
+/// Helper: route an empty enumeration result to either a clear log + empty
+/// vec, or to fabricated samples when the user opted into demo mode.
+fn empty_or_demo(demo_mode: bool, reason: &str) -> Vec<AzureResource> {
+    if demo_mode {
+        tracing::warn!(
+            reason,
+            "demo_mode=true — substituting fabricated sample resources. \
+             Findings produced from this run are SYNTHETIC and do not reflect \
+             real resources in your tenant."
+        );
+        sample_resources()
+    } else {
+        tracing::error!(
+            reason,
+            "Returning empty resource set. Pass --demo to substitute sample \
+             resources for tutorials/CI."
+        );
+        Vec::new()
     }
 }
 
@@ -267,90 +298,9 @@ pub(crate) fn findings_to_agent_result(agent_name: &str, findings: &[Finding]) -
     }
 }
 
-/// Sample Azure resources for demo/testing when az CLI is unavailable.
-///
-/// Returns six resources with properties that trigger common scanner rules.
-pub(crate) fn sample_resources() -> Vec<AzureResource> {
-    vec![
-        azure_resource(
-            "demostorage",
-            "Microsoft.Storage/storageAccounts",
-            HashMap::from([
-                ("allowBlobPublicAccess".into(), serde_json::json!(true)),
-                ("supportsHttpsTrafficOnly".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demosql",
-            "Microsoft.Sql/servers",
-            HashMap::from([
-                ("minimalTlsVersion".into(), serde_json::json!("1.0")),
-                ("publicNetworkAccess".into(), serde_json::json!("Enabled")),
-            ]),
-        ),
-        azure_resource(
-            "demowebapp",
-            "Microsoft.Web/sites",
-            HashMap::from([
-                ("httpsOnly".into(), serde_json::json!(false)),
-                ("clientCertEnabled".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demokv",
-            "Microsoft.KeyVault/vaults",
-            HashMap::from([
-                ("enableSoftDelete".into(), serde_json::json!(false)),
-                ("enablePurgeProtection".into(), serde_json::json!(false)),
-            ]),
-        ),
-        azure_resource(
-            "demonsg",
-            "Microsoft.Network/networkSecurityGroups",
-            HashMap::from([(
-                "securityRules".into(),
-                serde_json::json!([{
-                    "name": "AllowAll",
-                    "properties": {
-                        "sourceAddressPrefix": "*",
-                        "destinationPortRange": "*",
-                        "access": "Allow",
-                        "direction": "Inbound"
-                    }
-                }]),
-            )]),
-        ),
-        azure_resource(
-            "demoaks",
-            "Microsoft.ContainerService/managedClusters",
-            HashMap::from([
-                ("enableRBAC".into(), serde_json::json!(false)),
-                (
-                    "networkProfile".into(),
-                    serde_json::json!({"networkPolicy": "none"}),
-                ),
-            ]),
-        ),
-    ]
-}
-
-/// Shorthand builder for sample resources.
-pub(crate) fn azure_resource(
-    name: &str,
-    rtype: &str,
-    properties: HashMap<String, serde_json::Value>,
-) -> AzureResource {
-    AzureResource {
-        resource_id: format!(
-            "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/demo-rg/providers/{rtype}/{name}"
-        ),
-        resource_type: rtype.into(),
-        name: name.into(),
-        resource_group: "demo-rg".into(),
-        location: "eastus".into(),
-        properties,
-    }
-}
+/// Sample Azure resources for demo/testing — see
+/// [`crate::orchestrator_samples::sample_resources`].
+pub(crate) use crate::orchestrator_samples::sample_resources;
 
 /// Best-effort snapshot persistence (non-fatal on failure).
 pub(crate) fn save_snapshot(

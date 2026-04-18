@@ -14,6 +14,7 @@ async fn test_run_investigation_no_agents_dir() {
         max_depth: 1,
         azure_config_dir: None,
         message_bus: None,
+        demo_mode: false,
     };
     let result = run_investigation(&config).await;
     assert!(result.is_err());
@@ -162,6 +163,7 @@ async fn test_resolve_subscriptions_uses_filter() {
         max_depth: 1,
         azure_config_dir: None,
         message_bus: None,
+        demo_mode: false,
     };
     let subs = resolve_subscriptions(&config, None).await;
     assert_eq!(subs, vec!["sub-1", "sub-2"]);

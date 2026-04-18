@@ -153,15 +153,36 @@ pub fn load_external_packs() -> Vec<ScenarioPack> {
     packs
 }
 
-/// Install a pack from a URL (`http://` / `https://`) or local path.
+/// Install a pack from an `https://` URL or local path. Plain `http://` is
+/// rejected unless `POWDERFINGER_ALLOW_INSECURE_PACKS=1` is set, because pack
+/// content is executed indirectly (CWE list drives scenario generation) and a
+/// MitM-injected pack would be accepted into the user's registry.
 pub async fn install(source: &str) -> Result<PathBuf> {
-    let raw = if source.starts_with("http://") || source.starts_with("https://") {
-        fetch_url(source).await?
+    let raw = if let Some(rest) = source.strip_prefix("http://") {
+        if std::env::var("POWDERFINGER_ALLOW_INSECURE_PACKS").as_deref() != Ok("1") {
+            bail!(
+                "refusing to install pack over plain http://{rest} \
+                 — use https:// or set POWDERFINGER_ALLOW_INSECURE_PACKS=1 to override"
+            );
+        }
+        tracing::warn!(
+            url = source,
+            "installing scenario pack over plain HTTP (insecure override)"
+        );
+        crate::scenario_pack_fetch::fetch_url(source).await?
+    } else if source.starts_with("https://") {
+        crate::scenario_pack_fetch::fetch_url(source).await?
     } else {
         std::fs::read_to_string(source)
             .with_context(|| format!("reading pack from path '{source}'"))?
     };
     let pack = ExternalPack::parse(&raw)?;
+    if pack.signature.is_none() {
+        tracing::warn!(
+            name = %pack.name,
+            "scenario pack has no `signature:` field — content authenticity is not verified"
+        );
+    }
     if crate::scenario_packs::builtin_names().contains(&pack.name.as_str()) {
         bail!("pack name '{}' collides with a built-in pack", pack.name);
     }
@@ -201,42 +222,10 @@ pub fn info(name: &str) -> Result<()> {
         .into_iter()
         .find(|p| p.name == name)
     {
-        print_pack(&b);
+        crate::scenario_pack_format::print_pack(&b);
         return Ok(());
     }
     bail!("pack '{name}' not found — use `scenario list` to see installed packs");
-}
-
-fn print_pack(p: &ScenarioPack) {
-    println!("name:        {}", p.name);
-    if let Some(v) = &p.version {
-        println!("version:     {v}");
-    }
-    println!("source:      {:?}", p.source);
-    println!("description: {}", p.description);
-    if let Some(a) = &p.author {
-        println!("author:      {a}");
-    }
-    println!("cwes ({}):", p.cwe_ids.len());
-    for c in &p.cwe_ids {
-        println!("  - {c}");
-    }
-    if let Some(n) = &p.setup_notes {
-        println!("setup_notes:\n{}", indent(n, "  "));
-    }
-    if !p.post_deploy_checks.is_empty() {
-        println!("post_deploy_checks:");
-        for c in &p.post_deploy_checks {
-            println!("  - {c}");
-        }
-    }
-}
-
-fn indent(s: &str, prefix: &str) -> String {
-    s.lines()
-        .map(|l| format!("{prefix}{l}"))
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn find_pack_file(dir: &Path, name: &str) -> Result<PathBuf> {
@@ -266,18 +255,6 @@ fn find_pack_file(dir: &Path, name: &str) -> Result<PathBuf> {
         "pack '{name}' is not installed in {}",
         dir.display()
     ))
-}
-
-async fn fetch_url(url: &str) -> Result<String> {
-    let body = reqwest::get(url)
-        .await
-        .with_context(|| format!("GET {url}"))?
-        .error_for_status()
-        .with_context(|| format!("HTTP error for {url}"))?
-        .text()
-        .await
-        .context("reading response body")?;
-    Ok(body)
 }
 
 #[cfg(test)]

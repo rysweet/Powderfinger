@@ -43,6 +43,8 @@ mod scan_plan_format;
 mod scan_plan_normalize;
 mod scanner_cmd;
 mod scenario_cmd;
+mod scenario_pack_fetch;
+mod scenario_pack_format;
 mod scenario_pack_loader;
 mod scenario_packs;
 mod scenario_resolver;
@@ -198,6 +200,7 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                 format,
                 output,
                 resource_group,
+                demo,
             } => {
                 investigate_cmd::run(
                     &tenant_id,
@@ -209,6 +212,7 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                     format.as_deref(),
                     output.as_deref(),
                     &resource_group,
+                    demo,
                 )
                 .await?
             }

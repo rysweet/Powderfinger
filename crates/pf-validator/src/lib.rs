@@ -1,6 +1,7 @@
 //! Deployment validation against CWE criteria.
 
 mod checkers;
+pub mod cmd_timeout;
 mod executor;
 pub mod exploit_executor;
 pub mod exploit_probes;

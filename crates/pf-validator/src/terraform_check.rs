@@ -10,6 +10,7 @@ use pf_catalog::CatalogEntry;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
 
+use crate::cmd_timeout::{DEFAULT_CMD_TIMEOUT, TF_INIT_TIMEOUT, output_with_timeout};
 use crate::template_validation::ViewpointResult;
 
 /// Result from running `terraform validate` against a template.
@@ -34,10 +35,9 @@ impl TerraformBinaryResult {
 
 /// Check if the terraform binary is on PATH.
 fn terraform_binary_available() -> bool {
-    Command::new("terraform")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success())
+    let mut cmd = Command::new("terraform");
+    cmd.arg("--version");
+    output_with_timeout(cmd, std::time::Duration::from_secs(10)).is_ok_and(|o| o.status.success())
 }
 
 /// Write template files to a directory, run `terraform init` + `terraform validate`.
@@ -75,10 +75,11 @@ fn run_terraform_validate(entry: &CatalogEntry) -> TerraformBinaryResult {
         }
     }
 
-    let init = Command::new("terraform")
+    let mut init_cmd = Command::new("terraform");
+    init_cmd
         .args(["init", "-backend=false", "-no-color"])
-        .current_dir(dir.path())
-        .output();
+        .current_dir(dir.path());
+    let init = output_with_timeout(init_cmd, TF_INIT_TIMEOUT);
 
     let init_ok = match init {
         Ok(o) if o.status.success() => true,
@@ -93,15 +94,16 @@ fn run_terraform_validate(entry: &CatalogEntry) -> TerraformBinaryResult {
             };
         }
         Err(e) => {
-            warn!("terraform init exec error: {e}");
+            warn!("terraform init exec error or timeout: {e}");
             return TerraformBinaryResult::unavailable();
         }
     };
 
-    let validate = Command::new("terraform")
+    let mut validate_cmd = Command::new("terraform");
+    validate_cmd
         .args(["validate", "-no-color"])
-        .current_dir(dir.path())
-        .output();
+        .current_dir(dir.path());
+    let validate = output_with_timeout(validate_cmd, DEFAULT_CMD_TIMEOUT);
 
     match validate {
         Ok(o) if o.status.success() => TerraformBinaryResult {
@@ -122,7 +124,7 @@ fn run_terraform_validate(entry: &CatalogEntry) -> TerraformBinaryResult {
             }
         }
         Err(e) => {
-            warn!("terraform validate exec error: {e}");
+            warn!("terraform validate exec error or timeout: {e}");
             TerraformBinaryResult {
                 available: true,
                 init_success: init_ok,

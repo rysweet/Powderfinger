@@ -120,6 +120,11 @@ pub async fn enrich_resource_properties(
 }
 
 /// Fetch properties for a single resource via `az resource show`.
+///
+/// Returns `None` on any failure, but every failure mode is logged at
+/// `warn!`/`debug!` so operators can distinguish "no properties" from
+/// "az timed out", "az not installed", "az exited non-zero", or a parse
+/// error in the JSON output.
 async fn fetch_resource_properties(
     resource_id: &str,
     config_dir: Option<&str>,
@@ -129,16 +134,46 @@ async fn fetch_resource_properties(
     if let Some(dir) = config_dir {
         cmd.env("AZURE_CONFIG_DIR", dir);
     }
-    let output = tokio::time::timeout(QUERY_TIMEOUT, cmd.output())
-        .await
-        .ok()?
-        .ok()?;
+    let output = match tokio::time::timeout(QUERY_TIMEOUT, cmd.output()).await {
+        Ok(Ok(o)) => o,
+        Ok(Err(e)) => {
+            tracing::warn!(resource_id, error = %e, "az resource show: spawn failed");
+            return None;
+        }
+        Err(_) => {
+            tracing::warn!(
+                resource_id,
+                timeout_secs = QUERY_TIMEOUT.as_secs(),
+                "az resource show: timed out"
+            );
+            return None;
+        }
+    };
     if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        tracing::warn!(
+            resource_id,
+            status = ?output.status.code(),
+            stderr = %stderr.trim(),
+            "az resource show: non-zero exit"
+        );
         return None;
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let v: serde_json::Value = serde_json::from_str(&stdout).ok()?;
-    let props = v.get("properties")?.as_object()?;
+    let v: serde_json::Value = match serde_json::from_str(&stdout) {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!(resource_id, error = %e, "az resource show: invalid JSON");
+            return None;
+        }
+    };
+    let props = match v.get("properties").and_then(|p| p.as_object()) {
+        Some(p) => p,
+        None => {
+            tracing::debug!(resource_id, "az resource show: no .properties object");
+            return None;
+        }
+    };
     let mut map = HashMap::new();
     for (k, val) in props {
         map.insert(k.clone(), val.clone());
@@ -155,12 +190,34 @@ async fn fetch_role_assignments(config_dir: Option<&str>) -> Vec<AzureResource> 
     }
     let output = match tokio::time::timeout(ROLE_TIMEOUT, cmd.output()).await {
         Ok(Ok(o)) if o.status.success() => o,
-        _ => return Vec::new(),
+        Ok(Ok(o)) => {
+            let stderr = String::from_utf8_lossy(&o.stderr);
+            tracing::warn!(
+                status = ?o.status.code(),
+                stderr = %stderr.trim(),
+                "az role assignment list: non-zero exit"
+            );
+            return Vec::new();
+        }
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "az role assignment list: spawn failed");
+            return Vec::new();
+        }
+        Err(_) => {
+            tracing::warn!(
+                timeout_secs = ROLE_TIMEOUT.as_secs(),
+                "az role assignment list: timed out"
+            );
+            return Vec::new();
+        }
     };
     let stdout = String::from_utf8_lossy(&output.stdout);
     let raw: Vec<serde_json::Value> = match serde_json::from_str(&stdout) {
         Ok(v) => v,
-        Err(_) => return Vec::new(),
+        Err(e) => {
+            tracing::warn!(error = %e, "az role assignment list: invalid JSON");
+            return Vec::new();
+        }
     };
 
     raw.iter()

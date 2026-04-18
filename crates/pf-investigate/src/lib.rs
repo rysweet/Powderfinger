@@ -7,10 +7,12 @@
 pub mod attack;
 pub mod bridge;
 pub mod chain_detector;
+pub mod convergence;
 pub mod enrichment;
 pub mod fixture_gen;
 pub mod metrics;
 pub mod orchestrator;
+mod orchestrator_samples;
 pub mod persistence;
 pub mod phases;
 pub mod report;
@@ -68,6 +70,12 @@ pub struct InvestigationConfig {
     /// Optional message bus for streaming findings.
     #[serde(skip)]
     pub message_bus: Option<MessageBus>,
+    /// Opt-in to fabricated demo resources when az CLI is unavailable or
+    /// returns no resources. Default `false` — without this, an empty Azure
+    /// enumeration produces an empty resource set rather than synthetic
+    /// findings about resources that do not exist in the user's tenant.
+    #[serde(default)]
+    pub demo_mode: bool,
 }
 
 impl InvestigationConfig {
@@ -81,6 +89,7 @@ impl InvestigationConfig {
             max_depth: 3,
             azure_config_dir: None,
             message_bus: None,
+            demo_mode: false,
         }
     }
 
