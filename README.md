@@ -564,6 +564,7 @@ Progressive evaluation spanning both halves — 15 D-levels:
 | `pf-gym` | ⚖️ | D1-D15 detection gym with benchmarks |
 | `pf-improve` | ⚖️ | Self-improvement gym-climbing loop |
 | `pf-otel` | Shared | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
+| `pf-prompts` | Shared | Compile-time embedded LLM prompt templates (see [docs/reference/prompts.md](docs/reference/prompts.md)) |
 | `pf-cli` | Shared | CLI binary (`powderfinger`) |
 
 ## Coding Standards

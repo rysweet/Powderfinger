@@ -22,6 +22,7 @@ pf-catalog = { workspace = true }
 pf-eval = { workspace = true }
 pf-gym = { workspace = true }
 pf-otel = { path = "../pf-otel" }
+pf-prompts = { workspace = true }
 pf-agent = { path = "../pf-agent" }
 pf-workflow = { path = "../pf-workflow" }
 pf-investigate = { path = "../pf-investigate" }

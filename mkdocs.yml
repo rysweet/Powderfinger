@@ -65,6 +65,7 @@ nav:
     - Agents: reference/agents.md
     - Scenario Pack Schema: reference/scenario-pack-schema.md
     - Scanner Metrics (precision/recall): reference/scanner-metrics.md
+    - Prompt Templates: reference/prompts.md
   - Concepts:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md

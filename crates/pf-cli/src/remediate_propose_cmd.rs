@@ -130,14 +130,7 @@ pub fn rank_exemplars(
 
 /// Build the LLM prompt from exemplars + target terrain context.
 pub fn build_prompt(target: &CweEntry, exemplars: &[Exemplar]) -> String {
-    let mut p = String::new();
-    p.push_str("You are a Terraform remediation expert for Azure.\n");
-    p.push_str(
-        "Given a target CWE without an existing remediation template, \
-                propose a minimal `remediation.tf` HCL snippet that resolves the \
-                weakness on the relevant Azure resource(s). Use azurerm provider. \
-                Return ONLY the HCL, wrapped in a single ```hcl code block.\n\n",
-    );
+    let mut p = String::from(pf_prompts::must_load("remediation-hcl-generation-header"));
     p.push_str(&format!(
         "## Target CWE\n- id: {}\n- name: {}\n",
         target.id, target.name
@@ -168,10 +161,7 @@ pub fn build_prompt(target: &CweEntry, exemplars: &[Exemplar]) -> String {
             ex.cwe_id, ex.resource_type, ex.hcl
         ));
     }
-    p.push_str(
-        "\nNow produce the remediation.tf snippet for the target CWE. \
-         Only output the ```hcl code block.\n",
-    );
+    p.push_str(pf_prompts::must_load("remediation-hcl-generation-footer"));
     p
 }
 

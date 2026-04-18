@@ -19,11 +19,7 @@ pub(crate) fn extract_text(blocks: &[ContentBlock]) -> String {
 }
 
 pub(crate) fn build_user_prompt(ctx: &InvestigationContext) -> String {
-    let mut prompt = String::from(
-        "Investigate this Azure tenant for security weaknesses. \
-         Use the available tools to query resources and gather evidence. \
-         When done, output your findings as a JSON array.\n\n",
-    );
+    let mut prompt = String::from(pf_prompts::must_load("investigation-user-prompt"));
 
     let sample_size = 50.min(ctx.resources.len());
     if sample_size > 0 {
@@ -47,11 +43,12 @@ pub(crate) fn build_user_prompt(ctx: &InvestigationContext) -> String {
     prompt
 }
 
-pub(crate) const FINDINGS_FORMAT_INSTRUCTION: &str = r#"
-
-## Output Format
-Output findings as a JSON array: `[{"cwe_id":"CWE-XXX","title":"...","description":"...","severity":"Critical|High|Medium|Low","resource_id":"/subscriptions/.../id","resource_type":"Microsoft.Type/resource","evidence":"...","remediation":"...","confidence":0.85}]`
-"#;
+/// Output-format instructions appended to the system prompt so the LLM
+/// emits findings in our canonical JSON shape. Loaded from
+/// `prompts/findings-output-schema.md` at compile time.
+pub(crate) fn findings_format_instruction() -> &'static str {
+    pf_prompts::must_load("findings-output-schema")
+}
 
 pub(crate) fn parse_findings(content: &str) -> Vec<AgentFinding> {
     if let Some(findings) = extract_json_array(content) {
@@ -166,7 +163,8 @@ mod tests {
 
     #[test]
     fn test_findings_format_instruction_contains_schema() {
-        assert!(FINDINGS_FORMAT_INSTRUCTION.contains("cwe_id"));
-        assert!(FINDINGS_FORMAT_INSTRUCTION.contains("severity"));
+        let s = findings_format_instruction();
+        assert!(s.contains("cwe_id"));
+        assert!(s.contains("severity"));
     }
 }

@@ -1743,6 +1743,7 @@ dependencies = [
  "async-trait",
  "pf-cwe",
  "pf-otel",
+ "pf-prompts",
  "pf-types",
  "rustyclawd-core",
  "serde",
@@ -1792,6 +1793,7 @@ dependencies = [
  "pf-improve",
  "pf-investigate",
  "pf-otel",
+ "pf-prompts",
  "pf-rule-scaffold",
  "pf-shift-left",
  "pf-terraform",
@@ -1955,6 +1957,10 @@ dependencies = [
  "tracing-opentelemetry",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "pf-prompts"
+version = "0.1.0"
 
 [[package]]
 name = "pf-rule-scaffold"

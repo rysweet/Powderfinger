@@ -8,7 +8,7 @@
 pub use crate::executor_helpers::build_rustyclawd_client;
 use crate::executor_helpers::{normalize_model, tool_schema};
 use crate::executor_parsing::{
-    FINDINGS_FORMAT_INSTRUCTION, build_user_prompt, extract_text, parse_findings,
+    build_user_prompt, extract_text, findings_format_instruction, parse_findings,
 };
 
 use crate::card::AgentCard;
@@ -146,7 +146,7 @@ impl InvestigationAgent {
             }
         }
 
-        prompt.push_str(FINDINGS_FORMAT_INSTRUCTION);
+        prompt.push_str(findings_format_instruction());
         prompt
     }
 }

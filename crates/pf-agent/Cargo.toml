@@ -9,6 +9,7 @@ repository.workspace = true
 pf-types = { path = "../pf-types" }
 pf-cwe = { path = "../pf-cwe" }
 pf-otel = { path = "../pf-otel" }
+pf-prompts = { path = "../pf-prompts" }
 rustyclawd-core = { git = "https://github.com/rysweet/rustyclawd.git", rev = "43ebaa1" }
 serde.workspace = true
 serde_json.workspace = true
