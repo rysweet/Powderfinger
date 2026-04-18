@@ -66,6 +66,7 @@ nav:
     - Scenario Pack Schema: reference/scenario-pack-schema.md
     - Scanner Metrics (precision/recall): reference/scanner-metrics.md
     - Prompt Templates: reference/prompts.md
+    - Validator Test Mocks: reference/validator-test-mocks.md
   - Concepts:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
