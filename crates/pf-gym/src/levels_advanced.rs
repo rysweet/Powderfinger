@@ -121,9 +121,7 @@ pub fn eval_d11() -> DetectionLevelResult {
                 passed: false,
                 score: empty_score(),
                 target: "No regression between runs".into(),
-                actual: format!(
-                    "gym history unavailable ({e}) — run 'gym all' twice to populate"
-                ),
+                actual: format!("gym history unavailable ({e}) — run 'gym all' twice to populate"),
             };
         }
     };

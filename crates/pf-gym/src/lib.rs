@@ -15,6 +15,8 @@ pub mod case;
 pub mod external_corpus;
 pub mod history;
 pub mod improve;
+#[cfg(test)]
+mod improve_tests;
 pub mod levels;
 pub mod levels_advanced;
 pub mod levels_investigation;

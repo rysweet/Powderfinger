@@ -36,6 +36,8 @@ pub mod recipe_cmd;
 mod remediate_cmd;
 mod remediate_history;
 mod remediate_propose_cmd;
+#[cfg(test)]
+mod remediate_propose_cmd_tests;
 mod remediate_stats_cmd;
 mod rule_cmd;
 mod scan_plan_cmd;
