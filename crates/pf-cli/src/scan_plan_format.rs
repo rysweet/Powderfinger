@@ -63,16 +63,18 @@ pub fn render_text(findings: &[Finding]) -> String {
         return "No findings — plan is clean.\n".to_string();
     }
     let mut out = String::new();
-    let _ = writeln!(out, "Found {} finding(s):", findings.len());
+    // writeln! into String is infallible; expect makes intent explicit.
+    writeln!(out, "Found {} finding(s):", findings.len()).expect("write to String is infallible");
     for f in findings {
-        let _ = writeln!(
+        writeln!(
             out,
             "  [{:?}] {} — {} on {} ({})",
             f.severity, f.cwe_id, f.title, f.resource_id, f.resource_type
-        );
-        let _ = writeln!(out, "      evidence: {}", f.evidence);
+        )
+        .expect("write to String is infallible");
+        writeln!(out, "      evidence: {}", f.evidence).expect("write to String is infallible");
         if let Some(rem) = &f.remediation {
-            let _ = writeln!(out, "      remediation: {rem}");
+            writeln!(out, "      remediation: {rem}").expect("write to String is infallible");
         }
     }
     out
@@ -91,16 +93,17 @@ pub fn render_pr_comment(findings: &[Finding]) -> String {
         out.push_str("Terraform plan scanned cleanly — no CWE matches.\n");
         return out;
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "### 🛑 powderfinger scan-plan: {} finding(s)\n",
         findings.len()
-    );
+    )
+    .expect("write to String is infallible");
     out.push_str("| Severity | CWE | Resource | Title | Evidence | Remediation |\n");
     out.push_str("| --- | --- | --- | --- | --- | --- |\n");
     let shown = findings.len().min(PR_COMMENT_MAX_FINDINGS);
     for f in &findings[..shown] {
-        let _ = writeln!(
+        writeln!(
             out,
             "| {:?} | {} | `{}` | {} | {} | {} |",
             f.severity,
@@ -109,14 +112,16 @@ pub fn render_pr_comment(findings: &[Finding]) -> String {
             md_escape(&f.title),
             md_escape(&f.evidence),
             md_escape(f.remediation.as_deref().unwrap_or("—"))
-        );
+        )
+        .expect("write to String is infallible");
     }
     if findings.len() > shown {
         let extra = findings.len() - shown;
-        let _ = writeln!(
+        writeln!(
             out,
             "\n_…{extra} more finding(s) truncated. Run `powderfinger scan-plan` locally for the full list._"
-        );
+        )
+        .expect("write to String is infallible");
     }
     out
 }
