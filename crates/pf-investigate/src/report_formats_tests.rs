@@ -280,3 +280,74 @@ fn html_table_has_attack_column_with_mitre_links() {
     assert!(html.contains("https://attack.mitre.org/techniques/T1078/001/"));
     assert!(html.contains("class=\"attack-tid\""));
 }
+
+// ---------------------------------------------------------------------------
+// Workstream H — SARIF rule-level metadata enrichment
+// ---------------------------------------------------------------------------
+
+#[test]
+fn sarif_security_severity_score_buckets() {
+    assert_eq!(security_severity_score(&Severity::Critical), "9.5");
+    assert_eq!(security_severity_score(&Severity::High), "7.5");
+    assert_eq!(security_severity_score(&Severity::Medium), "5.0");
+    assert_eq!(security_severity_score(&Severity::Low), "2.0");
+}
+
+#[test]
+fn sarif_rule_carries_security_severity_property() {
+    let v = to_sarif(&sample());
+    let rules = v["runs"][0]["tool"]["driver"]["rules"].as_array().unwrap();
+    for r in rules {
+        let sev = r["properties"]["security-severity"]
+            .as_str()
+            .expect("security-severity present");
+        let f: f64 = sev.parse().expect("parses as float");
+        assert!(
+            (0.0..=10.0).contains(&f),
+            "security-severity {sev} out of CVSS 0-10 range"
+        );
+    }
+}
+
+#[test]
+fn sarif_rule_help_markdown_contains_remediation_and_references() {
+    let v = to_sarif(&sample());
+    let rule = &v["runs"][0]["tool"]["driver"]["rules"][0];
+    let md = rule["help"]["markdown"]
+        .as_str()
+        .expect("help.markdown present");
+    assert!(md.contains("### References"));
+    assert!(md.contains("cwe.mitre.org"));
+    let txt = rule["help"]["text"].as_str().expect("help.text present");
+    assert!(
+        txt.contains("Apply patch"),
+        "remediation propagated to text"
+    );
+}
+
+#[test]
+fn sarif_rule_tags_include_security_marker() {
+    let v = to_sarif(&sample());
+    for r in v["runs"][0]["tool"]["driver"]["rules"].as_array().unwrap() {
+        let tags = r["properties"]["tags"].as_array().expect("tags present");
+        assert!(
+            tags.iter().any(|t| t.as_str() == Some("security")),
+            "every SARIF rule must carry the 'security' tag for Code-Scanning"
+        );
+    }
+}
+
+#[test]
+fn sarif_round_trip_typed_struct_preserves_metadata() {
+    let s = to_sarif_string(&sample());
+    let log: SarifLog = serde_json::from_str(&s).expect("deserialize SarifLog");
+    let rule = &log.runs[0].tool.driver.rules[0];
+    assert!(
+        rule.properties.is_some(),
+        "properties present after round-trip"
+    );
+    let props = rule.properties.as_ref().unwrap();
+    assert!(props.security_severity.is_some());
+    assert!(rule.help.is_some());
+    assert!(rule.help.as_ref().unwrap().markdown.is_some());
+}

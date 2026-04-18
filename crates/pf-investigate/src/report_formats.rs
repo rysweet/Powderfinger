@@ -10,6 +10,7 @@
 
 use crate::attack::{AttackInfo, attack_for_cwe};
 use pf_agent::context::Finding;
+use pf_cwe::{CweEntry, embedded_catalog};
 use pf_types::weakness::Severity;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -62,8 +63,31 @@ pub struct SarifRule {
     pub full_description: Option<SarifMessage>,
     #[serde(rename = "helpUri", skip_serializing_if = "Option::is_none")]
     pub help_uri: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub help: Option<SarifHelp>,
     #[serde(rename = "defaultConfiguration")]
     pub default_configuration: SarifRuleConfig,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub properties: Option<SarifRuleProperties>,
+}
+
+/// SARIF rule `help` object — Code-Scanning surfaces `markdown` in the issue UI.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SarifHelp {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
+}
+
+/// SARIF rule `properties` — Code-Scanning reads `security-severity` (CVSS-style 0-10 score)
+/// to bucket findings into Critical/High/Medium/Low in the GitHub UI, and uses `tags`
+/// to filter by category.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SarifRuleProperties {
+    #[serde(rename = "security-severity", skip_serializing_if = "Option::is_none")]
+    pub security_severity: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -169,10 +193,12 @@ fn build_rules(findings: &[Finding]) -> Vec<SarifRule> {
     for f in findings {
         by_cwe.entry(f.cwe_id.clone()).or_insert(f);
     }
+    let catalog = embedded_catalog();
     by_cwe
         .into_iter()
         .map(|(cwe_id, f)| {
             let cwe_num = cwe_id.strip_prefix("CWE-").unwrap_or(&cwe_id);
+            let entry = catalog.get(&cwe_id);
             SarifRule {
                 id: cwe_id.clone(),
                 name: sanitize_rule_name(&f.title),
@@ -185,12 +211,77 @@ fn build_rules(findings: &[Finding]) -> Vec<SarifRule> {
                 help_uri: Some(format!(
                     "https://cwe.mitre.org/data/definitions/{cwe_num}.html"
                 )),
+                help: Some(build_help(f, entry)),
                 default_configuration: SarifRuleConfig {
                     level: sarif_level(&f.severity).to_string(),
                 },
+                properties: Some(SarifRuleProperties {
+                    security_severity: Some(security_severity_score(&f.severity).to_string()),
+                    tags: build_tags(entry),
+                }),
             }
         })
         .collect()
+}
+
+/// Map a finding severity to a CVSS-style 0-10 score for SARIF
+/// `security-severity`. GitHub Code-Scanning uses these thresholds:
+///   ≥ 9.0 → Critical, ≥ 7.0 → High, ≥ 4.0 → Medium, < 4.0 → Low.
+pub fn security_severity_score(severity: &Severity) -> &'static str {
+    match severity {
+        Severity::Critical => "9.5",
+        Severity::High => "7.5",
+        Severity::Medium => "5.0",
+        Severity::Low => "2.0",
+    }
+}
+
+fn build_help(f: &Finding, entry: Option<&CweEntry>) -> SarifHelp {
+    let cwe_num = f.cwe_id.strip_prefix("CWE-").unwrap_or(&f.cwe_id);
+    let mut text = f.description.clone();
+    let mut markdown = format!("## {}\n\n{}\n\n", f.title, f.description);
+
+    if let Some(rem) = &f.remediation {
+        text.push_str("\n\nRemediation: ");
+        text.push_str(rem);
+        markdown.push_str("### Remediation (finding-specific)\n\n");
+        markdown.push_str(rem);
+        markdown.push_str("\n\n");
+    }
+
+    if let Some(e) = entry
+        && !e.mitigations.is_empty()
+    {
+        markdown.push_str("### Catalog mitigations\n\n");
+        for m in &e.mitigations {
+            markdown.push_str("- ");
+            markdown.push_str(m);
+            markdown.push('\n');
+        }
+        markdown.push('\n');
+    }
+
+    markdown.push_str(&format!(
+        "### References\n\n- [CWE-{cwe_num} on cwe.mitre.org](https://cwe.mitre.org/data/definitions/{cwe_num}.html)\n"
+    ));
+
+    SarifHelp {
+        text,
+        markdown: Some(markdown),
+    }
+}
+
+fn build_tags(entry: Option<&CweEntry>) -> Vec<String> {
+    let mut tags = vec!["security".to_string()];
+    if let Some(e) = entry {
+        if let Some(cat) = &e.category {
+            tags.push(format!("category:{cat}"));
+        }
+        for t in &e.mitre_techniques {
+            tags.push(format!("mitre:{t}"));
+        }
+    }
+    tags
 }
 
 fn sanitize_rule_name(title: &str) -> String {

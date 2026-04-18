@@ -13,6 +13,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY tools ./tools
+COPY prompts ./prompts
 
 # Build only the CLI binary in release mode; strip debug info to keep the
 # runtime image small.

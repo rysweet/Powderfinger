@@ -135,6 +135,17 @@ vendored SARIF 2.1.0 schema.
 powderfinger scan-plan plan.json --format sarif -o powderfinger.sarif
 ```
 
+Each `rules[]` entry is fully enriched so findings render correctly in the
+GitHub Code-Scanning UI without further transformation:
+
+| SARIF field                       | Source                                                   |
+| --------------------------------- | -------------------------------------------------------- |
+| `helpUri`                         | `https://cwe.mitre.org/data/definitions/<NNN>.html`      |
+| `help.text`                       | finding description + per-finding remediation            |
+| `help.markdown`                   | per-finding remediation **plus** catalog mitigations from `pf-cwe` and a References section |
+| `properties.security-severity`    | CVSS-style 0-10 score derived from `Severity` (Critical→9.5, High→7.5, Medium→5.0, Low→2.0) |
+| `properties.tags`                 | `["security", "category:<cwe-category>", "mitre:<technique-id>", …]` |
+
 Upload via the standard GitHub Action:
 
 ```yaml
