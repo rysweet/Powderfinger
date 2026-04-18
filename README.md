@@ -6,7 +6,7 @@
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system with **two complementary halves** that share a common CWE knowledge graph (959 CWEs — the full MITRE Research Concepts list):
+Powderfinger is a multiagent Rust system with **three complementary halves** that share a common CWE knowledge graph (959 CWEs — the full MITRE Research Concepts list):
 
 ### 🔴 Weakness Deployment — "Make it vulnerable"
 
@@ -20,9 +20,16 @@ Given an Azure or AWS tenant, Powderfinger runs agents and a multi-CWE static sc
 
 `Azure tenant → static scan + agent investigation → findings → remediation → verification`
 
+### 🟢 Shift-Left — "Catch it before it ships"
+
+The same scanner runs at PR time against `terraform plan` JSON (`scan-plan`) and at deploy time as a webhook that publishes findings to Microsoft Defender for Cloud (`serve`). See [Shift-Left at PR Time](#shift-left-at-pr-time-scan-plan) and [Deploy-Time Shift-Left](#deploy-time-shift-left-preview) below.
+
+`terraform plan → scan-plan → SARIF / GitHub PR comment → CI gate`
+`Event Grid event → serve → ARM fetch → scanner → Defender for Cloud assessment`
+
 ### The Loop
 
-The two halves connect: deploy a known weakness → investigate to confirm detection → score via the gym → improve agents → repeat. This is how Powderfinger evaluates and improves its own detection capability.
+The halves connect: deploy a known weakness → investigate to confirm detection → score via the gym → improve agents → repeat. Shift-left wraps both ends: PR-time `scan-plan` keeps the loop honest in CI; deploy-time `serve` watches for drift in production.
 
 ```mermaid
 graph LR

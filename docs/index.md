@@ -4,7 +4,7 @@
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system with **two complementary halves**:
+Powderfinger is a multiagent Rust system with **three complementary halves**:
 
 ### 🔴 Weakness Deployment — "Make it vulnerable"
 
@@ -14,7 +14,11 @@ Given a CWE, OWASP category, or plain-English attack description, generate and d
 
 Given an Azure tenant, run 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
 
-Both halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
+### 🟢 Shift-Left — "Catch it before it ships"
+
+The same scanner runs at PR time against `terraform plan` JSON (`scan-plan`) and at deploy time as a webhook that publishes findings to Microsoft Defender for Cloud (`serve`).
+
+All three halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
 
 ## Quick Start: 🔴 Deploy a Weakness
 
@@ -44,6 +48,20 @@ powderfinger investigate run <tenant-id> --pattern swarm -o ./results
 # Score investigation quality
 powderfinger gym level 13    # Did we find the weaknesses?
 ```
+
+## Quick Start: 🟢 Shift-Left
+
+```bash
+# PR time: gate a Terraform plan in CI (exits 2 on High+ findings)
+terraform show -json tfplan.binary > plan.json
+powderfinger scan-plan plan.json --format sarif --output results.sarif
+
+# Deploy time: run as a webhook that posts findings to Defender for Cloud
+powderfinger serve --bind 0.0.0.0:8080 --subscription <SUBSCRIPTION_ID>
+```
+
+See [Shift-Left at PR Time](howto/shift-left-pr-time.md) and
+[Deploy-Time Shift-Left](howto/shift-left-deploy-time.md) for the full guides.
 
 ## Documentation
 

@@ -270,7 +270,92 @@ Files to create:
 
 See [Authoring Rules](../howto/authoring-rules.md) for the full workflow.
 
-## 11. Optional: live Azure deploy
+## 11. 🟢 Shift-left at PR time (`scan-plan`)
+
+You don't have to wait until something is deployed to find weaknesses.
+`scan-plan` runs the same scanner against the JSON output of `terraform plan`,
+so you can gate pull requests **before any infrastructure is created**.
+
+```bash
+# Take a Terraform plan that intentionally provisions a misconfigured SQL DB...
+powderfinger scan-plan crates/pf-cli/tests/fixtures/tfplan/sqli-plan.json
+```
+
+```text
+Found 9 finding(s):
+  [High] CWE-89 — SQL Database threat detection disabled on azurerm_mssql_database.example (azurerm_mssql_database)
+      evidence: SQL threat detection not enabled — SQL injection risk
+      remediation: Enable Advanced Threat Protection on the SQL Database.
+  [High] CWE-313 — SQL Database cleartext storage on disk on azurerm_mssql_database.example (azurerm_mssql_database)
+      evidence: Database data may be stored in cleartext on disk
+      remediation: Enable Transparent Data Encryption on the database.
+  [High] CWE-566 — CWE-566: SQLDatabase directly accessible bypassing app layer on azurerm_mssql_database.example (azurerm_mssql_database)
+      evidence: start_ip not set (expected "10.0.0.1")
+      remediation: Set firewall_rules.start_ip to the secure value matching terrain hardening for CWE-566.
+  ... (6 Medium-severity findings omitted for brevity)
+```
+
+The default `--fail-on high` makes the command exit `2` whenever a finding meets
+or exceeds the threshold, so it cleanly fails a CI step. A clean plan exits `0`:
+
+```bash
+powderfinger scan-plan crates/pf-cli/tests/fixtures/tfplan/clean-plan.json
+# → "No findings — plan is clean." (exit 0)
+```
+
+Other formats are emitted with `--format`:
+
+| Format              | Use case                                                    |
+|---------------------|-------------------------------------------------------------|
+| `text`              | Human-readable (default)                                    |
+| `json`              | Machine-readable for downstream tooling                     |
+| `sarif`             | Upload to GitHub Code Scanning (`github/codeql-action/upload-sarif`) |
+| `github-pr-comment` | Markdown table you can post with `gh pr comment --body-file -` |
+
+A drop-in GitHub Actions workflow lives at
+`.github/workflows/example-pf-scan-plan.yml.example`. See
+[Shift-Left at PR Time](../howto/shift-left-pr-time.md) for the full how-to.
+
+## 12. 🟢 Shift-left at deploy time (`serve`)
+
+For changes that bypass your CI gate (manual portal edits, ARM templates from
+other teams, drift), Powderfinger can run as a service in your tenant and
+react to deployment events in real time.
+
+`powderfinger serve` is an HTTP webhook that:
+
+1. Subscribes to Azure Event Grid `Microsoft.Resources.ResourceWriteSuccess` events
+2. Fetches the newly-provisioned resource from ARM
+3. Runs the same scanner used by `investigate` and `scan-plan`
+4. Publishes findings as `Microsoft.Security/assessments` so they show up in
+   Microsoft Defender for Cloud alongside Microsoft's own checks
+
+```bash
+$ powderfinger serve --help
+Run the deploy-time shift-left HTTP webhook server (Event Grid → Defender)
+
+Usage: powderfinger serve [OPTIONS] --bind <BIND> --subscription <SUBSCRIPTION>
+
+Options:
+      --bind <BIND>                                Bind address, e.g. 0.0.0.0:8080
+      --subscription <SUBSCRIPTION>                Subscription ID this server is scoped to
+      --arm-endpoint <ARM_ENDPOINT>                ARM endpoint (override for sovereign clouds) [default: https://management.azure.com]
+      --assessments-api-version <API_VERSION>      Microsoft.Security/assessments API version [default: 2021-06-01]
+      --otel-endpoint <OTEL_ENDPOINT>              OTEL collector endpoint (e.g., http://localhost:4317)
+      --dry-run                                    Log assessment payloads instead of PUT-ing them
+```
+
+A reference Bicep template (`examples/shift-left/main.bicep`) deploys it as a
+Function App with managed identity, an Event Grid system topic on the target
+subscription, and Application Insights — see
+[Deploy-Time Shift-Left](../howto/shift-left-deploy-time.md).
+
+The result: a customer changes `supportsHttpsTrafficOnly = false` on a storage
+account at 14:03; by 14:03:30 the corresponding **CWE-319 cleartext
+transmission** assessment is `Unhealthy` in Defender for Cloud, no nightly
+scan required.
+
+## 13. Optional: live Azure deploy
 
 > **Cost gate:** This actually provisions Azure resources. Use a non-prod
 > subscription with a low spending cap. Always destroy after the demo.
@@ -291,5 +376,7 @@ terraform destroy -auto-approve
 
 - [Generate Killchains](../howto/generate-killchain.md) — chained CWE deploys
 - [Investigate a Tenant](../howto/investigate-tenant.md) — full investigate path
+- [Shift-Left at PR Time](../howto/shift-left-pr-time.md) — gate Terraform plans in CI
+- [Deploy-Time Shift-Left](../howto/shift-left-deploy-time.md) — Event Grid → Defender webhook
 - [Detect Killchains in Findings](../howto/detect-chains.md) — correlator deep-dive
 - [Self-Improvement](self-improvement.md) — how Powderfinger learns from runs
