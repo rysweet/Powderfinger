@@ -34,11 +34,14 @@ pub fn output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Ou
     let mut stderr_pipe = child.stderr.take().expect("piped stderr");
     let stdout_handle = thread::spawn(move || {
         let mut buf = Vec::new();
+        // best-effort drain; partial reads still return the bytes captured,
+        // and the caller decides based on exit status returned below.
         let _ = stdout_pipe.read_to_end(&mut buf);
         buf
     });
     let stderr_handle = thread::spawn(move || {
         let mut buf = Vec::new();
+        // best-effort drain; see stdout note above.
         let _ = stderr_pipe.read_to_end(&mut buf);
         buf
     });
@@ -46,6 +49,8 @@ pub fn output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Ou
     let status = match child.wait_timeout(timeout) {
         Ok(Some(s)) => s,
         Ok(None) => {
+            // Timed out: best-effort teardown — we are about to surface the
+            // timeout error and cannot recover by reporting cleanup failures.
             let _ = child.kill();
             let _ = child.wait();
             let _ = stdout_handle.join();
@@ -56,6 +61,7 @@ pub fn output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Ou
             ));
         }
         Err(e) => {
+            // Wait failed: best-effort teardown before surfacing original error.
             let _ = child.kill();
             let _ = child.wait();
             let _ = stdout_handle.join();
