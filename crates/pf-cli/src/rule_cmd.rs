@@ -18,7 +18,12 @@ fn find_repo_root() -> Result<PathBuf> {
     loop {
         let cargo = dir.join("Cargo.toml");
         if cargo.is_file() {
-            let text = std::fs::read_to_string(&cargo).unwrap_or_default();
+            let text = std::fs::read_to_string(&cargo).with_context(|| {
+                format!(
+                    "failed to read {} while searching for workspace root",
+                    cargo.display()
+                )
+            })?;
             if text.contains("[workspace]") {
                 return Ok(dir);
             }
