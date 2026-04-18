@@ -214,7 +214,13 @@ pub fn apply_accepted_proposals(
 
         let existing = match std::fs::read_to_string(&agent_file) {
             Ok(c) => c,
-            Err(_) => continue,
+            Err(e) => {
+                eprintln!(
+                    "warning: cannot read agent file {} for improvement annotation: {e}",
+                    agent_file.display()
+                );
+                continue;
+            }
         };
 
         let improvement_section = format!(
