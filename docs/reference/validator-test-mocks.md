@@ -82,25 +82,23 @@ no-ops that always return `None`.
 ### 1. Start a loopback TCP server
 
 ```rust
-fn spawn_http_server(
-    responses: usize,
-    status: &'static str,
-    body: &'static str,
-) -> (u16, thread::JoinHandle<()>) {
+fn spawn_http_server(status: &'static str, body: &'static str) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().expect("addr").port();
-    let handle = thread::spawn(move || {
-        for _ in 0..responses {
-            let (mut stream, _) = listener.accept().unwrap();
+    thread::spawn(move || {
+        // Accept connections in an unbounded loop so the server
+        // keeps running for the lifetime of the test.
+        while let Ok((mut stream, _)) = listener.accept() {
             // read request, write response
         }
     });
-    (port, handle)
+    port
 }
 ```
 
-The OS assigns a random available port. The returned `JoinHandle` can be joined
-after `execute_probes()` returns to ensure the server thread exits cleanly.
+The OS assigns a random available port. The server thread runs an unbounded
+accept loop and exits automatically when the `TcpListener` is dropped (the
+test's `TempDir` going out of scope closes all resources).
 
 ### 2. Write a terraform state file
 
@@ -143,17 +141,19 @@ prevents queue pollution from prior tests running on the same thread.
 ```rust
 #[test]
 fn http_probe_pass_with_body_match() {
-    let (port, handle) = spawn_http_server(1, "200 OK", "hello-evidence-token");
+    let port = spawn_http_server("200 OK", "hello-evidence-token");
     let dir = tempdir().expect("tempdir");
-    write_state(dir.path(), port);
     mock_tf_for_http(port);
+
+    // Optional: write_state(dir.path(), port) provides a realistic
+    // terraform.tfstate on disk, but mock_tf_for_http() is what
+    // actually intercepts tf_output() calls — no terraform binary needed.
 
     let mut ctx = ExecutionContext::new(dir.path().to_string_lossy().into_owned());
     let mut p = probe(ProbeKind::HttpProbe);
     p.expected_behavior = "evidence-token".into();
 
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
-    let _ = handle.join();
 
     assert!(results[0].passed, "result: {:?}", results[0]);
     assert!(results[0].actual_behavior.contains("HTTP 200"));
@@ -163,21 +163,21 @@ fn http_probe_pass_with_body_match() {
 
 ## URL resolution fallback chain
 
-`resolve_webapp_url()` tries three sources in order:
+`resolve_webapp_url()` tries two sources in order:
 
-| Priority | Source | Function | When used |
-|----------|--------|----------|-----------|
-| 1 | Mock queue | `pop_tf()` | Tests (mock loaded) |
-| 2 | Terraform CLI | `terraform output -raw webapp_url` | CI/production with terraform installed |
-| 3 | Azure CLI | `az webapp list --resource-group ...` | Production fallback |
+| Priority | Source | Notes |
+|----------|--------|-------|
+| 1 | `tf_output()` | Checks mock queue (`pop_tf()`) first; if empty, runs `terraform output -raw` |
+| 2 | `az webapp list` | Azure CLI fallback when `tf_output()` returns `None` |
 
-In tests, priority 1 short-circuits immediately — no child process is spawned.
+In tests, `mock_tf_for_http()` pre-loads the mock queue so `tf_output()` returns
+the mock value immediately — no child process is spawned.
 
 ## Troubleshooting
 
 ### "Could not resolve web app URL"
 
-The HTTP probe failed to resolve a URL through any of the three sources above.
+The HTTP probe failed to resolve a URL through either source above.
 In tests, this means `push_tf()` was not called (or was called with the wrong
 FIFO order). Ensure `mock_tf_for_http(port)` is called before `execute_probes()`.
 
@@ -185,7 +185,9 @@ FIFO order). Ensure `mock_tf_for_http(port)` is called before `execute_probes()`
 
 The `spawn_http_server()` thread blocks on `listener.accept()`. If
 `execute_probes()` never sends a request (e.g., URL resolution failed), the
-server thread waits forever. Fix the URL resolution first — see above.
+server thread waits forever. Fix the URL resolution first — see above. The
+unbounded server loop exits automatically when the test ends and the listener
+is dropped.
 
 ### Mock queue ordering errors
 
