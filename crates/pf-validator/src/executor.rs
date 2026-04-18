@@ -328,3 +328,7 @@ fn extract_tf_attr(chain_dir: &str, resource_addr: &str, attr: &str) -> Option<S
 #[cfg(test)]
 #[path = "executor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "executor_http_tests.rs"]
+mod http_tests;
