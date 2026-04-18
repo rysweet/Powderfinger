@@ -121,6 +121,56 @@ succeed. If it fails:
 - **Investigation E2E** is marked `continue-on-error` and will not fail
   the job; treat its output as advisory.
 
+## Debugging `pf-validator` HTTP probe tests
+
+The `pf-validator` crate includes end-to-end HTTP probe tests in
+`executor_http_tests.rs` that spin up a local `TcpListener` on
+`127.0.0.1:0` and exercise the full probe pipeline (Terraform state
+resolution → curl → status/body assertion).
+
+### Test server pattern
+
+`spawn_http_server(status, body)` binds an ephemeral port, spawns a
+background thread that accepts connections in an infinite `loop`, and
+returns the port number. The thread exits when `accept()` returns `Err`
+(i.e., when the listener is dropped at process exit or test cleanup).
+
+The `JoinHandle` is intentionally **not joined** — it is dropped to
+detach the thread. This is critical: the HTTP probe executor retries on
+failure (5xx, body mismatch), so the server must be able to handle
+multiple connections. A bounded accept loop (e.g.,
+`for _ in 0..responses`) causes the second `accept()` to block forever
+when the retry fires, hanging the test and eventually triggering CI's
+20-minute timeout.
+
+### If HTTP probe tests hang locally
+
+1. **Check `spawn_http_server`.** It must use `loop`, not a bounded
+   `for` loop. The server must accept an arbitrary number of connections.
+2. **Check thread cleanup.** Tests must `drop(handle)` (or simply ignore
+   the handle), never `handle.join()`. Joining blocks until the thread
+   exits, which requires the listener to close — but no one closes it
+   until the process exits.
+3. **Run single-threaded** to rule out port collisions:
+   ```bash
+   cargo test -p pf-validator --lib -- --test-threads=1
+   ```
+4. **Run just the HTTP tests** for a fast feedback loop:
+   ```bash
+   cargo test -p pf-validator --lib http_probe
+   ```
+   All four tests should complete in < 1 second.
+
+### Known limitation: parallel test isolation
+
+When the full `pf-validator` suite runs with multiple threads, HTTP
+probe tests may occasionally fail with garbled URLs (e.g.,
+`"HTTP  from [1, 2, 3]"`). This is a pre-existing issue where
+concurrent tests that write `terraform.tfstate` to different temp
+directories interact with the Terraform output resolution path. The
+HTTP tests themselves are correct; the interference comes from unrelated
+test state. Running with `--test-threads=1` eliminates the issue.
+
 ## Expected wall-clock
 
 After the hardening pass, a fresh-cache run should complete in roughly
