@@ -237,22 +237,20 @@ mod tests {
 
     #[test]
     fn test_nationfirst_load() {
-        let json =
-            std::fs::read_to_string("../../data/eval/eval-a-nationfirst.json").unwrap_or_default();
-        if json.is_empty() {
-            return; // skip if not in repo root
-        }
+        let path = "../../data/eval/eval-a-nationfirst.json";
+        let json = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("required eval fixture {path} unreadable: {e}"));
+        assert!(!json.is_empty(), "required eval fixture {path} is empty");
         let manifest = nationfirst_manifest(&json).unwrap();
         assert!(!manifest.cases.is_empty());
     }
 
     #[test]
     fn test_ridgeline_load() {
-        let json =
-            std::fs::read_to_string("../../data/eval/eval-b-ridgeline.json").unwrap_or_default();
-        if json.is_empty() {
-            return;
-        }
+        let path = "../../data/eval/eval-b-ridgeline.json";
+        let json = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("required eval fixture {path} unreadable: {e}"));
+        assert!(!json.is_empty(), "required eval fixture {path} is empty");
         let manifest = ridgeline_manifest(&json).unwrap();
         assert!(!manifest.cases.is_empty());
     }
