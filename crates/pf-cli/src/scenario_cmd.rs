@@ -254,12 +254,16 @@ mod tests {
             .join("pf-scenario-test")
             .to_string_lossy()
             .to_string();
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&dir); // pre-test cleanup; absent is fine
         let result = generate_scenario(&scenario, &dir);
         assert!(result.is_ok());
         let chain_dir = format!("{dir}/{}", scenario.name);
         assert!(std::path::Path::new(&format!("{chain_dir}/main.tf")).exists());
-        let _ = std::fs::remove_dir_all(&dir);
+        if let Err(e) = std::fs::remove_dir_all(&dir)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            eprintln!("warning: post-test cleanup failed for {dir}: {e}");
+        }
     }
 
     #[test]

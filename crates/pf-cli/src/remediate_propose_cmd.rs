@@ -231,7 +231,21 @@ fn maybe_open_editor(path: &Path) {
         Ok(v) if !v.is_empty() => v,
         _ => return,
     };
-    let _ = std::process::Command::new(editor).arg(path).status();
+    match std::process::Command::new(&editor).arg(path).status() {
+        Ok(status) if status.success() => {}
+        Ok(status) => {
+            eprintln!(
+                "warning: editor {editor:?} exited with {status} for {}",
+                path.display()
+            );
+        }
+        Err(e) => {
+            eprintln!(
+                "warning: failed to launch editor {editor:?} for {}: {e}",
+                path.display()
+            );
+        }
+    }
 }
 
 /// Entry point for `powderfinger remediate propose`.
