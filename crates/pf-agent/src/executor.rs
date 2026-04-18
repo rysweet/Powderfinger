@@ -22,6 +22,26 @@ use std::sync::Arc;
 
 const MAX_TOOL_OUTPUT_LEN: usize = 4000;
 
+/// Maximum number of distinct resource types listed in the agent prompt's
+/// resource summary. Beyond this, a "... and N more" tail is emitted.
+const RESOURCE_TYPES_PROMPT_LIMIT: usize = 15;
+
+/// Maximum number of prior findings injected into the agent prompt. Findings
+/// are sorted by severity before truncation so the most important ones are
+/// preserved when the cap is hit.
+const FINDINGS_PROMPT_LIMIT: usize = 20;
+
+/// Numeric ordering for [`Severity`] (lower = more severe). Used to sort
+/// findings before truncation in the prompt builder.
+fn severity_rank(sev: &Severity) -> u8 {
+    match sev {
+        Severity::Critical => 0,
+        Severity::High => 1,
+        Severity::Medium => 2,
+        Severity::Low => 3,
+    }
+}
+
 /// An investigation agent backed by RustyClawd's LLM client + tool loop.
 pub struct InvestigationAgent {
     card: AgentCard,
@@ -88,21 +108,38 @@ impl InvestigationAgent {
             }
             let mut sorted: Vec<_> = type_counts.into_iter().collect();
             sorted.sort_by_key(|item| std::cmp::Reverse(item.1));
-            for (rtype, count) in sorted.iter().take(15) {
+            for (rtype, count) in sorted.iter().take(RESOURCE_TYPES_PROMPT_LIMIT) {
                 prompt.push_str(&format!("- {rtype}: {count}\n"));
+            }
+            if sorted.len() > RESOURCE_TYPES_PROMPT_LIMIT {
+                prompt.push_str(&format!(
+                    "... and {} more resource types\n",
+                    sorted.len() - RESOURCE_TYPES_PROMPT_LIMIT
+                ));
             }
         }
 
         if !ctx.findings.is_empty() {
-            prompt.push_str("\n### Prior Findings\n");
-            for f in ctx.findings.iter().take(20) {
+            prompt.push_str(&format!(
+                "\n### Prior Findings (showing top {} of {} by severity)\n",
+                FINDINGS_PROMPT_LIMIT.min(ctx.findings.len()),
+                ctx.findings.len()
+            ));
+            // Sort by severity (Critical→High→Medium→Low→Info) so truncation
+            // preserves the most important findings rather than input order.
+            let mut sorted_findings: Vec<_> = ctx.findings.iter().collect();
+            sorted_findings.sort_by_key(|f| severity_rank(&f.severity));
+            for f in sorted_findings.iter().take(FINDINGS_PROMPT_LIMIT) {
                 prompt.push_str(&format!(
                     "- [{:?}] {} (CWE-{}) on {}\n",
                     f.severity, f.title, f.cwe_id, f.resource_id
                 ));
             }
-            if ctx.findings.len() > 20 {
-                prompt.push_str(&format!("... and {} more\n", ctx.findings.len() - 20));
+            if ctx.findings.len() > FINDINGS_PROMPT_LIMIT {
+                prompt.push_str(&format!(
+                    "... and {} more\n",
+                    ctx.findings.len() - FINDINGS_PROMPT_LIMIT
+                ));
             }
         }
 

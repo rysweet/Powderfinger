@@ -347,13 +347,20 @@ fn render_markdown(report: &InvestigationReport) -> String {
 
     // Resource group summary
     if !report.by_resource_group.is_empty() {
+        const RG_REPORT_LIMIT: usize = 20;
         md.push_str("## Hotspot Resource Groups\n\n");
         md.push_str("| Resource Group | Findings | Critical | Resources |\n");
         md.push_str("|----------------|----------|----------|----------|\n");
-        for rg in report.by_resource_group.iter().take(20) {
+        for rg in report.by_resource_group.iter().take(RG_REPORT_LIMIT) {
             md.push_str(&format!(
                 "| {} | {} | {} | {} |\n",
                 rg.resource_group, rg.finding_count, rg.critical_count, rg.resource_count
+            ));
+        }
+        if report.by_resource_group.len() > RG_REPORT_LIMIT {
+            md.push_str(&format!(
+                "\n_… {} additional resource groups omitted_\n",
+                report.by_resource_group.len() - RG_REPORT_LIMIT
             ));
         }
         md.push('\n');
