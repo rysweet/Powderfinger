@@ -5,6 +5,9 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        # mkdocs.yml uses pymdownx custom Python tags that PyYAML's safe loader
+        # cannot parse. Exclude it; mkdocs validates its own config.
+        exclude: ^mkdocs\.yml$
       - id: check-json
       - id: check-merge-conflict
       - id: check-added-large-files
@@ -35,7 +38,7 @@ repos:
 
       - id: module-size-check
         name: Check module size <= 400 lines
-        entry: bash -c 'for f in $(find crates -name "*.rs"); do lines=$(wc -l < "$f"); if [ "$lines" -gt 400 ]; then echo "FAIL: $f has $lines lines (max 400)"; exit 1; fi; done'
+        entry: scripts/check-module-size.sh
         language: system
         types: [rust]
         pass_filenames: false
