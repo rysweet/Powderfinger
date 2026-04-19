@@ -101,8 +101,14 @@ result gains a `compliance` property:
   "properties": {
     "severity": "high",
     "compliance": {
-      "nist-800-53": ["IA-5", "SC-12"],
-      "framework_version": "rev5"
+      "nist-800-53": {
+        "controls": ["IA-5", "SC-12"],
+        "version": "rev5"
+      },
+      "pci-dss": {
+        "controls": ["8.3"],
+        "version": "4.0"
+      }
     }
   }
 }

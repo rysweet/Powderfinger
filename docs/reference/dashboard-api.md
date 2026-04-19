@@ -90,8 +90,14 @@ Get all findings for a scan.
         }
       ],
       "compliance": {
-        "nist-800-53": ["AC-6"],
-        "cis-azure": ["6.1"]
+        "nist-800-53": {
+          "controls": ["AC-6"],
+          "version": "rev5"
+        },
+        "cis-azure": {
+          "controls": ["6.1"],
+          "version": "2.0"
+        }
       },
       "first_seen": "2026-03-15T10:00:00Z",
       "last_seen": "2026-04-18T12:00:00Z",

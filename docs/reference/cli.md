@@ -182,7 +182,7 @@ powderfinger gym <SUBCOMMAND>
 
 ### investigate
 
-Investigate an Azure tenant for cloud weaknesses.
+Investigate a cloud account for weaknesses.
 
 ```
 powderfinger investigate <SUBCOMMAND>
