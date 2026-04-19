@@ -304,6 +304,12 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             )?,
             RuleAction::List => rule_cmd::list_rules()?,
         },
+        Commands::Report { action } => match action {
+            ReportAction::AttackPaths { cwe_ids, format } => {
+                let fmt = attack_path_cmd::GraphFormat::from_str_loose(&format)?;
+                attack_path_cmd::attack_paths(&cwe_ids, fmt)?;
+            }
+        },
         Commands::ScanPlan {
             plan,
             format,
