@@ -42,6 +42,105 @@ pub enum AzureResourceType {
     AccessPolicy,
 }
 
+// ─── Multi-cloud types (#222) ───────────────────────────────────────
+
+/// Cloud provider for multi-cloud support.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CloudProvider {
+    Azure,
+    Aws,
+    Gcp,
+}
+
+impl std::fmt::Display for CloudProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Azure => write!(f, "Azure"),
+            Self::Aws => write!(f, "AWS"),
+            Self::Gcp => write!(f, "GCP"),
+        }
+    }
+}
+
+/// AWS resource types.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum AwsResourceType {
+    S3Bucket,
+    Ec2Instance,
+    IamRole,
+    IamPolicy,
+    LambdaFunction,
+    RdsInstance,
+    DynamoDbTable,
+    SqsQueue,
+    SnsTopicPolicy,
+    CloudTrail,
+    Vpc,
+    SecurityGroup,
+    KmsKey,
+    SecretsManagerSecret,
+    ElbLoadBalancer,
+    EcsCluster,
+    EksCluster,
+    CloudFrontDistribution,
+}
+
+/// GCP resource types.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GcpResourceType {
+    CloudStorage,
+    ComputeInstance,
+    IamServiceAccount,
+    CloudFunction,
+    CloudSql,
+    BigQueryDataset,
+    PubSubTopic,
+    GkeCluster,
+    CloudKms,
+    SecretManager,
+    VpcNetwork,
+    FirewallRule,
+    CloudRun,
+}
+
+/// Cloud-agnostic resource type wrapper (preserves AzureResourceType).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(tag = "provider", content = "resource_type")]
+pub enum CloudResourceType {
+    Azure(AzureResourceType),
+    Aws(AwsResourceType),
+    Gcp(GcpResourceType),
+}
+
+impl CloudResourceType {
+    /// Get the cloud provider for this resource type.
+    pub fn provider(&self) -> CloudProvider {
+        match self {
+            Self::Azure(_) => CloudProvider::Azure,
+            Self::Aws(_) => CloudProvider::Aws,
+            Self::Gcp(_) => CloudProvider::Gcp,
+        }
+    }
+}
+
+/// Cross-cloud resource category for grouping equivalent resources.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ResourceCategory {
+    Compute,
+    Storage,
+    Database,
+    Network,
+    Identity,
+    Secrets,
+    Messaging,
+    Monitoring,
+    Container,
+}
+
 impl std::fmt::Display for AzureResourceType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let s = serde_json::to_value(self)
@@ -265,3 +364,7 @@ mod tests {
         assert_eq!(plan.relations_from("kv").len(), 0);
     }
 }
+
+#[cfg(test)]
+#[path = "resource_multicloud_tests.rs"]
+mod resource_multicloud_tests;

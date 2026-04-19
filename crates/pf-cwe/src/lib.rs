@@ -25,6 +25,10 @@ pub mod search;
 pub mod semantic;
 pub mod types;
 
+// ─── New modules for v2 competitive features ────────────────────────
+pub mod attack_mapping;
+pub mod compliance_data;
+
 pub use catalog::CweCatalog;
 pub use embedded::embedded_catalog;
 pub use search::CweSearch;

@@ -6,6 +6,7 @@
 pub mod bus;
 pub mod e2e;
 pub mod engine;
+pub mod enrichment;
 pub mod merge;
 pub mod patterns;
 pub mod remediation;

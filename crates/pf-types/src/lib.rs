@@ -1,3 +1,6 @@
+pub mod attack;
+pub mod attack_graph;
+pub mod compliance;
 pub mod error;
 pub mod killchain;
 pub mod resource;
@@ -5,6 +8,9 @@ pub mod terraform;
 pub mod validation;
 pub mod weakness;
 
+pub use attack::*;
+pub use attack_graph::*;
+pub use compliance::*;
 pub use error::*;
 pub use killchain::*;
 pub use resource::*;
