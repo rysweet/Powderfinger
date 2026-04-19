@@ -31,12 +31,16 @@ powderfinger analyze <INPUT>
 Generate a Terraform template for a single CWE.
 
 ```
-powderfinger generate <CWE_ID>
+powderfinger generate <CWE_ID> [OPTIONS]
 ```
 
 **Arguments:**
 
 - `CWE_ID` — CWE identifier (e.g., `CWE-79`)
+
+**Options:**
+
+- `--provider <PROVIDER>` — Target cloud: `azure` (default), `aws`, `gcp`
 
 ---
 
@@ -45,18 +49,22 @@ powderfinger generate <CWE_ID>
 Compose multiple CWEs into a killchain template.
 
 ```
-powderfinger compose <CWE_IDS>...
+powderfinger compose <CWE_IDS>... [OPTIONS]
 ```
 
 **Arguments:**
 
 - `CWE_IDS` — One or more CWE identifiers
 
+**Options:**
+
+- `--provider <PROVIDER>` — Target cloud: `azure` (default), `aws`, `gcp`
+
 ---
 
 ### deploy
 
-Deploy a killchain to Azure.
+Deploy a killchain to a cloud provider.
 
 ```
 powderfinger deploy [OPTIONS] <CWE_IDS>...
@@ -70,6 +78,7 @@ powderfinger deploy [OPTIONS] <CWE_IDS>...
 
 - `-o, --output-dir <DIR>` — Output directory (default: `./deploy`)
 - `--apply` — Actually run `terraform apply` (default: validate only)
+- `--provider <PROVIDER>` — Target cloud: `azure` (default), `aws`, `gcp`
 
 ---
 
@@ -191,11 +200,13 @@ powderfinger investigate <SUBCOMMAND>
 **Run Options:**
 
 - `-p, --pattern <PATTERN>` — Workflow pattern (default: `pipeline`; see `investigate patterns`)
-- `-s, --subscription <ID>` — Filter to specific subscription
+- `-s, --subscription <ID>` — Filter to specific subscription (Azure) or account (AWS)
 - `-o, --output-dir <DIR>` — Output directory (default: `./investigate`)
+- `--provider <PROVIDER>` — Target cloud: `azure` (default), `aws`, `gcp`
 - `--azure-config-dir <DIR>` — Azure CLI config directory (e.g. `~/.azure-cybergym11`)
 - `--stream` — Stream findings to stdout as they are discovered
 - `--format <FMT>` — Emit a single formatted report instead of the multi-file bundle. One of `text`, `json`, `sarif`, `html`.
+- `--compliance <FW>` — Annotate SARIF/HTML output with compliance controls (`nist-800-53`, `cis-azure`, `pci-dss`, `soc2`)
 - `-O, --output <FILE>` — Destination file for `--format` (use `-` for stdout)
 - `-g, --resource-group <RG>` — Limit enumeration to one or more resource groups (repeatable)
 
@@ -353,6 +364,100 @@ powderfinger validate [DIR] [OPTIONS]
 **Options:**
 
 - `--all` — Validate all subdirectories
+
+---
+
+### graph
+
+Attack path graph generation and analysis.
+
+```
+powderfinger graph <SUBCOMMAND>
+```
+
+**Subcommands:**
+
+| Subcommand | Description |
+|------------|-------------|
+| `render <CWE_IDS>...` | Render an attack graph from CWEs |
+| `paths <CWE_IDS>...` | Compute critical attack paths |
+| `validate <CWE_IDS>...` | Validate graph (cycles, limits) |
+
+**Render options:**
+
+- `--format <FMT>` — `mermaid` (default), `dot`, `json`
+- `--from-findings <DIR>` — Build graph from investigation findings instead of CWE IDs
+- `--html` — Wrap Mermaid output in standalone HTML page
+- `-o, --output <FILE>` — Output file (default: stdout)
+
+**Paths options:**
+
+- `--max-paths <N>` — Maximum paths to return (default: 10)
+- `--from-findings <DIR>` — Build from investigation findings
+
+**Safety limits:** Max 1,000 nodes, 5,000 edges, DFS depth 100, visited set 10,000.
+
+See [How to Visualize Attack Graphs](../howto/attack-graphs.md) for usage examples.
+
+---
+
+### findings
+
+SARIF findings dashboard — import, view, and trend investigation results.
+
+```
+powderfinger findings <SUBCOMMAND>
+```
+
+**Subcommands:**
+
+| Subcommand | Description |
+|------------|-------------|
+| `import <FILES>...` | Import SARIF files into the findings database |
+| `serve` | Start the local web dashboard |
+
+**Import options:**
+
+- `--label <TEXT>` — Human-readable label for this scan
+- `--db <PATH>` — Database path (default: `~/.powderfinger/findings.db`)
+
+**Serve options:**
+
+- `--port <PORT>` — Listen port (default: 8480)
+- `--token <TOKEN>` — Require Bearer token for API access
+- `--db <PATH>` — Database path (default: `~/.powderfinger/findings.db`)
+
+The dashboard binds to `127.0.0.1` only (not configurable — security requirement).
+
+See [How to Use the Findings Dashboard](../howto/sarif-dashboard.md) and
+[Dashboard API Reference](dashboard-api.md) for details.
+
+---
+
+### compliance
+
+Compliance framework mapping and reports.
+
+```
+powderfinger compliance <SUBCOMMAND>
+```
+
+**Subcommands:**
+
+| Subcommand | Description |
+|------------|-------------|
+| `report <DIR>` | Generate a compliance report from investigation findings |
+| `list` | List available control mappings |
+| `coverage` | Show framework coverage statistics |
+
+**Report options:**
+
+- `--framework <FW>` — `nist-800-53`, `cis-azure`, `pci-dss`, `soc2` (default: all)
+- `--format <FMT>` — `table` (default) or `json`
+- `-o, --output <FILE>` — Output file (default: stdout)
+
+See [How to Generate Compliance Reports](../howto/compliance-reports.md) and
+[Compliance Framework Reference](compliance-frameworks.md) for details.
 
 ---
 

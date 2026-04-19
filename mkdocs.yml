@@ -47,6 +47,10 @@ nav:
     - Event-Driven Investigation (watch): howto/event-driven-investigation.md
     - Deploy-Time Shift-Left: howto/shift-left-deploy-time.md
     - Detect Killchains in Findings: howto/detect-chains.md
+    - Visualize Attack Graphs: howto/attack-graphs.md
+    - Generate Compliance Reports: howto/compliance-reports.md
+    - Use the Findings Dashboard: howto/sarif-dashboard.md
+    - Deploy on AWS and GCP: howto/multi-cloud.md
     - Set Up OTEL: howto/setup-otel.md
     - Use Recipes: howto/use-recipes.md
     - Remediation Verification Loop: howto/remediation-verify.md
@@ -64,11 +68,15 @@ nav:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
     - Agents: reference/agents.md
+    - Attack Graph API: reference/attack-graph-api.md
+    - Compliance Frameworks: reference/compliance-frameworks.md
+    - Dashboard API: reference/dashboard-api.md
     - Scenario Pack Schema: reference/scenario-pack-schema.md
     - Scanner Metrics (precision/recall): reference/scanner-metrics.md
     - Prompt Templates: reference/prompts.md
   - Concepts:
     - Architecture: concepts/architecture.md
+    - Enrichment Pipeline: concepts/enrichment-pipeline.md
     - Gym Levels: concepts/gym-levels.md
     - CWE & OWASP Coverage: concepts/cwe-owasp-coverage.md
 

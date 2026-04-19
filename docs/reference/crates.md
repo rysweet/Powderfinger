@@ -41,34 +41,46 @@ Foundation types used across the workspace.
 
 - `Weakness` — CWE-mapped vulnerability with severity and resource requirements
 - `Killchain` — Ordered sequence of weaknesses with step connections
-- `ResourcePlan` — Azure resources needed to demonstrate a weakness
+- `ResourcePlan` — Cloud resources needed to demonstrate a weakness
 - `Severity` — Critical/High/Medium/Low enum
+- `AttackTechnique` — MITRE ATT&CK technique with ID, name, and tactic
+- `AttackGraph` — Directed graph of attack nodes and scored edges
+- `ExploitabilityScore` — Clamped `[0.0, 10.0]` score (NaN/infinity → 0.0)
+- `ComplianceFramework` — NIST 800-53, CIS Azure, PCI DSS, SOC 2
+- `ComplianceControl` — Framework control with ID, title, family, and version
+- `ComplianceMapping` — Collection of controls with framework query methods
+- `CloudProvider` — Azure, AWS, GCP enum
+- `CloudResourceType` — Provider-specific resource type wrappers
 
 ### pf-cwe
 
 CWE knowledge graph with 959 entries.
 
-- ATT&CK technique mapping via `technique_to_cwe()`
+- ATT&CK technique mapping via `technique_to_cwe()` and `cwe_to_techniques()`
+- Compliance framework mapping via `cwe_to_controls()`
 - OWASP category associations
 - CWE family and relationship data
 - Lookup by ID, keyword, or OWASP category
 
 ### pf-terrain
 
-Maps CWEs to Azure resource requirements (223 CWEs with terrain rules).
+Maps CWEs to cloud resource requirements (Azure: 223, AWS: 50, GCP: 35 CWEs).
 
-- `TerrainRule` — Defines which Azure resources a CWE needs
+- `TerrainRule` — Defines which cloud resources a CWE needs
+- `TerrainRegistry` — Provider-aware rule lookup
 - Rules split across `catalog/mod.rs` and `catalog/ext*.rs` modules
-- Supports 22+ CWEs with direct terrain rules, more via inference
+- Multi-cloud support via `CloudProvider` selection
 
 ### pf-terraform
 
 Generates HCL (Terraform) templates from terrain plans.
 
 - `generate_template()` — Main entry point
+- `MultiCloudGenerator` — Provider-aware template generation
 - Auto-injects service plans for WebApp/FunctionApp/LogicApp
 - Storage account name sanitization (no hyphens)
 - Variable and output block generation
+- HCL escaping for AWS/GCP generators
 
 ### pf-catalog
 
@@ -80,19 +92,23 @@ Flashcard-style template store.
 
 ### pf-composer
 
-Merges individual CWE templates into killchains.
+Merges individual CWE templates into killchains and builds attack graphs.
 
 - Resource deduplication and sharing
 - Step connection creation
 - Unified Terraform output with merged variables
+- `graph_builder` — Killchain → AttackGraph conversion with node/edge limits
+- `scoring` — Edge exploitability scoring
 
 ### pf-deployer
 
-Deploys composed killchains to Azure via Terraform.
+Deploys composed killchains to cloud providers via Terraform.
 
 - `terraform init`, `plan`, `apply` orchestration
 - Output capture and error reporting
 - Rollback support
+- Terraform state file protection (`0600` permissions)
+- Sensitive output redaction in logs
 
 ### pf-validator
 
@@ -142,11 +158,14 @@ Agent framework for investigation workflows.
 
 ### pf-workflow
 
-Workflow pattern definitions.
+Workflow pattern definitions and finding enrichment.
 
 - 7 patterns: Pipeline, Debate, Swarm, Hierarchical, MapReduce, Consensus, Iterative
 - `WorkflowDef` — Pattern-specific workflow construction
 - `WorkflowResult` — Execution outcome with status and agent results
+- `EnrichmentPipeline` — Pluggable finding enrichment (ATT&CK, compliance)
+- `AttackEnricher` — CWE → ATT&CK technique mapping
+- `ComplianceEnricher` — CWE → compliance framework control mapping
 
 ### pf-investigate
 
@@ -170,7 +189,9 @@ Self-improvement loop.
 
 Command-line interface (binary crate).
 
-- 20+ subcommands
+- 25+ subcommands including `graph`, `findings`, `compliance`
+- `--provider` flag for multi-cloud commands
 - OTEL endpoint flag
 - Recipe runner integration
 - Investigation and improvement commands
+- Embedded web dashboard (findings serve)

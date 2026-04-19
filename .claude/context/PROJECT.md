@@ -10,7 +10,7 @@ Replace the sections below with information about your project.
 
 ---
 
-## Project: p2
+## Project: issue-217-using-the-completed-competitive-analysis-and-impro
 
 ## Overview
 
