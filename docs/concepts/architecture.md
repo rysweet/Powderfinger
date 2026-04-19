@@ -14,9 +14,11 @@ Powderfinger is a multiagent Rust system organized as a 17-crate workspace. It h
 
 5. **Two-tier investigation** — The orchestrator always runs a static scanner (80 CWEs, no LLM needed), then optionally enhances with LLM-powered agents. Useful results even without API keys.
 
-6. **Self-improvement** — The climber (pf-improve) creates a closed loop: gym evaluation → failure analysis → prompt proposals → re-evaluation.
+6. **Compliance as enrichment** — Findings are enriched with compliance framework mappings (CIS Azure, NIST 800-53, SOC 2) using the same pattern as ATT&CK enrichment: static data in `pf-cwe`, explicit enrichment in `pf-agent`, output in SARIF + HTML. See [Compliance Mapping](compliance-mapping.md).
 
-7. **Cross-run memory** — Investigation findings persist in a tenant-scoped SQLite store. Each run loads prior observations as agent context, enabling progressive improvement without retraining.
+7. **Self-improvement** — The climber (pf-improve) creates a closed loop: gym evaluation → failure analysis → prompt proposals → re-evaluation.
+
+8. **Cross-run memory** — Investigation findings persist in a tenant-scoped SQLite store. Each run loads prior observations as agent context, enabling progressive improvement without retraining.
 
 ## 🔴 Weakness Deployment — Data Flow
 
@@ -70,6 +72,7 @@ sequenceDiagram
     Agents-->>Merge: Agent findings (LLM-powered)
     Merge->>Remed: Generate remediation plans
     Merge->>CLI: investigation-report.json + findings.sarif
+    Note over Merge: enrich_compliance() maps findings to CIS/NIST/SOC2
     Merge->>Gym: Score investigation quality (D13-D15)
     Merge->>DB: Store new findings as memory entries
 ```
@@ -166,6 +169,7 @@ The `pf-cwe` crate maintains a knowledge graph of 959 CWEs (full MITRE Research 
 - **ATT&CK mapping**: `technique_to_cwe()` maps MITRE techniques to CWE IDs
 - **OWASP mapping**: 100% OWASP Top 10:2025 + Benchmark v1.2 (2,740 test cases)
 - **Azure mapping**: 237 CWEs with Azure resource type associations
+- **Compliance mapping**: ~30 CWEs mapped to CIS Azure, NIST 800-53, and SOC 2 controls
 
 ## Investigation Architecture
 

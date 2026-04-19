@@ -32,6 +32,7 @@ fn make_findings() -> Vec<Finding> {
             confidence: 0.9,
             agent_name: "static-scanner".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         },
         Finding {
             id: "f2".into(),
@@ -46,6 +47,7 @@ fn make_findings() -> Vec<Finding> {
             confidence: 0.85,
             agent_name: "static-scanner".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         },
         Finding {
             id: "f3".into(),
@@ -60,6 +62,7 @@ fn make_findings() -> Vec<Finding> {
             confidence: 0.9,
             agent_name: "static-scanner".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         },
         Finding {
             id: "f4".into(),
@@ -74,6 +77,7 @@ fn make_findings() -> Vec<Finding> {
             confidence: 0.85,
             agent_name: "static-scanner".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         },
         Finding {
             id: "f5".into(),
@@ -88,6 +92,7 @@ fn make_findings() -> Vec<Finding> {
             confidence: 0.7,
             agent_name: "static-scanner".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         },
     ]
 }

@@ -183,6 +183,7 @@ fn test_workflow_result_with_findings() {
         confidence: 0.95,
         agent_name: "scanner".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     };
 
     let wr = WorkflowResult {

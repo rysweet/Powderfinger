@@ -369,6 +369,7 @@ powderfinger report <SUBCOMMAND>
 | Subcommand | Description |
 |------------|-------------|
 | `dashboard <SARIF>` | Generate an interactive HTML dashboard from a SARIF file |
+| `compliance <SARIF>` | Generate a compliance-mapped report from a SARIF file |
 
 #### report dashboard
 
@@ -401,6 +402,38 @@ powderfinger report dashboard findings.sarif -o report.html --open
 ```
 
 ---
+
+#### report compliance
+
+Generate a compliance-mapped report from a SARIF 2.1.0 findings file. Maps
+each finding's CWE to controls in CIS Azure Benchmark, NIST 800-53, and
+SOC 2, then produces a compliance posture view.
+
+```
+powderfinger report compliance <SARIF> [OPTIONS]
+```
+
+**Arguments:**
+
+- `SARIF` — Path to a SARIF 2.1.0 JSON file (e.g., `findings.sarif`)
+
+**Options:**
+
+- `-o, --output <FILE>` — Output file path (default: `compliance.html`)
+- `--open` — Open the generated file in the default browser
+- `--format <FMT>` — Output format: `html` (default) or `json` *(planned)*
+- `--framework <NAME>` — Filter to a single framework *(planned)*
+
+**Example:**
+
+```
+powderfinger investigate run <TENANT_ID> --format sarif -O findings.sarif
+powderfinger report compliance findings.sarif -o compliance.html --open
+```
+
+See the [Compliance Reporting how-to](../howto/compliance-reporting.md) for
+end-to-end workflows and the [Compliance Mapping concept](../concepts/compliance-mapping.md)
+for the data model.
 
 ### dashboard
 

@@ -5,6 +5,8 @@
 
 pub mod attack;
 pub mod catalog;
+pub mod compliance;
+pub mod compliance_data;
 pub mod embed;
 pub mod embedded;
 pub(crate) mod embedded_data;
@@ -28,6 +30,7 @@ pub mod types;
 
 pub use attack::{attack_techniques_for_cwe, collect_tactics};
 pub use catalog::CweCatalog;
+pub use compliance::{compliance_for_cwe, cwes_for_framework, summarize_compliance};
 pub use embedded::embedded_catalog;
 pub use search::CweSearch;
 pub use types::CweEntry;

@@ -37,6 +37,7 @@ fn sample_finding(id: &str, cwe: &str, resource_type: &str) -> Finding {
         confidence: 0.9,
         agent_name: "vuln-correlator".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 

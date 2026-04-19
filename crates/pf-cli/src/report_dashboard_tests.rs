@@ -46,6 +46,7 @@ fn minimal_log() -> SarifLog {
                         remediation: Some("Enable WAF".into()),
                         resource_type: Some("azurerm_app_service".into()),
                         attack: None,
+                        compliance: None,
                     }),
                 },
                 SarifResult {

@@ -59,6 +59,7 @@ nav:
     - Authoring New Rules (rule new): howto/authoring-rules.md
     - Cross-Run Memory: howto/cross-run-memory.md
     - Semantic CWE Search: howto/semantic-cwe-search.md
+    - Compliance Reporting: howto/compliance-reporting.md
     - AWS Provider Pilot: howto/aws-provider.md
     - Choke-Point Analysis: howto/choke-point-analysis.md
     - Continuous Validation: howto/continuous-validation.md
@@ -75,6 +76,7 @@ nav:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
     - CWE & OWASP Coverage: concepts/cwe-owasp-coverage.md
+    - Compliance Mapping: concepts/compliance-mapping.md
     - Cross-Run Memory: concepts/cross-run-memory.md
     - Choke-Point Analysis: concepts/choke-point-analysis.md
   - Roadmap:

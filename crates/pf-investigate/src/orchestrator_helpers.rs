@@ -356,6 +356,7 @@ pub(crate) fn publish_agent_results(
                 confidence: f.confidence,
                 agent_name: ar.agent_name.clone(),
                 attack_techniques: vec![],
+                compliance: vec![],
             };
             b.publish_finding(&ar.agent_name, phase, finding);
         }

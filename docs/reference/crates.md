@@ -48,12 +48,16 @@ Foundation types used across the workspace.
 - `AttackGraph` — Scored attack path graph built from a killchain, with DOT/Mermaid/JSON rendering
 - `AttackNode` — Graph node with exploitability score, CWE mapping, and phase classification
 - `AttackEdge` — Directed edge representing data flow between attack steps
+- `ComplianceFramework` — Framework identity (name, version, description)
+- `ComplianceMapping` — CWE-to-control binding with rationale
+- `ComplianceSummary` — Roll-up of controls covered vs total per framework
 
 ### pf-cwe
 
 CWE knowledge graph with 959 entries.
 
 - ATT&CK technique mapping via `technique_to_cwe()`
+- Compliance mapping via `compliance_for_cwe()` and `cwes_for_framework()`
 - OWASP category associations
 - CWE family and relationship data
 - Lookup by ID, keyword, or OWASP category

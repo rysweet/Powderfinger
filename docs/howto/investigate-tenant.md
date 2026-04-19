@@ -78,6 +78,16 @@ powderfinger report dashboard findings.sarif -o report.html --open
 
 The dashboard includes severity cards, a doughnut chart, a filterable findings table with CWE drill-down, and a resource-type heatmap. See the [CLI reference](../reference/cli.md#report-dashboard) for all options.
 
+## Generate a Compliance Report
+
+After producing SARIF output, generate a compliance-mapped report for auditors and GRC teams:
+
+```bash
+powderfinger report compliance findings.sarif -o compliance.html --open
+```
+
+The compliance report maps each finding's CWE to controls in CIS Azure Benchmark, NIST 800-53, and SOC 2. See the [Compliance Reporting how-to](compliance-reporting.md) for details.
+
 ## Static Scanner
 
 The investigation system includes a built-in static scanner with **80 CWE-specific rules** across **14 resource domains**. No LLM access required — all checks are property-based.

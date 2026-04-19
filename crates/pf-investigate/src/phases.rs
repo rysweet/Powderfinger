@@ -179,6 +179,7 @@ mod tests {
                 confidence: conf,
                 agent_name: "agent-a".into(),
                 attack_techniques: vec![],
+                compliance: vec![],
             },
             consensus_count: agents,
             contributing_agents: (0..agents).map(|i| format!("agent-{i}")).collect(),

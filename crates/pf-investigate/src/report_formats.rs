@@ -137,6 +137,8 @@ pub struct SarifResultProperties {
     pub resource_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attack: Option<AttackInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compliance: Option<Vec<pf_types::compliance::ComplianceMapping>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -217,7 +219,7 @@ fn build_rules(findings: &[Finding]) -> Vec<SarifRule> {
                 },
                 properties: Some(SarifRuleProperties {
                     security_severity: Some(security_severity_score(&f.severity).to_string()),
-                    tags: build_tags(entry),
+                    tags: build_tags(entry, &f.compliance),
                 }),
             }
         })
@@ -271,7 +273,10 @@ fn build_help(f: &Finding, entry: Option<&CweEntry>) -> SarifHelp {
     }
 }
 
-fn build_tags(entry: Option<&CweEntry>) -> Vec<String> {
+fn build_tags(
+    entry: Option<&CweEntry>,
+    compliance: &[pf_types::compliance::ComplianceMapping],
+) -> Vec<String> {
     let mut tags = vec!["security".to_string()];
     if let Some(e) = entry {
         if let Some(cat) = &e.category {
@@ -280,6 +285,14 @@ fn build_tags(entry: Option<&CweEntry>) -> Vec<String> {
         for t in &e.mitre_techniques {
             tags.push(format!("mitre:{t}"));
         }
+    }
+    for m in compliance {
+        let prefix = match m.framework {
+            pf_types::compliance::ComplianceFramework::CisAzure => "cis-azure",
+            pf_types::compliance::ComplianceFramework::Nist80053 => "nist",
+            pf_types::compliance::ComplianceFramework::Soc2 => "soc2",
+        };
+        tags.push(format!("{prefix}:{}", m.control_id));
     }
     tags
 }
@@ -325,6 +338,11 @@ fn finding_to_result(f: &Finding) -> SarifResult {
             } else {
                 Some(attack)
             },
+            compliance: if f.compliance.is_empty() {
+                None
+            } else {
+                Some(f.compliance.clone())
+            },
         }),
     }
 }
@@ -348,3 +366,7 @@ pub use crate::report_formats_chains::{
 #[cfg(test)]
 #[path = "report_formats_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "report_formats_compliance_tests.rs"]
+mod compliance_tests;

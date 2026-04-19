@@ -16,6 +16,7 @@ fn test_finding(cwe: &str) -> Finding {
         confidence: 0.8,
         agent_name: "test".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 

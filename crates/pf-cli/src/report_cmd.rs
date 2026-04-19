@@ -115,6 +115,7 @@ mod tests {
                         remediation: Some("Enable auditing".into()),
                         resource_type: Some("azurerm_mssql_server".into()),
                         attack: None,
+                        compliance: None,
                     }),
                 }],
             }],

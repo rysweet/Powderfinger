@@ -18,6 +18,7 @@ fn mk(id: &str, cwe: &str, sev: Severity, resource: &str) -> Finding {
         confidence: 0.9,
         agent_name: "test-agent".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 

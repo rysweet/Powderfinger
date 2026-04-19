@@ -182,6 +182,7 @@ fn findings_to_agent_result_with_nan_confidence_yields_zero() {
         confidence: f64::NAN,
         agent_name: "a".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }];
     let result = findings_to_agent_result("agent", &findings);
     assert_eq!(result.confidence, 0.0);

@@ -122,6 +122,7 @@ impl StaticScanner {
                         confidence: 0.85,
                         agent_name: "static-scanner".to_string(),
                         attack_techniques: vec![],
+                        compliance: vec![],
                     });
                 }
             }

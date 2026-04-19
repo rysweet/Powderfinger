@@ -15,6 +15,7 @@ fn sample_finding(cwe: &str, resource_type: &str, resource_id: &str) -> Finding 
         confidence: 0.9,
         agent_name: "test".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 

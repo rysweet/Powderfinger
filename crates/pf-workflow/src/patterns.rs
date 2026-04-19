@@ -44,6 +44,7 @@ pub async fn run_pipeline(
                         confidence: finding.confidence,
                         agent_name: result.agent_name.clone(),
                         attack_techniques: vec![],
+                        compliance: vec![],
                     });
                 }
                 results.push(result);
@@ -134,6 +135,7 @@ pub async fn run_debate(
                     confidence: finding.confidence,
                     agent_name: synth_result.agent_name.clone(),
                     attack_techniques: vec![],
+                    compliance: vec![],
                 });
             }
             results.push(synth_result);
@@ -206,6 +208,7 @@ pub async fn run_swarm(
                 confidence: finding.confidence,
                 agent_name: result.agent_name.clone(),
                 attack_techniques: vec![],
+                compliance: vec![],
             });
         }
     }
@@ -263,6 +266,7 @@ pub async fn run_hierarchical(
                         confidence: finding.confidence,
                         agent_name: result.agent_name.clone(),
                         attack_techniques: vec![],
+                        compliance: vec![],
                     });
                 }
                 results.push(result);
@@ -334,6 +338,7 @@ pub async fn run_mapreduce(
                 confidence: finding.confidence,
                 agent_name: result.agent_name.clone(),
                 attack_techniques: vec![],
+                compliance: vec![],
             });
         }
     }

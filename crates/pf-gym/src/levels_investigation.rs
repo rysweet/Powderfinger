@@ -277,6 +277,7 @@ fn sample_investigation_findings() -> Vec<Finding> {
             confidence: 0.85,
             agent_name: "test-investigator".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         })
         .collect()
 }

@@ -19,6 +19,7 @@ fn make_finding(cwe: &str, resource_type: &str, severity: Severity, confidence: 
         confidence,
         agent_name: "test-agent".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 

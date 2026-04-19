@@ -1,6 +1,7 @@
 //! Investigation context — shared state passed through agent workflows.
 
 use pf_types::attack::AttackTechnique;
+use pf_types::compliance::ComplianceMapping;
 use pf_types::weakness::Severity;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -72,6 +73,18 @@ pub struct Finding {
     /// MITRE ATT&CK techniques resolved from the CWE mapping.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attack_techniques: Vec<AttackTechnique>,
+    /// Compliance framework controls mapped from the CWE.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub compliance: Vec<ComplianceMapping>,
+}
+
+impl Finding {
+    /// Populate `compliance` from the static compliance map if not already set.
+    pub fn enrich_compliance(&mut self) {
+        if self.compliance.is_empty() {
+            self.compliance = pf_cwe::compliance_for_cwe(&self.cwe_id);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -100,6 +113,7 @@ mod tests {
             confidence: 0.95,
             agent_name: "vuln-correlator".into(),
             attack_techniques: vec![],
+            compliance: vec![],
         }
     }
 
@@ -177,5 +191,62 @@ mod tests {
         assert_eq!(ctx.findings_by_severity(Severity::Critical).len(), 2);
         assert_eq!(ctx.findings_by_severity(Severity::High).len(), 1);
         assert_eq!(ctx.findings_by_severity(Severity::Medium).len(), 0);
+    }
+
+    // --- Compliance enrichment tests ---
+
+    #[test]
+    fn finding_compliance_defaults_to_empty() {
+        let f = sample_finding("f1", Severity::High);
+        assert!(f.compliance.is_empty());
+    }
+
+    #[test]
+    fn enrich_compliance_populates_known_cwe() {
+        let mut f = sample_finding("f1", Severity::High);
+        // CWE-89 is in our compliance data
+        f.enrich_compliance();
+        assert!(
+            !f.compliance.is_empty(),
+            "CWE-89 should have compliance mappings"
+        );
+        assert_eq!(f.compliance.len(), 3, "CWE-89 maps to 3 frameworks");
+    }
+
+    #[test]
+    fn enrich_compliance_is_idempotent() {
+        let mut f = sample_finding("f1", Severity::High);
+        f.enrich_compliance();
+        let first = f.compliance.clone();
+        f.enrich_compliance();
+        assert_eq!(f.compliance, first, "second enrich should not change data");
+    }
+
+    #[test]
+    fn enrich_compliance_unknown_cwe_stays_empty() {
+        let mut f = sample_finding("f1", Severity::Low);
+        f.cwe_id = "CWE-99999".into();
+        f.enrich_compliance();
+        assert!(f.compliance.is_empty());
+    }
+
+    #[test]
+    fn finding_with_compliance_serde_roundtrip() {
+        let mut f = sample_finding("f-comp", Severity::Medium);
+        f.enrich_compliance();
+        let json = serde_json::to_string(&f).unwrap();
+        let deser: Finding = serde_json::from_str(&json).unwrap();
+        assert_eq!(deser.compliance.len(), f.compliance.len());
+        assert_eq!(deser.compliance[0].cwe_id, "CWE-89");
+    }
+
+    #[test]
+    fn finding_without_compliance_omits_field_in_json() {
+        let f = sample_finding("f-empty", Severity::Low);
+        let json = serde_json::to_string(&f).unwrap();
+        assert!(
+            !json.contains("compliance"),
+            "empty compliance should be skipped"
+        );
     }
 }

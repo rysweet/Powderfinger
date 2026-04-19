@@ -177,6 +177,7 @@ fn sample_finding(cwe: &str, severity: Severity) -> Finding {
         confidence: 0.85,
         agent_name: "static-scanner".into(),
         attack_techniques: vec![],
+        compliance: vec![],
     }
 }
 
