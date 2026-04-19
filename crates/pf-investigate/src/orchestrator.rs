@@ -310,16 +310,21 @@ pub async fn run_investigation(
         wf_result.agent_results.len(),
     );
 
-    // Store findings as cross-run memory entries
+    // Store findings and extracted learnings as cross-run memory entries
     if let Some(store) = memory_store {
         let entries = pf_workflow::memory::MemoryStore::entries_from_findings(
             &config.tenant_id,
             &wf_result.merged_findings,
         );
-        if !entries.is_empty() {
-            match store.store_batch(&entries) {
+        let learnings = pf_workflow::memory_extract::extract_learnings(
+            &config.tenant_id,
+            &wf_result.merged_findings,
+        );
+        let all_memory: Vec<_> = entries.into_iter().chain(learnings).collect();
+        if !all_memory.is_empty() {
+            match store.store_batch(&all_memory) {
                 Ok(count) => {
-                    tracing::info!(count, "Stored findings as cross-run memory");
+                    tracing::info!(count, "Stored findings and learnings as cross-run memory");
                 }
                 Err(e) => {
                     tracing::warn!(error = %e, "Failed to store cross-run memory");

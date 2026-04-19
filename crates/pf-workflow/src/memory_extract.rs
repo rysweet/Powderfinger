@@ -137,11 +137,7 @@ fn extract_false_positive_indicators(tenant_id: &str, findings: &[Finding]) -> V
 }
 
 /// Map occurrence count to a confidence score (asymptotic toward 1.0).
-fn confidence_from_count(count: usize) -> f64 {
-    // 2→0.5, 3→0.67, 5→0.8, 10→0.9
+pub(crate) fn confidence_from_count(count: usize) -> f64 {
+    // 2->0.5, 3->0.67, 5->0.8, 10->0.9
     1.0 - 1.0 / count as f64
 }
-
-#[cfg(test)]
-#[path = "memory_extract_tests.rs"]
-mod tests;

@@ -7,6 +7,7 @@ pub mod bus;
 pub mod e2e;
 pub mod engine;
 pub mod memory;
+pub mod memory_extract;
 pub mod memory_format;
 pub mod merge;
 pub mod patterns;
@@ -120,6 +121,10 @@ mod memory_tests_store;
 #[cfg(test)]
 #[path = "memory_tests_format.rs"]
 mod memory_tests_format;
+
+#[cfg(test)]
+#[path = "memory_extract_tests.rs"]
+mod memory_extract_tests;
 
 #[cfg(test)]
 mod tests {

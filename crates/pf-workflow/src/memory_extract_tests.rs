@@ -1,6 +1,7 @@
 //! Tests for memory learning extraction.
 
-use super::*;
+use super::memory::MemoryCategory;
+use super::memory_extract::*;
 use pf_agent::context::Finding;
 use pf_types::weakness::Severity;
 
@@ -11,14 +12,13 @@ fn make_finding(cwe: &str, resource_type: &str, severity: Severity, confidence: 
         title: format!("Finding for {cwe}"),
         description: format!("Detected on {resource_type}"),
         severity,
-        resource_id: format!(
-            "/subscriptions/s1/resourceGroups/rg/providers/{resource_type}/res1"
-        ),
+        resource_id: format!("/subscriptions/s1/resourceGroups/rg/providers/{resource_type}/res1"),
         resource_type: resource_type.into(),
         evidence: "Config analysis".into(),
         remediation: Some("Fix it".into()),
         confidence,
         agent_name: "test-agent".into(),
+        attack_techniques: vec![],
     }
 }
 
@@ -147,12 +147,7 @@ fn test_recurring_confidence_increases_with_count() {
 #[test]
 fn test_severity_pattern_for_high_sev_resource() {
     let findings = vec![
-        make_finding(
-            "CWE-89",
-            "Microsoft.Sql/servers",
-            Severity::Critical,
-            0.95,
-        ),
+        make_finding("CWE-89", "Microsoft.Sql/servers", Severity::Critical, 0.95),
         make_finding("CWE-284", "Microsoft.Sql/servers", Severity::High, 0.85),
     ];
     let result = extract_learnings("t1", &findings);
@@ -185,12 +180,7 @@ fn test_no_severity_pattern_for_low_only() {
 #[test]
 fn test_severity_pattern_partial_ratio() {
     let findings = vec![
-        make_finding(
-            "CWE-89",
-            "Microsoft.Sql/servers",
-            Severity::Critical,
-            0.95,
-        ),
+        make_finding("CWE-89", "Microsoft.Sql/servers", Severity::Critical, 0.95),
         make_finding("CWE-284", "Microsoft.Sql/servers", Severity::Low, 0.5),
     ];
     let result = extract_learnings("t1", &findings);
