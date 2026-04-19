@@ -6,6 +6,8 @@
 pub mod bus;
 pub mod e2e;
 pub mod engine;
+pub mod memory;
+pub mod memory_format;
 pub mod merge;
 pub mod patterns;
 pub mod remediation;
@@ -106,6 +108,18 @@ impl WorkflowDef {
 #[cfg(test)]
 #[path = "lib_tests.rs"]
 mod lib_tests;
+
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod memory_tests;
+
+#[cfg(test)]
+#[path = "memory_tests_store.rs"]
+mod memory_tests_store;
+
+#[cfg(test)]
+#[path = "memory_tests_format.rs"]
+mod memory_tests_format;
 
 #[cfg(test)]
 mod tests {

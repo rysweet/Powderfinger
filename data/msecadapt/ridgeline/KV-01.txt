@@ -50,14 +50,14 @@ The attacker authenticates to Entra ID using compromised credentials and enumera
 
 Metadata
 
-	
+
 
 
 
 
 Owner
 
-	
+
 
 MSECADAPT Team
 
@@ -66,7 +66,7 @@ MSECADAPT Team
 
 Collaborators
 
-	
+
 
 Mauricio Velazco, Manuel Melendez
 
@@ -131,4 +131,3 @@ Investigation
 By MSecADAPT Simulation Team
 
 © Copyright 2025.
-

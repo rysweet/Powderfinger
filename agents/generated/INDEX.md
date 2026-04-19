@@ -234,4 +234,3 @@ This directory contains **230** auto-generated agent cards, one per CWE currentl
 | CWE-97 | 1 | High | [`cwe-97.md`](./cwe-97.md) |
 | CWE-98 | 1 | Medium | [`cwe-98.md`](./cwe-98.md) |
 | CWE-99 | 1 | Critical | [`cwe-99.md`](./cwe-99.md) |
-

@@ -52,11 +52,11 @@ Kill Chains
 
 ID
 
-	
+
 
 Name
 
-	
+
 
 Objective
 
@@ -65,11 +65,11 @@ Objective
 
 S2-EX-01
 
-	
+
 
 Direct Shared Mailbox Access via Delegate Permissions
 
-	
+
 
 OBJ-01 - Email Exfiltration
 
@@ -78,11 +78,11 @@ OBJ-01 - Email Exfiltration
 
 S2-EX-02
 
-	
+
 
 Email Exfiltration via App Registration Ownership Abuse
 
-	
+
 
 OBJ-01 - Email Exfiltration
 
@@ -91,11 +91,11 @@ OBJ-01 - Email Exfiltration
 
 S2-PA-01
 
-	
+
 
 Persistent Global Admin Access via PIM Abuse
 
-	
+
 
 OBJ-02 - Persistent Admin Access
 
@@ -104,11 +104,11 @@ OBJ-02 - Persistent Admin Access
 
 S2-PA-02
 
-	
+
 
 Entra ID Tenant Takeover via Group Ownership and Role Abuse
 
-	
+
 
 OBJ-02 - Persistent Admin Access
 
@@ -117,11 +117,11 @@ OBJ-02 - Persistent Admin Access
 
 S2-KV-01
 
-	
+
 
 Key Vault Secrets Exfiltration via Access Policy Manipulation
 
-	
+
 
 OBJ-03 - Exfiltrate Key Vault Secrets
 
@@ -130,11 +130,11 @@ OBJ-03 - Exfiltrate Key Vault Secrets
 
 S2-KV-02
 
-	
+
 
 Key Vault Secrets Exfiltration via Logic App Managed Identity Abuse
 
-	
+
 
 OBJ-03 - Exfiltrate Key Vault Secrets
 
@@ -152,4 +152,3 @@ Kill Chains
 By MSecADAPT Simulation Team
 
 © Copyright 2025.
-

@@ -142,19 +142,21 @@ Agent framework for investigation workflows.
 
 ### pf-workflow
 
-Workflow pattern definitions.
+Workflow pattern definitions and cross-run memory.
 
 - 7 patterns: Pipeline, Debate, Swarm, Hierarchical, MapReduce, Consensus, Iterative
 - `WorkflowDef` — Pattern-specific workflow construction
 - `WorkflowResult` — Execution outcome with status and agent results
+- `memory::MemoryStore` — SQLite-backed cross-run memory for persisting findings, false positives, and agent learnings across investigation runs ([API reference](memory-api.md))
 
 ### pf-investigate
 
 Cloud weakness investigation orchestrator.
 
 - `InvestigationConfig` — Tenant, subscription, pattern configuration
-- `StaticScanner` — 9 CWE pattern rules without LLM dependency
+- `StaticScanner` — 80 CWE-specific rules across 14 domains without LLM dependency
 - Two-tier orchestrator: static scan (always) + LLM-enhanced (when available)
+- [Cross-run memory](../concepts/cross-run-memory.md) integration: loads prior findings at start, stores new findings at end
 - Bridge to gym D13–D15 evaluation
 - Report generation (JSON + Markdown)
 

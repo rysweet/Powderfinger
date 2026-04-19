@@ -90,6 +90,10 @@ The investigation system includes a built-in static scanner with **80 CWE-specif
 | Caching | CWE-311, CWE-319 | Non-TLS connections, minimum TLS version |
 | IAM | CWE-269, CWE-732 | Subscription-level Owner/Contributor, custom role gaps |
 
+## Cross-Run Memory
+
+Investigations automatically persist findings to a local SQLite database. On subsequent runs against the same tenant, prior findings are loaded and provided to agents as reference context. See [How to Use Cross-Run Memory](cross-run-memory.md) for details.
+
 ## Evaluate Investigation Quality
 
 Feed investigation results into the gym for D13–D15 evaluation:

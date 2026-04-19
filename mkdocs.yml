@@ -57,6 +57,7 @@ nav:
     - Testing Exploit Executor: howto/testing-exploit-executor.md
     - Install Scenario Pack: howto/install-scenario-pack.md
     - Authoring New Rules (rule new): howto/authoring-rules.md
+    - Cross-Run Memory: howto/cross-run-memory.md
     - Semantic CWE Search: howto/semantic-cwe-search.md
     - AWS Provider Pilot: howto/aws-provider.md
     - Azure End-to-End Testing: azure-e2e.md
@@ -64,6 +65,7 @@ nav:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
     - Agents: reference/agents.md
+    - Memory API: reference/memory-api.md
     - Scenario Pack Schema: reference/scenario-pack-schema.md
     - Scanner Metrics (precision/recall): reference/scanner-metrics.md
     - Prompt Templates: reference/prompts.md
@@ -71,6 +73,7 @@ nav:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
     - CWE & OWASP Coverage: concepts/cwe-owasp-coverage.md
+    - Cross-Run Memory: concepts/cross-run-memory.md
 
 markdown_extensions:
   - pymdownx.highlight:

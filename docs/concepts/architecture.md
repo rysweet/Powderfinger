@@ -16,6 +16,8 @@ Powderfinger is a multiagent Rust system organized as a 16-crate workspace. It h
 
 6. **Self-improvement** — The climber (pf-improve) creates a closed loop: gym evaluation → failure analysis → prompt proposals → re-evaluation.
 
+7. **Cross-run memory** — Investigation findings persist in a tenant-scoped SQLite store. Each run loads prior observations as agent context, enabling progressive improvement without retraining.
+
 ## 🔴 Weakness Deployment — Data Flow
 
 ```mermaid
@@ -47,6 +49,7 @@ sequenceDiagram
     participant User
     participant CLI
     participant Orch as Orchestrator
+    participant DB as Memory Store
     participant Az as Azure API
     participant Scan as Static Scanner
     participant Agents as LLM Agents
@@ -56,15 +59,19 @@ sequenceDiagram
 
     User->>CLI: powderfinger investigate run TENANT --pattern swarm
     CLI->>Orch: Create InvestigationConfig
+    Orch->>DB: Load prior memory (query_for_tenant)
+    DB-->>Orch: Prior findings, FPs, learnings
     Orch->>Az: az resource list (enumerate tenant)
     Az-->>Orch: Resource inventory
     Orch->>Scan: Run 80-CWE static scanner
     Scan-->>Merge: Static findings (property-based)
     Orch->>Agents: Dispatch 29 agents (chosen workflow pattern)
+    Note over Agents: Agents receive memory context in system prompt
     Agents-->>Merge: Agent findings (LLM-powered)
     Merge->>Remed: Generate remediation plans
     Merge->>CLI: investigation-report.json + findings.sarif
     Merge->>Gym: Score investigation quality (D13-D15)
+    Merge->>DB: Store new findings as memory entries
 ```
 
 ## Full System Architecture
@@ -83,6 +90,7 @@ graph TD
 
     subgraph BLUE["🔵 Weakness Investigation"]
         Tenant[Azure Tenant] --> ENUM[Resource Enumeration]
+        MEM[Memory Store<br/>SQLite · per-tenant] -.->|prior context| AGTS
         ENUM --> SCAN[Static Scanner<br/>80 CWEs · 14 domains]
         ENUM --> AGTS[Investigation Agents<br/>29 agents · 7 patterns]
 
@@ -90,6 +98,7 @@ graph TD
         AGTS --> MERG
         MERG --> REM[Remediation Planner<br/>8 fix patterns]
         MERG --> RPT[Report Generator<br/>JSON · Markdown · SARIF]
+        MERG -.->|new findings| MEM
     end
 
     KG -.->|shared CWE graph| SCAN
@@ -129,7 +138,7 @@ Orthogonal crates:
 
 - **pf-otel** — Instrumentation, depends on nothing project-specific
 - **pf-agent** — Agent framework, depends on pf-types, pf-cwe, pf-otel
-- **pf-workflow** — 7 multiagent patterns + remediation lifecycle, depends on pf-types, pf-agent, pf-otel
+- **pf-workflow** — 7 multiagent patterns + remediation lifecycle + [cross-run memory](cross-run-memory.md), depends on pf-types, pf-agent, pf-otel
 - **pf-investigate** — Investigation orchestrator (static scanner + agent dispatch), depends on pf-agent + pf-workflow
 - **pf-cli** — Binary crate, depends on everything
 

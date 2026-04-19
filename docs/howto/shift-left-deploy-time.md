@@ -133,7 +133,7 @@ The validation handshake fixture:
 curl -s -X POST http://localhost:8080/events \
   -H 'Content-Type: application/json' \
   --data-binary @crates/pf-shift-left/tests/fixtures/eventgrid/validation.json
-# -> {"validationResponse":"5b1f0a0e-..."} 
+# -> {"validationResponse":"5b1f0a0e-..."}
 ```
 
 ## 4. View findings in Defender for Cloud

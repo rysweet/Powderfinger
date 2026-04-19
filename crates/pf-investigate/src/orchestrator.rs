@@ -44,6 +44,38 @@ pub async fn run_investigation(
 
     let workflow_id = uuid::Uuid::new_v4().to_string();
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
+
+    // Load cross-run memory (graceful degradation — warn and continue on failure)
+    let memory_store = match pf_workflow::memory::MemoryStore::open(
+        pf_workflow::memory::MemoryStore::default_db_path(),
+    ) {
+        Ok(store) => {
+            let query = pf_workflow::memory::MemoryQuery::default();
+            match store.query_for_tenant(&config.tenant_id, &query) {
+                Ok(entries) if !entries.is_empty() => {
+                    let prompt_ctx =
+                        pf_workflow::memory::MemoryStore::format_for_prompt(&entries, 2000);
+                    ctx.metadata.insert("memory.context.v1".into(), prompt_ctx);
+                    tracing::info!(
+                        entries = entries.len(),
+                        "Loaded cross-run memory for tenant"
+                    );
+                }
+                Ok(_) => {
+                    tracing::debug!("No prior memory entries for tenant");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "Failed to query memory store, continuing without");
+                }
+            }
+            Some(store)
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "Failed to open memory store, continuing without");
+            None
+        }
+    };
+
     let az_config = config.azure_config_dir.as_deref();
     let az_available = check_az_auth(az_config).await;
 
@@ -247,6 +279,24 @@ pub async fn run_investigation(
         total_tokens,
         wf_result.agent_results.len(),
     );
+
+    // Store findings as cross-run memory entries
+    if let Some(store) = memory_store {
+        let entries = pf_workflow::memory::MemoryStore::entries_from_findings(
+            &config.tenant_id,
+            &wf_result.merged_findings,
+        );
+        if !entries.is_empty() {
+            match store.store_batch(&entries) {
+                Ok(count) => {
+                    tracing::info!(count, "Stored findings as cross-run memory");
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "Failed to store cross-run memory");
+                }
+            }
+        }
+    }
 
     Ok((wf_result, summary))
 }
