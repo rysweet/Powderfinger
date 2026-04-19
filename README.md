@@ -128,6 +128,11 @@ captured-from-real-runs CLI output, see the
 [End-to-End Walkthrough](https://cloud-ecosystem-security.github.io/Powderfinger/tutorials/walkthrough/)
 ([source](docs/tutorials/walkthrough.md)).
 
+Additional tutorials:
+
+- [Runtime Threat Detection](docs/tutorials/runtime-threats.md) — detect active threats via Activity Log streaming
+- [Attack Paths & Choke Points](docs/tutorials/attack-paths-choke-points.md) — visualize attack graphs and identify remediation priorities
+
 The full documentation site is published at
 **<https://cloud-ecosystem-security.github.io/Powderfinger/>**.
 

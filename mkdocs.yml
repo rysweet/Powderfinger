@@ -39,10 +39,17 @@ nav:
   - Tutorials:
     - Getting Started: tutorials/getting-started.md
     - End-to-End Walkthrough: tutorials/walkthrough.md
+    - Runtime Threat Detection: tutorials/runtime-threats.md
+    - Attack Paths & Choke Points: tutorials/attack-paths-choke-points.md
     - Self-Improvement: tutorials/self-improvement.md
   - How-To:
     - Generate Killchains: howto/generate-killchain.md
     - Investigate a Tenant: howto/investigate-tenant.md
+    - Visualize Attack Paths: howto/visualize-attack-paths.md
+    - MITRE ATT&CK Enrichment: howto/mitre-attack-enrichment.md
+    - Runtime Threat Detection: howto/runtime-threat-detection.md
+    - Choke-Point Analysis: howto/choke-point-analysis.md
+    - Continuous Validation: howto/continuous-validation.md
     - Shift-Left at PR Time (scan-plan): howto/shift-left-pr-time.md
     - Event-Driven Investigation (watch): howto/event-driven-investigation.md
     - Deploy-Time Shift-Left: howto/shift-left-deploy-time.md
@@ -52,23 +59,24 @@ nav:
     - Remediation Verification Loop: howto/remediation-verify.md
     - Remediation Learning (history DB): howto/remediation-learning.md
     - Cost Governance & --max-cost Gate: howto/cost-governance.md
+    - Cross-Run Memory: howto/cross-run-memory.md
+    - Semantic CWE Search: howto/semantic-cwe-search.md
+    - Compliance Reporting: howto/compliance-reporting.md
+    - AWS Provider Pilot: howto/aws-provider.md
     - Nightly Canary CI: howto/canary-ci.md
     - CI Troubleshooting: howto/ci-troubleshooting.md
     - Testing Exploit Executor: howto/testing-exploit-executor.md
     - Install Scenario Pack: howto/install-scenario-pack.md
     - Authoring New Rules (rule new): howto/authoring-rules.md
-    - Cross-Run Memory: howto/cross-run-memory.md
-    - Semantic CWE Search: howto/semantic-cwe-search.md
-    - Compliance Reporting: howto/compliance-reporting.md
-    - AWS Provider Pilot: howto/aws-provider.md
-    - Choke-Point Analysis: howto/choke-point-analysis.md
-    - Continuous Validation: howto/continuous-validation.md
     - Azure End-to-End Testing: azure-e2e.md
   - Reference:
     - CLI: reference/cli.md
     - Crates: reference/crates.md
     - Agents: reference/agents.md
     - Memory API: reference/memory-api.md
+    - SARIF Dashboard: reference/sarif-dashboard.md
+    - OTel Agent Metrics: reference/otel-metrics.md
+    - Detection Validation: reference/detection-validation.md
     - Scenario Pack Schema: reference/scenario-pack-schema.md
     - Scanner Metrics (precision/recall): reference/scanner-metrics.md
     - Prompt Templates: reference/prompts.md
@@ -76,9 +84,15 @@ nav:
     - Architecture: concepts/architecture.md
     - Gym Levels: concepts/gym-levels.md
     - CWE & OWASP Coverage: concepts/cwe-owasp-coverage.md
+    - MITRE ATT&CK Mapping: concepts/mitre-attack-mapping.md
+    - Attack Path Graph: concepts/attack-path-graph.md
+    - Choke-Point Analysis: concepts/choke-point-analysis.md
+    - Risk Scoring & Trends: concepts/risk-scoring.md
     - Compliance Mapping: concepts/compliance-mapping.md
     - Cross-Run Memory: concepts/cross-run-memory.md
-    - Choke-Point Analysis: concepts/choke-point-analysis.md
+    - Runtime Threat Detection: concepts/runtime-threat-detection.md
+    - Continuous Validation: concepts/continuous-validation.md
+    - Agentic Failure Visibility: concepts/agentic-failure-visibility.md
   - Roadmap:
     - Scanner Fixtures: ROADMAP-scanner-fixtures.md
 

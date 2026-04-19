@@ -2,22 +2,20 @@
 
 Choke-point analysis identifies the highest-impact remediation targets from investigation findings. This guide shows how to use it in your investigation workflow.
 
-> **Status: Stub** — Choke-point analysis types exist but are not yet wired into the investigation pipeline or CLI. This guide describes the intended usage once the feature is complete.
-
 ## Prerequisites
 
 - A completed investigation run (see `powderfinger investigate run`)
 - Investigation findings (static scanner or LLM agents)
 
-## Planned CLI Usage
+## CLI Usage
 
-Once integrated, choke-point analysis will run automatically during `powderfinger investigate run`. The report will appear in the investigation output alongside the attack graph and risk score:
+Choke-point analysis runs automatically during `powderfinger investigate run`. The report appears in the investigation output alongside the attack graph and risk score:
 
 ```bash
 powderfinger investigate run TENANT_ID --subscription SUB_ID --pattern swarm
 ```
 
-The output directory will contain:
+The output directory contains:
 
 ```
 investigation-output/
@@ -29,7 +27,7 @@ investigation-output/
 
 ## Reading the Choke-Point Report
 
-The `choke-point-report.json` will list resources ranked by path coverage:
+The `choke-point-report.json` lists resources ranked by path coverage:
 
 ```json
 {
@@ -80,7 +78,7 @@ The types are available from the `pf-investigate` crate:
 use pf_investigate::choke_points::{ChokePoint, ChokePointReport};
 ```
 
-The analysis algorithm and constructor methods are not yet implemented. Currently only the data types (`ChokePoint`, `ChokePointReport`) are defined. See `crates/pf-investigate/src/choke_points.rs` for the current stub.
+See `crates/pf-investigate/src/choke_points.rs` for the implementation and [Concept: Choke-Point Analysis](../concepts/choke-point-analysis.md) for the data model.
 
 ## Troubleshooting
 

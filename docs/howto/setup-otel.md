@@ -70,6 +70,18 @@ let config = TelemetryConfig {
 };
 ```
 
+## Agent Performance Metrics
+
+Investigation runs emit per-agent performance counters — duration, findings produced, success/failure counts — as OTel metrics. These are useful for identifying slow or unreliable agents.
+
+Key metrics:
+
+- `pf.agent.duration_ms` — histogram of per-agent execution time
+- `pf.agent.findings_count` — findings produced per agent
+- `pf.agent.success` / `pf.agent.failure` — success and failure counters
+
+See [OTel Metrics Reference](../reference/otel-metrics.md) for the full metrics catalog, attributes, and example Prometheus queries.
+
 ## Integration with Azure Monitor
 
 Export traces to Azure Monitor by pointing the OTEL collector at your Application Insights ingestion endpoint. Update `docker/otel-dashboard.yaml` to add an Azure Monitor exporter.

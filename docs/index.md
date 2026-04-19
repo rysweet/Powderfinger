@@ -12,7 +12,7 @@ Given a CWE, OWASP category, or plain-English attack description, generate and d
 
 ### 🔵 Weakness Investigation — "Find what's already wrong"
 
-Given an Azure tenant, run 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
+Given an Azure tenant, run 29 agents and a 230+ CWE static scanner to discover cloud weaknesses, map attack paths, identify choke points, compute risk scores, and generate remediation plans.
 
 ### 🟡 Runtime Detection — "Catch it while it happens"
 
@@ -53,9 +53,15 @@ powderfinger investigate run <tenant-id> --pattern pipeline
 # Fast parallel scan with all agents
 powderfinger investigate run <tenant-id> --pattern swarm -o ./results
 
+# Gate on agent success rate (CI use)
+powderfinger investigate run <tenant-id> --require-agentic 80
+
 # Generate an interactive HTML dashboard from SARIF findings
 powderfinger investigate run <tenant-id> --format sarif -O findings.sarif
 powderfinger report dashboard findings.sarif -o report.html --open
+
+# Visualize attack paths and identify choke points
+powderfinger report attack-paths CWE-532 CWE-522 CWE-269 --format dot | dot -Tpng -o graph.png
 
 # Score investigation quality
 powderfinger gym level 13    # Did we find the weaknesses?

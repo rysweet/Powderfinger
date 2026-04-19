@@ -372,11 +372,50 @@ terraform apply -auto-approve
 terraform destroy -auto-approve
 ```
 
+## 14. 🔵 Attack path visualization and choke points
+
+After investigation, visualize how findings chain together:
+
+```bash
+# Generate attack path graph from CWE killchain
+powderfinger report attack-paths CWE-532 CWE-522 CWE-269 --format dot \
+  | dot -Tpng -o graph.png
+
+# Generate interactive SARIF dashboard with attack path view
+powderfinger report dashboard findings.sarif -o dashboard.html --open
+```
+
+The choke-point report identifies remediation priorities — resources sitting on
+multiple attack paths. Fix the top choke point to collapse the most chains.
+
+See [Visualize Attack Paths and Choke Points](attack-paths-choke-points.md)
+for the full tutorial.
+
+## 15. 🔵 Gating on agent success (`--require-agentic`)
+
+In CI, use `--require-agentic` to fail the build when too many agents error out:
+
+```bash
+powderfinger investigate run $TENANT_ID --require-agentic 80
+# → Exits non-zero if fewer than 80% of agents succeed
+```
+
+This ensures silent agent failures don't go unnoticed. See
+[Agentic Failure Visibility](../concepts/agentic-failure-visibility.md).
+
 ## Where to next
 
 - [Generate Killchains](../howto/generate-killchain.md) — chained CWE deploys
 - [Investigate a Tenant](../howto/investigate-tenant.md) — full investigate path
+- [Visualize Attack Paths](../howto/visualize-attack-paths.md) — graph and choke-point analysis
+- [Attack Paths and Choke Points Tutorial](attack-paths-choke-points.md) — interactive visualization deep-dive
+- [Runtime Threat Detection Tutorial](runtime-threats.md) — Activity Log streaming step-by-step
+- [Runtime Threat Detection](../howto/runtime-threat-detection.md) — Activity Log streaming how-to
+- [Agentic Failure Visibility](../concepts/agentic-failure-visibility.md) — `--require-agentic` CI gate
 - [Shift-Left at PR Time](../howto/shift-left-pr-time.md) — gate Terraform plans in CI
 - [Deploy-Time Shift-Left](../howto/shift-left-deploy-time.md) — Event Grid → Defender webhook
 - [Detect Killchains in Findings](../howto/detect-chains.md) — correlator deep-dive
+- [Cross-Run Memory](../howto/cross-run-memory.md) — investigations that learn from prior runs
+- [Continuous Validation](../howto/continuous-validation.md) — scheduled re-investigation with delta reports
 - [Self-Improvement](self-improvement.md) — how Powderfinger learns from runs
+- [OTel Agent Metrics](../reference/otel-metrics.md) — performance observability
