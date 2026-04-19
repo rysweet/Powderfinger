@@ -200,7 +200,7 @@ pub enum GymAction {
 
 #[derive(Subcommand)]
 pub enum InvestigateAction {
-    /// Run investigation against an Azure tenant
+    /// Run investigation against an Azure tenant (or AWS account with --cloud aws)
     Run {
         tenant_id: String,
         #[arg(short, long, default_value = "pipeline")]
@@ -231,6 +231,9 @@ pub enum InvestigateAction {
         /// SYNTHETIC findings unrelated to your tenant.
         #[arg(long)]
         demo: bool,
+        /// Cloud provider: azure (default) or aws
+        #[arg(long, default_value = "azure")]
+        cloud: String,
     },
     /// List available investigation patterns
     Patterns,

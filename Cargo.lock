@@ -1757,6 +1757,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pf-aws"
+version = "0.2.0"
+dependencies = [
+ "pf-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tracing",
+]
+
+[[package]]
 name = "pf-catalog"
 version = "0.2.0"
 dependencies = [
@@ -1784,6 +1795,7 @@ dependencies = [
  "hex",
  "jsonschema",
  "pf-agent",
+ "pf-aws",
  "pf-catalog",
  "pf-composer",
  "pf-cwe",

@@ -21,6 +21,7 @@ mod flashcard_cmd;
 mod gym_cmd;
 mod gym_ext_cmd;
 mod improve_cmd;
+mod investigate_aws_cmd;
 mod investigate_chains_cmd;
 mod investigate_cmd;
 #[cfg(test)]
@@ -203,20 +204,31 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                 output,
                 resource_group,
                 demo,
+                cloud,
             } => {
-                investigate_cmd::run(
-                    &tenant_id,
-                    &pattern,
-                    subscription.as_deref(),
-                    &output_dir,
-                    azure_config_dir.as_deref(),
-                    stream,
-                    format.as_deref(),
-                    output.as_deref(),
-                    &resource_group,
-                    demo,
-                )
-                .await?
+                if cloud == "aws" {
+                    investigate_aws_cmd::run(
+                        &tenant_id,
+                        &output_dir,
+                        format.as_deref(),
+                        output.as_deref(),
+                        demo,
+                    )?
+                } else {
+                    investigate_cmd::run(
+                        &tenant_id,
+                        &pattern,
+                        subscription.as_deref(),
+                        &output_dir,
+                        azure_config_dir.as_deref(),
+                        stream,
+                        format.as_deref(),
+                        output.as_deref(),
+                        &resource_group,
+                        demo,
+                    )
+                    .await?
+                }
             }
             InvestigateAction::Patterns => investigate_cmd::list_patterns(),
             InvestigateAction::History => investigate_cmd::history()?,

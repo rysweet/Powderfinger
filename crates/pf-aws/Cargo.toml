@@ -1,0 +1,16 @@
+[package]
+name = "pf-aws"
+description = "AWS cloud scanner for Powderfinger — static misconfiguration detection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pf-types = { path = "../pf-types" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]

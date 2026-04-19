@@ -31,6 +31,7 @@ rustyclawd-core = { git = "https://github.com/rysweet/rustyclawd.git", rev = "43
 pf-rule-scaffold = { workspace = true }
 pf-watcher = { path = "../pf-watcher" }
 pf-shift-left = { path = "../pf-shift-left" }
+pf-aws = { path = "../pf-aws" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
