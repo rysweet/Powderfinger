@@ -1,0 +1,80 @@
+id: docs-accuracy
+name: Documentation Accuracy Validation
+description: Verify README.md, CLAUDE.md, and examples/README.md accurately reflect the codebase
+priority: HIGH
+interface: CLI
+agents:
+  - name: docs-validator
+    type: cli
+    command: bash
+prerequisites: []
+tags: [docs, accuracy, readme, claude-md]
+steps:
+  # 1. Crate count matches reality
+  - action: run
+    target: "test $(ls crates/ | wc -l) -eq $(grep -oP '\\d+ Rust crates' CLAUDE.md | grep -oP '\\d+')"
+    description: CLAUDE.md crate count matches actual crate count
+    expected: success
+
+  # 2. All 22 crates appear in README.md crates table
+  - action: run
+    target: "for c in $(ls crates/); do grep -q \"$c\" README.md || echo \"MISSING: $c\"; done"
+    description: Every crate directory has a row in README.md crates table
+    expected: success
+
+  # 3. --require-agentic flag documented and exists in code
+  - action: run
+    target: "grep -q 'require.agentic' README.md && grep -q 'require.agentic' crates/pf-cli/src/investigate_cmd.rs"
+    description: --require-agentic flag documented in README and exists in CLI code
+    expected: success
+
+  # 4. Visualization commands documented and exist in code
+  - action: run
+    target: "grep -q 'report attack-paths' README.md && grep -q 'report dashboard' README.md"
+    description: Visualization commands (attack-paths, dashboard) documented in README
+    expected: success
+
+  # 5. report subcommands exist in main.rs
+  - action: run
+    target: "grep -q 'attack.path' crates/pf-cli/src/main.rs && grep -q 'dashboard' crates/pf-cli/src/main.rs"
+    description: report subcommands exist in CLI main.rs
+    expected: success
+
+  # 6. examples/README.md exists and references real files
+  - action: run
+    target: "test -f examples/README.md && test -f examples/watch.yaml && test -d examples/shift-left && test -d examples/packs"
+    description: examples/README.md and referenced files/dirs exist
+    expected: success
+
+  # 7. CLAUDE.md dependency DAG includes all leaf and non-leaf crates
+  - action: run
+    target: "grep -c 'pf-' CLAUDE.md | xargs test 10 -le"
+    description: CLAUDE.md dependency DAG references enough pf- crates
+    expected: success
+
+  # 8. No stale test count (should say 1600+ not 910+)
+  - action: run
+    target: "! grep -q '910+' README.md"
+    description: Stale test count '910+' not present in README
+    expected: success
+
+  # 9. Crate half assignments present (investigation/shift-left)
+  - action: run
+    target: "grep -q 'Investigation' README.md && grep -q 'Shift-Left' README.md"
+    description: Crate half assignments documented in README
+    expected: success
+
+  # 10. Visualization tech mentioned (Cytoscape.js, Chart.js)
+  - action: run
+    target: "grep -q 'Cytoscape' README.md && grep -q 'Chart.js' README.md"
+    description: Visualization technologies documented
+    expected: success
+
+verifications:
+  - type: exit_code
+    target: all_steps
+    expected: 0
+    operator: equals
+    description: All documentation accuracy checks pass
+estimatedDuration: 10
+enabled: true

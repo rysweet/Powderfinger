@@ -5,7 +5,7 @@ Powderfinger is a Rust multiagent system for dynamic killchain generation from C
 It generates Terraform templates that deploy intentionally vulnerable Azure infrastructure for security testing.
 
 ## Architecture
-- **Workspace**: 10 Rust crates in `crates/`
+- **Workspace**: 22 Rust crates in `crates/`
 - **Agent definitions**: Markdown files in `agents/`
 - **Workflows**: amplihack-recipe-runner YAML in `recipes/`
 - **Template catalog**: Generated Terraform in `templates/`
@@ -27,7 +27,20 @@ cargo fmt --check              # Format check
 ```
 
 ## Crate Dependency Order
-pf-types → pf-cwe → pf-terrain → pf-terraform → pf-catalog → pf-composer → pf-deployer → pf-validator → pf-eval → pf-cli
+```
+Leaf crates (no pf- deps):  pf-types, pf-otel, pf-prompts, pf-watcher
+
+pf-types ─→ pf-cwe ─→ pf-terrain ─→ pf-terraform ─→ pf-catalog ─→ pf-composer ─→ pf-deployer
+                   └→ pf-rule-scaffold                                              ↓
+pf-types ─→ pf-aws                                                           pf-validator
+pf-types ─→ pf-runtime                                                            ↓
+                                                                              pf-eval ─→ pf-gym
+pf-types + pf-cwe + pf-otel + pf-prompts ─→ pf-agent ─→ pf-workflow ─→ pf-investigate
+                                                                           ↓           ↓
+                                                                    pf-shift-left   pf-improve
+
+All above ─→ pf-cli (binary, depends on all crates)
+```
 
 ## Domain Model
 - **Weakness**: A CWE-mapped vulnerability with resource requirements and Terraform template

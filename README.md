@@ -188,6 +188,7 @@ TENANT=$(az account show --query tenantId -o tsv)
 SUB=$(az account show --query id -o tsv)
 $PF investigate run "$TENANT" --subscription "$SUB" \
     --resource-group rg-pf-quickstart-$SUFFIX \
+    --require-agentic 50 \
     -o /tmp/pf-investigate
 ```
 
@@ -292,6 +293,9 @@ powderfinger investigate patterns
 powderfinger investigate run YOUR_TENANT_ID --pattern pipeline
 #    → Runs: static scan → config extraction → correlation → attack paths → remediation
 #    → Outputs: investigation-report.json, findings-summary.md, findings.sarif
+
+# 2b. Gate on agentic success rate (fail if <50% of agents succeed)
+powderfinger investigate run YOUR_TENANT_ID --pattern pipeline --require-agentic 50
 
 # 3. Run a fast parallel investigation (swarm pattern)
 powderfinger investigate run YOUR_TENANT_ID --pattern swarm -o ./results
@@ -514,6 +518,23 @@ Use `powderfinger remediate run <run-id>` to close the loop on an existing run d
 
 A history DB records success rates per CWE/template, and `remediate propose` generates draft templates for CWEs that have no coverage yet. See [Remediation Verification Loop](docs/howto/remediation-verify.md) and [Remediation Learning](docs/howto/remediation-learning.md).
 
+### Visualization
+
+Two visualization commands turn investigation results into interactive reports:
+
+```bash
+# Attack-path graph — Cytoscape.js-powered visualization of resource relationships
+powderfinger report attack-paths CWE-284 CWE-522 --format mermaid
+#    → Attack-path graph (nodes = Azure resources, edges = attack steps)
+#    Formats: mermaid (default) | dot | json
+
+# Security dashboard — Chart.js severity distribution + finding details
+powderfinger report dashboard findings.sarif -o dashboard.html --open
+#    → Self-contained HTML dashboard with severity pie chart, finding table, and CWE breakdown
+```
+
+The dashboard command produces a fully self-contained HTML file (no external dependencies) suitable for sharing with stakeholders or embedding in CI artifacts.
+
 ### Investigation Agents
 
 29 agents across both halves:
@@ -565,12 +586,17 @@ Progressive evaluation spanning both halves — 15 D-levels:
 | `pf-improve` | ⚖️ | Self-improvement gym-climbing loop |
 | `pf-otel` | Shared | OpenTelemetry instrumentation (spans, metrics, LLM cost) |
 | `pf-prompts` | Shared | Compile-time embedded LLM prompt templates (see [docs/reference/prompts.md](docs/reference/prompts.md)) |
+| `pf-aws` | 🔵 | AWS cloud scanner — static misconfiguration detection (25 CWEs) |
+| `pf-runtime` | 🔵 | Runtime threat detection from Azure Activity Logs and Sign-in Logs |
+| `pf-watcher` | 🔵 | Event-driven Activity Log watcher that triggers investigations |
+| `pf-shift-left` | 🟢 | Deploy-time shift-left webhook for Azure Event Grid |
+| `pf-rule-scaffold` | Shared | Scaffold new terrain + scanner rules from a CWE ID |
 | `pf-cli` | Shared | CLI binary (`powderfinger`) |
 
 ## Coding Standards
 
 - Rust modules ≤ 400 lines
-- Test coverage ≥ 70% (current: 910+ tests across 16 crates)
+- Test coverage ≥ 70% (current: 1600+ tests across 22 crates)
 - All public types: `Serialize, Deserialize, Debug, Clone`
 - `thiserror` for errors, `anyhow` only in binaries
 - Never push to main — feature branch → PR → squash merge
