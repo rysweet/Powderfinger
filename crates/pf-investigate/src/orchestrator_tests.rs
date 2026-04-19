@@ -87,6 +87,7 @@ fn test_findings_to_agent_result_maps_fields() {
         remediation: Some("Enable HTTPS".into()),
         confidence: 0.85,
         agent_name: "scanner".into(),
+        attack_techniques: vec![],
     }];
 
     let result = findings_to_agent_result("scanner", &findings);
@@ -112,6 +113,7 @@ fn test_count_severity() {
             remediation: None,
             confidence: 0.9,
             agent_name: "a".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "2".into(),
@@ -125,6 +127,7 @@ fn test_count_severity() {
             remediation: None,
             confidence: 0.8,
             agent_name: "a".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "3".into(),
@@ -138,6 +141,7 @@ fn test_count_severity() {
             remediation: None,
             confidence: 0.5,
             agent_name: "a".into(),
+            attack_techniques: vec![],
         },
     ];
     assert_eq!(count_severity(&findings, Severity::Critical), 2);

@@ -293,7 +293,12 @@ fn sanitize_rule_name(title: &str) -> String {
 }
 
 fn finding_to_result(f: &Finding) -> SarifResult {
-    let attack = attack_for_cwe(&f.cwe_id);
+    // Use pre-populated techniques from Finding if available, otherwise resolve from CWE.
+    let attack = if f.attack_techniques.is_empty() {
+        attack_for_cwe(&f.cwe_id)
+    } else {
+        AttackInfo::from_techniques(&f.attack_techniques)
+    };
     SarifResult {
         rule_id: f.cwe_id.clone(),
         level: sarif_level(&f.severity).to_string(),

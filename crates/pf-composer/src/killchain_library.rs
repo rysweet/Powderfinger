@@ -22,6 +22,9 @@ pub struct KillchainStepDef {
     pub cwe_id: String,
     pub phase: KillchainPhase,
     pub description: String,
+    /// MITRE ATT&CK technique IDs associated with this step's CWE.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mitre_techniques: Vec<String>,
 }
 
 /// Compact chain-builder to keep data tables readable.
@@ -32,6 +35,7 @@ macro_rules! kc {
             description: $desc.into(), category: $cat.into(),
             steps: vec![$( KillchainStepDef {
                 cwe_id: $cwe.into(), phase: KillchainPhase::$ph, description: $sd.into(),
+                mitre_techniques: vec![],
             }),+],
         }
     };

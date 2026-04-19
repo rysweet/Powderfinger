@@ -121,6 +121,7 @@ impl StaticScanner {
                         remediation: rule.remediation.map(String::from),
                         confidence: 0.85,
                         agent_name: "static-scanner".to_string(),
+                        attack_techniques: vec![],
                     });
                 }
             }

@@ -129,6 +129,7 @@ fn sample_finding(sev: pf_types::weakness::Severity) -> pf_agent::context::Findi
         remediation: Some("Enable HTTPS only".into()),
         confidence: 0.95,
         agent_name: "scanner".into(),
+        attack_techniques: vec![],
     }
 }
 

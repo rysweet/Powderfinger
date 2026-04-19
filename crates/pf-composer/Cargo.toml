@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 pf-types = { workspace = true }
+pf-cwe = { workspace = true }
 pf-catalog = { workspace = true }
 pf-terraform = { workspace = true }
 serde = { workspace = true }

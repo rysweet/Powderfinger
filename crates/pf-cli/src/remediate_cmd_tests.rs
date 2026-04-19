@@ -16,6 +16,7 @@ fn mk_finding(cwe: &str, resource_type: &str, id: &str) -> Finding {
         remediation: Some("fix".into()),
         confidence: 0.9,
         agent_name: "t".into(),
+        attack_techniques: vec![],
     }
 }
 

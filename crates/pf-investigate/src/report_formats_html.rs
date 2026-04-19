@@ -68,7 +68,11 @@ fn render_findings_table(out: &mut String, findings: &[Finding]) {
     out.push_str("</tr></thead><tbody>");
     for f in findings {
         let sev = severity_key(&f.severity);
-        let attack = attack_for_cwe(&f.cwe_id);
+        let attack = if f.attack_techniques.is_empty() {
+            attack_for_cwe(&f.cwe_id)
+        } else {
+            AttackInfo::from_techniques(&f.attack_techniques)
+        };
         out.push_str(&format!("<tr class=\"sev-{sev}\">"));
         out.push_str(&format!(
             "<td><span class=\"badge sev-{sev}\">{}</span></td>",
@@ -148,7 +152,11 @@ fn render_finding_item(out: &mut String, f: &Finding) {
         "<p class=\"desc\">{}</p>",
         escape_html(&f.description)
     ));
-    let attack = attack_for_cwe(&f.cwe_id);
+    let attack = if f.attack_techniques.is_empty() {
+        attack_for_cwe(&f.cwe_id)
+    } else {
+        AttackInfo::from_techniques(&f.attack_techniques)
+    };
     if !attack.is_empty() {
         out.push_str("<p class=\"attack-line\"><em>ATT&amp;CK:</em> ");
         out.push_str(&render_attack_cell(&attack));

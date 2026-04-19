@@ -15,6 +15,7 @@ fn make_finding(cwe: &str, resource: &str, sev: Severity) -> Finding {
         remediation: None,
         confidence: 0.8,
         agent_name: "test-agent".into(),
+        attack_techniques: vec![],
     }
 }
 

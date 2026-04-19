@@ -131,6 +131,7 @@ mod tests {
             remediation: None,
             confidence: 0.9,
             agent_name: "t".into(),
+            attack_techniques: vec![],
         }
     }
 

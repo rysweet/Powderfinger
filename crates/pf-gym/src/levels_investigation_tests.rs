@@ -13,6 +13,7 @@ fn make_finding(cwe_id: &str, remediation: Option<&str>) -> Finding {
         remediation: remediation.map(String::from),
         confidence: 0.9,
         agent_name: "test".into(),
+        attack_techniques: vec![],
     }
 }
 

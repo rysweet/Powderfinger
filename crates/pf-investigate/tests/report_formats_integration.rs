@@ -19,6 +19,7 @@ fn fixture() -> Vec<Finding> {
             remediation: Some("Rotate keys and use managed identity".into()),
             confidence: 0.95,
             agent_name: "iam-analyst".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "F-002".into(),
@@ -32,6 +33,7 @@ fn fixture() -> Vec<Finding> {
             remediation: None,
             confidence: 0.9,
             agent_name: "network-analyst".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "F-003".into(),
@@ -45,6 +47,7 @@ fn fixture() -> Vec<Finding> {
             remediation: Some("Downgrade to Reader".into()),
             confidence: 0.7,
             agent_name: "iam-analyst".into(),
+            attack_techniques: vec![],
         },
     ]
 }

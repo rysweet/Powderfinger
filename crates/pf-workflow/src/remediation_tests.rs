@@ -14,6 +14,7 @@ fn sample_finding(cwe: &str, resource_type: &str, resource_id: &str) -> Finding 
         remediation: Some("Fix it".into()),
         confidence: 0.9,
         agent_name: "test".into(),
+        attack_techniques: vec![],
     }
 }
 

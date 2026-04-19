@@ -7,6 +7,7 @@ repository.workspace = true
 
 [dependencies]
 pf-types = { path = "../pf-types" }
+pf-cwe = { path = "../pf-cwe" }
 pf-agent = { path = "../pf-agent" }
 pf-otel = { path = "../pf-otel" }
 pf-terrain = { path = "../pf-terrain" }

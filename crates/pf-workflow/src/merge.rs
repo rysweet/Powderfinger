@@ -5,6 +5,7 @@
 
 use pf_agent::context::Finding;
 use pf_agent::result::AgentResult;
+use pf_cwe::attack_techniques_for_cwe;
 use std::collections::HashMap;
 
 /// A merged finding with consensus metadata from multiple agents.
@@ -163,6 +164,8 @@ fn build_merged_finding(
         .unwrap_or(&best.severity)
         .clone();
 
+    let attack_techniques = attack_techniques_for_cwe(&best.cwe_id);
+
     MergedFinding {
         finding: Finding {
             id: uuid::Uuid::new_v4().to_string(),
@@ -176,6 +179,7 @@ fn build_merged_finding(
             remediation: best.remediation.clone(),
             confidence: consensus_confidence,
             agent_name: best_agent.clone(),
+            attack_techniques,
         },
         consensus_count,
         contributing_agents: unique_agents,

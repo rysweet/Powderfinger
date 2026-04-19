@@ -3,6 +3,7 @@
 //! Provides a structured CWE catalog with hierarchy traversal,
 //! Azure resource mappings, and category-based queries.
 
+pub mod attack;
 pub mod catalog;
 pub mod embed;
 pub mod embedded;
@@ -25,6 +26,7 @@ pub mod search;
 pub mod semantic;
 pub mod types;
 
+pub use attack::{attack_techniques_for_cwe, collect_tactics};
 pub use catalog::CweCatalog;
 pub use embedded::embedded_catalog;
 pub use search::CweSearch;

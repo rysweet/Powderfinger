@@ -32,6 +32,7 @@ pub async fn run_pipeline(
                         remediation: finding.remediation.clone(),
                         confidence: finding.confidence,
                         agent_name: result.agent_name.clone(),
+                        attack_techniques: vec![],
                     });
                 }
                 results.push(result);
@@ -98,6 +99,7 @@ pub async fn run_debate(
                 remediation: finding.remediation.clone(),
                 confidence: finding.confidence,
                 agent_name: synth_result.agent_name.clone(),
+                attack_techniques: vec![],
             });
         }
         results.push(synth_result);
@@ -160,6 +162,7 @@ pub async fn run_swarm(
                 remediation: finding.remediation.clone(),
                 confidence: finding.confidence,
                 agent_name: result.agent_name.clone(),
+                attack_techniques: vec![],
             });
         }
     }
@@ -206,6 +209,7 @@ pub async fn run_hierarchical(
                         remediation: finding.remediation.clone(),
                         confidence: finding.confidence,
                         agent_name: result.agent_name.clone(),
+                        attack_techniques: vec![],
                     });
                 }
                 results.push(result);
@@ -263,6 +267,7 @@ pub async fn run_mapreduce(
                 remediation: finding.remediation.clone(),
                 confidence: finding.confidence,
                 agent_name: result.agent_name.clone(),
+                attack_techniques: vec![],
             });
         }
     }

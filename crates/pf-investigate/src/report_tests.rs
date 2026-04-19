@@ -30,6 +30,7 @@ fn make_findings() -> Vec<Finding> {
             remediation: Some("Disable public blob access".into()),
             confidence: 0.9,
             agent_name: "static-scanner".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "f2".into(),
@@ -43,6 +44,7 @@ fn make_findings() -> Vec<Finding> {
             remediation: Some("Enable purge protection".into()),
             confidence: 0.85,
             agent_name: "static-scanner".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "f3".into(),
@@ -56,6 +58,7 @@ fn make_findings() -> Vec<Finding> {
             remediation: Some("Disable public blob access".into()),
             confidence: 0.9,
             agent_name: "static-scanner".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "f4".into(),
@@ -69,6 +72,7 @@ fn make_findings() -> Vec<Finding> {
             remediation: Some("Increase retention to 90 days".into()),
             confidence: 0.85,
             agent_name: "static-scanner".into(),
+            attack_techniques: vec![],
         },
         Finding {
             id: "f5".into(),
@@ -82,6 +86,7 @@ fn make_findings() -> Vec<Finding> {
             remediation: Some("Review NSG rules".into()),
             confidence: 0.7,
             agent_name: "static-scanner".into(),
+            attack_techniques: vec![],
         },
     ]
 }

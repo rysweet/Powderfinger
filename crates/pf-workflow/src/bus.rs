@@ -22,6 +22,7 @@ pub struct AgentMessage {
 
 /// The kind of message an agent can publish.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[allow(clippy::large_enum_variant)]
 pub enum MessageKind {
     /// A new finding was discovered.
     FindingDiscovered(Finding),
@@ -211,6 +212,7 @@ mod tests {
             remediation: None,
             confidence: 0.8,
             agent_name: "test".into(),
+            attack_techniques: vec![],
         }
     }
 

@@ -182,6 +182,7 @@ fn test_workflow_result_with_findings() {
         remediation: Some("Use parameterized queries".into()),
         confidence: 0.95,
         agent_name: "scanner".into(),
+        attack_techniques: vec![],
     };
 
     let wr = WorkflowResult {

@@ -1835,6 +1835,7 @@ name = "pf-composer"
 version = "0.2.0"
 dependencies = [
  "pf-catalog",
+ "pf-cwe",
  "pf-terraform",
  "pf-terrain",
  "pf-types",
@@ -2092,6 +2093,7 @@ dependencies = [
  "chrono",
  "futures",
  "pf-agent",
+ "pf-cwe",
  "pf-otel",
  "pf-terraform",
  "pf-terrain",

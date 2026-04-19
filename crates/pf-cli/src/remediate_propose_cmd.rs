@@ -58,6 +58,7 @@ fn probe_finding(cwe: &str, rt: &str) -> Finding {
         remediation: None,
         confidence: 1.0,
         agent_name: "proposer".into(),
+        attack_techniques: vec![],
     }
 }
 

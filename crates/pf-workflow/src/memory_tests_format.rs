@@ -36,6 +36,7 @@ fn sample_finding(id: &str, cwe: &str, resource_type: &str) -> Finding {
         remediation: Some("Fix it".into()),
         confidence: 0.9,
         agent_name: "vuln-correlator".into(),
+        attack_techniques: vec![],
     }
 }
 

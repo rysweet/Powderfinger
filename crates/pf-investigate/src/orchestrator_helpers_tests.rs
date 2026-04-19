@@ -181,6 +181,7 @@ fn findings_to_agent_result_with_nan_confidence_yields_zero() {
         remediation: None,
         confidence: f64::NAN,
         agent_name: "a".into(),
+        attack_techniques: vec![],
     }];
     let result = findings_to_agent_result("agent", &findings);
     assert_eq!(result.confidence, 0.0);

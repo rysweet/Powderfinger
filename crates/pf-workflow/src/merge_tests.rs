@@ -264,6 +264,40 @@ fn test_neg_inf_confidence_defaults_to_zero() {
 }
 
 #[test]
+fn test_merged_finding_has_attack_techniques() {
+    let config = MergeConfig {
+        enable_fuzzy_dedup: false,
+        ..Default::default()
+    };
+    let results = vec![make_result("a", vec![("CWE-89", "r1", 0.9)])];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert_eq!(merged.len(), 1);
+    // CWE-89 should resolve to at least T1190 (Initial Access)
+    let techs = &merged[0].finding.attack_techniques;
+    assert!(!techs.is_empty(), "CWE-89 should have ATT&CK techniques");
+    assert!(
+        techs.iter().any(|t| t.id == "T1190"),
+        "CWE-89 should map to T1190"
+    );
+    assert!(
+        techs
+            .iter()
+            .any(|t| t.tactics.contains(&"Initial Access".to_string()))
+    );
+}
+
+#[test]
+fn test_unknown_cwe_has_no_attack_techniques() {
+    let config = MergeConfig {
+        enable_fuzzy_dedup: false,
+        ..Default::default()
+    };
+    let results = vec![make_result("a", vec![("CWE-999999", "r1", 0.9)])];
+    let merged = merge_findings_with_consensus(&results, &config);
+    assert!(merged[0].finding.attack_techniques.is_empty());
+}
+
+#[test]
 fn test_nan_does_not_shadow_valid_confidence() {
     let config = MergeConfig {
         enable_fuzzy_dedup: false,

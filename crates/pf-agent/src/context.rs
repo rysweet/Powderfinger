@@ -1,5 +1,6 @@
 //! Investigation context — shared state passed through agent workflows.
 
+use pf_types::attack::AttackTechnique;
 use pf_types::weakness::Severity;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -68,6 +69,9 @@ pub struct Finding {
     pub remediation: Option<String>,
     pub confidence: f64,
     pub agent_name: String,
+    /// MITRE ATT&CK techniques resolved from the CWE mapping.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attack_techniques: Vec<AttackTechnique>,
 }
 
 #[cfg(test)]
@@ -95,6 +99,7 @@ mod tests {
             remediation: Some("Use parameterized queries".into()),
             confidence: 0.95,
             agent_name: "vuln-correlator".into(),
+            attack_techniques: vec![],
         }
     }
 
