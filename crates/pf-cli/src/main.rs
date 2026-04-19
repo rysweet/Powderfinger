@@ -1,6 +1,7 @@
 use anyhow::Result;
 use clap::Parser;
 
+mod attack_path_cmd;
 mod aws_cmd;
 mod azure_cmd;
 mod chain_defs;
@@ -276,6 +277,10 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                 output,
                 open,
             } => report_cmd::dashboard(&sarif, &output, open)?,
+            ReportAction::AttackPaths { cwe_ids, format } => {
+                let fmt = attack_path_cmd::GraphFormat::from_str_loose(&format)?;
+                attack_path_cmd::attack_paths(&cwe_ids, fmt)?;
+            }
         },
         Commands::Explore => explore_cmd::explore()?,
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,

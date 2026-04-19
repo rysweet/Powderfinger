@@ -318,6 +318,15 @@ pub enum ReportAction {
         #[arg(long)]
         open: bool,
     },
+    /// Render an attack path graph from a killchain of CWE IDs
+    AttackPaths {
+        /// CWE identifiers (e.g. CWE-532 CWE-522 CWE-269)
+        #[arg(required = true)]
+        cwe_ids: Vec<String>,
+        /// Output format: mermaid (default), dot, json
+        #[arg(short, long, default_value = "mermaid")]
+        format: String,
+    },
 }
 
 #[derive(Subcommand)]

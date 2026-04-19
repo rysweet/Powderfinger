@@ -522,6 +522,56 @@ Requires an interactive terminal. Powered by `dialoguer` — arrow keys + Enter.
 
 ---
 
+### report
+
+Reports and visualizations.
+
+```
+powderfinger report <SUBCOMMAND>
+```
+
+**Subcommands:**
+
+| Subcommand | Description |
+|------------|-------------|
+| `attack-paths <CWE_IDS>...` | Render an attack path graph from a killchain of CWE IDs |
+
+#### attack-paths
+
+Build a killchain from the given CWEs and render it as a scored attack path
+graph showing exploitable paths from internet-exposed entry points to
+high-value resources. Each node carries an `exploitability_score` (0–10)
+derived from CWE severity and reachability within the chain.
+
+```
+powderfinger report attack-paths <CWE_IDS>... [OPTIONS]
+```
+
+**Arguments:**
+
+- `CWE_IDS` — One or more CWE identifiers (e.g., `CWE-532 CWE-522 CWE-269`)
+
+**Options:**
+
+- `-f, --format <FMT>` — Output format: `mermaid` (default), `dot`, or `json`
+
+**Formats:**
+
+- `mermaid` — Markdown-fenced Mermaid `graph LR` diagram with score annotations
+- `dot` — GraphViz DOT with colour-coded nodes (red=entry, gold=high-value, orange=exploit step)
+- `json` — Full `AttackGraph` struct as pretty-printed JSON
+
+A summary is printed to stderr: graph name, node/edge counts, overall risk
+score, and the critical path sorted by exploitability.
+
+Example:
+
+```
+powderfinger report attack-paths CWE-532 CWE-522 CWE-269 --format dot | dot -Tpng -o graph.png
+```
+
+---
+
 ### cwe-coverage
 
 Print a coverage report across the four Powderfinger tiers (catalog, terrain, scanner, agent) for every CWE.

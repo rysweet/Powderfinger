@@ -45,6 +45,9 @@ Foundation types used across the workspace.
 - `Killchain` — Ordered sequence of weaknesses with step connections
 - `ResourcePlan` — Azure resources needed to demonstrate a weakness
 - `Severity` — Critical/High/Medium/Low enum
+- `AttackGraph` — Scored attack path graph built from a killchain, with DOT/Mermaid/JSON rendering
+- `AttackNode` — Graph node with exploitability score, CWE mapping, and phase classification
+- `AttackEdge` — Directed edge representing data flow between attack steps
 
 ### pf-cwe
 
@@ -204,3 +207,4 @@ Command-line interface (binary crate).
 - Recipe runner integration
 - Investigation, improvement, and continuous validation (`watch`) commands
 - `report dashboard` — Interactive HTML dashboard generator from SARIF findings
+- `report attack-paths` — attack path graph visualization with exploitability scoring
