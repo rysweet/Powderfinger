@@ -1,0 +1,62 @@
+id: docs-nav-integrity
+name: Documentation Nav Integrity
+description: Verify all mkdocs.yml nav entries reference existing files and mkdocs build --strict passes with zero warnings
+priority: HIGH
+interface: CLI
+agents:
+  - name: docs-validator
+    type: cli
+    command: bash
+prerequisites: []
+tags: [docs, mkdocs, nav, integrity]
+steps:
+  - action: run
+    target: >
+      python3 -c "
+      import yaml, sys, os;
+      class L(yaml.SafeLoader): pass;
+      L.add_constructor('tag:yaml.org,2002:python/name:pymdownx.superfences.fence_code_format', lambda l,n: None);
+      with open('mkdocs.yml') as f: cfg = yaml.load(f, Loader=L);
+      nav = cfg.get('nav', []);
+      missing = [];
+      def walk(items):
+          for item in items:
+              if isinstance(item, dict):
+                  for v in item.values():
+                      if isinstance(v, str):
+                          path = os.path.join('docs', v);
+                          if not os.path.isfile(path):
+                              missing.append(v)
+                      elif isinstance(v, list):
+                          walk(v)
+      walk(nav);
+      if missing:
+          print(f'FAIL: {len(missing)} missing files: {missing}', file=sys.stderr);
+          sys.exit(1)
+      else:
+          print(f'PASS: all nav entries reference existing files')
+      "
+    description: Parse mkdocs.yml nav and verify every referenced .md file exists
+    expected: success
+  - action: run
+    target: python3 -m mkdocs build --strict 2>&1
+    description: Build docs site in strict mode (zero warnings)
+    expected: success
+  - action: run
+    target: >
+      ls site/howto/choke-point-analysis/index.html
+         site/howto/continuous-validation/index.html
+         site/concepts/choke-point-analysis/index.html
+         site/ROADMAP-scanner-fixtures/index.html
+    description: Verify the 4 newly-added nav pages are generated
+    expected: success
+  - action: run
+    target: rm -rf site
+    description: Clean up generated site
+    expected: success
+verifications:
+  - type: exit_code
+    target: 0
+    description: All nav entries must resolve to existing files
+estimatedDuration: 30
+enabled: true

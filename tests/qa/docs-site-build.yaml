@@ -15,12 +15,19 @@ steps:
     description: Build docs site in strict mode
     expected: success
   - action: run
-    target: ls site/index.html site/tutorials/getting-started/index.html site/reference/cli/index.html
-    description: Verify key pages generated
+    target: >
+      ls site/index.html
+         site/tutorials/getting-started/index.html
+         site/reference/cli/index.html
+         site/howto/choke-point-analysis/index.html
+         site/howto/continuous-validation/index.html
+         site/concepts/choke-point-analysis/index.html
+         site/ROADMAP-scanner-fixtures/index.html
+    description: Verify key pages generated (including 4 pages added in PR #258)
     expected: success
   - action: run
-    target: find site -name "index.html" -type f | wc -l
-    description: Count generated pages (expect 14+)
+    target: "test $(find site -name 'index.html' -type f | wc -l) -ge 30"
+    description: Count generated pages (expect 30+ with full nav)
     expected: success
   - action: run
     target: rm -rf site
