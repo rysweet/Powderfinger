@@ -1,6 +1,6 @@
 # Architecture
 
-Powderfinger is a multiagent Rust system organized as a 16-crate workspace. It has **two complementary halves** — 🔴 Weakness Deployment and 🔵 Weakness Investigation — connected by a detection gym that measures and improves both.
+Powderfinger is a multiagent Rust system organized as a 17-crate workspace. It has **two complementary halves** — 🔴 Weakness Deployment and 🔵 Weakness Investigation — connected by a detection gym that measures and improves both.
 
 ## Design Principles
 
@@ -139,6 +139,7 @@ Orthogonal crates:
 - **pf-otel** — Instrumentation, depends on nothing project-specific
 - **pf-agent** — Agent framework, depends on pf-types, pf-cwe, pf-otel
 - **pf-workflow** — 7 multiagent patterns + remediation lifecycle + [cross-run memory](cross-run-memory.md), depends on pf-types, pf-agent, pf-otel
+- **pf-runtime** — Runtime threat detection from Azure Activity Logs + Entra ID Sign-in Logs (22 rules across 4 domains), depends on pf-types
 - **pf-investigate** — Investigation orchestrator (static scanner + agent dispatch), depends on pf-agent + pf-workflow
 - **pf-cli** — Binary crate, depends on everything
 

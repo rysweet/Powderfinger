@@ -4,7 +4,7 @@
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system with **three complementary halves**:
+Powderfinger is a multiagent Rust system with **four complementary halves**:
 
 ### 🔴 Weakness Deployment — "Make it vulnerable"
 
@@ -14,11 +14,15 @@ Given a CWE, OWASP category, or plain-English attack description, generate and d
 
 Given an Azure tenant, run 29 agents and an 80-CWE static scanner to discover cloud weaknesses, map attack paths, and generate remediation plans.
 
+### 🟡 Runtime Detection — "Catch it while it happens"
+
+Given an Azure subscription, pull Activity Logs and Entra ID Sign-in Logs via Azure Monitor REST API and run 22 detection rules to find active threats: impossible travel, credential stuffing, RBAC escalation, Key Vault enumeration, storage exfiltration, and more.
+
 ### 🟢 Shift-Left — "Catch it before it ships"
 
 The same scanner runs at PR time against `terraform plan` JSON (`scan-plan`) and at deploy time as a webhook that publishes findings to Microsoft Defender for Cloud (`serve`).
 
-All three halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
+All four halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
 
 ## Quick Start: 🔴 Deploy a Weakness
 
@@ -95,6 +99,11 @@ graph LR
         Merge --> Remediate[Remediation Planner]
     end
 
+    subgraph YELLOW["🟡 Runtime Detection"]
+        Logs[Activity Logs + Sign-in Logs] --> Engine[Detection Engine]
+        Engine --> Findings[Findings with Severity]
+    end
+
     subgraph GYM["⚖️ Detection Gym"]
         D1["D1-D12: Deployment Quality"]
         D13["D13-D15: Investigation Quality"]
@@ -108,7 +117,7 @@ graph LR
 
 ## Project Stats
 
-- **16 Rust crates** in the workspace
+- **17 Rust crates** in the workspace
 - **910+ tests**, 0 failures
 - **15/15 gym levels** passing (D1–D15)
 - **29 agent definitions** (17 deployment + 12 investigation)

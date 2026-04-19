@@ -20,6 +20,7 @@ members = [
     "crates/pf-rule-scaffold",
     "crates/pf-watcher",
     "crates/pf-cli",
+    "crates/pf-runtime",
     "crates/pf-shift-left",
     "crates/pf-aws",
     "tools/promote-rules",
@@ -70,6 +71,7 @@ pf-workflow = { path = "crates/pf-workflow" }
 pf-investigate = { path = "crates/pf-investigate" }
 pf-improve = { path = "crates/pf-improve" }
 pf-rule-scaffold = { path = "crates/pf-rule-scaffold" }
+pf-runtime = { path = "crates/pf-runtime" }
 pf-watcher = { path = "crates/pf-watcher" }
 pf-shift-left = { path = "crates/pf-shift-left" }
 pf-aws = { path = "crates/pf-aws" }

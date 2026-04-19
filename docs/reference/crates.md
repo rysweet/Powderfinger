@@ -1,6 +1,6 @@
 # Crate Reference
 
-Powderfinger is organized as a Rust workspace with 16 crates. Dependencies flow left-to-right in the pipeline.
+Powderfinger is organized as a Rust workspace with 17 crates. Dependencies flow left-to-right in the pipeline.
 
 ## Dependency Graph
 
@@ -22,6 +22,8 @@ graph LR
     pf-agent --> pf-workflow
     pf-agent --> pf-investigate
     pf-workflow --> pf-investigate
+
+    pf-types --> pf-runtime
 
     pf-otel -.-> pf-agent
     pf-otel -.-> pf-workflow
@@ -167,6 +169,21 @@ Self-improvement loop.
 - `Climber` — Gym-climbing with D1–D15 scoring
 - Failure analysis and prompt proposal generation
 - History tracking and regression detection
+
+### pf-runtime
+
+Runtime threat detection from Azure Activity Logs and Entra ID Sign-in Logs.
+
+- `AzureMonitorClient` — Azure Monitor REST API client for log retrieval
+- `DetectionEngine` — Evaluates 22 rules across 4 domains against log entries
+- `DetectionRule` trait — Interface for pluggable detection rules
+- `Finding` — Security finding with severity, MITRE techniques, and evidence
+- 4 rule domains: identity (5 rules), RBAC (6 rules), resource (6 rules), network (5 rules)
+- Rules cover: impossible travel, credential stuffing, brute force, MFA fatigue, legacy auth,
+  role assignment burst, owner escalation, custom role abuse, cross-subscription writes,
+  policy exemptions, scope widening, Key Vault enumeration, diagnostic deletion,
+  resource group deletion, storage exfil, soft-delete purge, public container access,
+  NSG allow-all, firewall rule open, public IP creation, VNet peering, DNS exfiltration
 
 ### pf-cli
 
