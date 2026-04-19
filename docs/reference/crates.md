@@ -162,6 +162,8 @@ Cloud weakness investigation orchestrator.
 - `StaticScanner` — 80 CWE-specific rules across 14 domains without LLM dependency
 - Two-tier orchestrator: static scan (always) + LLM-enhanced (when available)
 - [Cross-run memory](../concepts/cross-run-memory.md) integration: loads prior findings at start, stores new findings at end
+- [Choke-point analysis](../concepts/choke-point-analysis.md): identifies high-impact convergence nodes in the attack graph for remediation prioritization
+- Attack graph visualization (Cytoscape.js HTML) and composite risk scoring (0–100)
 - Bridge to gym D13–D15 evaluation
 - Report generation (JSON + Markdown)
 

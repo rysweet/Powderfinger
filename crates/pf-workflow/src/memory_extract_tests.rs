@@ -53,7 +53,6 @@ fn test_extract_learnings_single_finding_no_recurring() {
         0.9,
     )];
     let result = extract_learnings("t1", &findings);
-    // Single finding → severity pattern (High) but no recurring CWE
     assert!(
         !result.iter().any(|e| e.content.contains("Recurring")),
         "single finding should not produce recurring learning"
@@ -132,7 +131,6 @@ fn test_recurring_confidence_increases_with_count() {
         .filter(|e| e.content.contains("Recurring"))
         .collect();
     assert_eq!(recurring.len(), 1);
-    // 3 occurrences → confidence ≈ 0.67
     assert!(
         recurring[0].confidence > 0.6,
         "got {}",
@@ -158,7 +156,6 @@ fn test_severity_pattern_for_high_sev_resource() {
     assert_eq!(patterns.len(), 1);
     assert!(patterns[0].content.contains("Microsoft.Sql/servers"));
     assert_eq!(patterns[0].resource_type, "Microsoft.Sql/servers");
-    // Both are Critical/High → confidence = 1.0
     assert!((patterns[0].confidence - 1.0).abs() < f64::EPSILON);
 }
 
@@ -189,7 +186,6 @@ fn test_severity_pattern_partial_ratio() {
         .filter(|e| e.content.contains("High-severity pattern"))
         .collect();
     assert_eq!(patterns.len(), 1);
-    // 1 of 2 high-sev → confidence = 0.5
     assert!((patterns[0].confidence - 0.5).abs() < f64::EPSILON);
 }
 
@@ -213,7 +209,6 @@ fn test_false_positive_indicator_for_low_confidence() {
     assert_eq!(fps.len(), 1);
     assert_eq!(fps[0].cwe_id, "CWE-79");
     assert!(fps[0].content.contains("Low-confidence"));
-    // FP confidence = 1.0 - 0.2 = 0.8
     assert!((fps[0].confidence - 0.8).abs() < f64::EPSILON);
 }
 

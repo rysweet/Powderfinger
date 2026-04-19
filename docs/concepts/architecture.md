@@ -96,7 +96,8 @@ graph TD
 
         SCAN --> MERG[Finding Merger]
         AGTS --> MERG
-        MERG --> REM[Remediation Planner<br/>8 fix patterns]
+        MERG --> CHOKE[Choke-Point Analysis<br/>stub]
+        CHOKE -.-> REM[Remediation Planner<br/>8 fix patterns]
         MERG --> RPT[Report Generator<br/>JSON · Markdown · SARIF]
         MERG -.->|new findings| MEM
     end
@@ -200,7 +201,7 @@ graph TD
     AgentFindings --> Merge
 
     Merge --> Remed[Remediation Planner]
-    Remed --> Report[Investigation Report]
+    Merge --> Report[Investigation Report]
     Merge --> Gym[Gym Evaluation]
     Gym --> D13[D13: Coverage ≥60%]
     Gym --> D14[D14: FP Rate ≤10%]

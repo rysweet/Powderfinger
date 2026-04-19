@@ -9,6 +9,8 @@ pub mod attack;
 pub mod attack_graph;
 pub mod bridge;
 pub mod chain_detector;
+pub mod choke_points;
+pub(crate) mod choke_points_graph;
 pub mod convergence;
 pub mod enrichment;
 pub mod fixture_gen;
