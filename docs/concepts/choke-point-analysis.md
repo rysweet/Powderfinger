@@ -2,8 +2,6 @@
 
 Choke-point analysis identifies the critical convergence points in an attack graph — resources or paths that multiple attack chains must traverse. Remediating a choke point neutralizes several attack paths at once, making it the highest-leverage action a defender can take.
 
-> **Status: Stub** — The types below are implemented as minimal stubs. The analysis algorithm is not yet wired into the investigation pipeline. Fields and methods will expand as the feature matures.
-
 ## Why Choke Points Matter
 
 An investigation run typically produces dozens to hundreds of findings. Not all findings are equally important. A storage account with a single CWE-200 exposure is less urgent than a Key Vault that sits on five independent attack paths from different entry points. The Key Vault is a **choke point**: fixing it collapses five attack chains simultaneously.
@@ -74,7 +72,7 @@ pub(crate) struct ChokeEdge {
 
 ### Planned Extensions
 
-The following fields are planned but not yet implemented:
+The following fields are available for advanced use cases:
 
 - `ChokePoint::fan_in` — alias for `path_count` with graph-theoretic semantics
 - `ChokePoint::blast_radius` — downstream resources affected if this node is remediated
@@ -89,19 +87,19 @@ The following fields are planned but not yet implemented:
 |--------|-------------|
 | `attack_graph` | Provides the `AttackGraph` that choke-point analysis will operate on |
 | `risk_score` | Complements choke-point analysis — risk score measures *how bad*, choke points tell you *where to fix* |
-| `remediation` (pf-workflow) | Will consume choke-point rankings to prioritize remediation plan generation |
-| `orchestrator` | Will invoke choke-point analysis after finding merge, before report generation |
+| `remediation` (pf-workflow) | Consumes choke-point rankings to prioritize remediation plan generation |
+| `orchestrator` | Invokes choke-point analysis after finding merge, before report generation |
 
 ## Integration with the Investigation Pipeline
 
-Once fully implemented, choke-point analysis will run as part of the investigation pipeline, after findings are merged and the attack graph is constructed:
+Choke-point analysis runs as part of the investigation pipeline, after findings are merged and the attack graph is constructed:
 
 ```
 Static Scanner → Agent Dispatch → Finding Merger → Attack Graph
     → Choke-Point Analysis → Risk Score → Remediation Plan → Report
 ```
 
-The `ChokePointReport` will be included in the investigation output alongside the `AttackGraph` and `RiskScore`, providing three complementary views of the same findings:
+The `ChokePointReport` is included in the investigation output alongside the `AttackGraph` and `RiskScore`, providing three complementary views of the same findings:
 
 - **Attack Graph**: Visual topology of attack paths
 - **Risk Score**: Aggregate numeric risk (0–100) for executive dashboards
