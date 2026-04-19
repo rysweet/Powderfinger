@@ -1,12 +1,12 @@
 # Getting Started with Powderfinger
 
-This tutorial walks you through Powderfinger's core workflow: from a CWE identifier to a deployed, validated Azure killchain.
+This tutorial walks you through Powderfinger's core workflow: from a CWE identifier to a deployed, validated killchain.
 
 ## Prerequisites
 
 - Rust toolchain (edition 2024)
 - Terraform ≥ 1.12
-- Azure CLI (`az`) with an active subscription (for deployment)
+- Azure CLI (`az`), AWS CLI (`aws`), or GCP CLI (`gcloud`) with active credentials (for deployment/investigation)
 - Docker (optional, for OTEL dashboard)
 
 ## Step 1: Build the Project
@@ -30,19 +30,24 @@ This queries the CWE knowledge graph (959 CWEs) and returns:
 - Weakness description and severity
 - MITRE ATT&CK technique mappings
 - OWASP category associations
-- Required Azure resource types
+- Required cloud resource types (Azure, AWS, or GCP)
 
 ## Step 3: Generate Terraform
 
 Generate an intentionally vulnerable Terraform template:
 
 ```bash
+# Azure (default)
 powderfinger generate CWE-79
+
+# AWS or GCP
+powderfinger generate CWE-79 --provider aws
+powderfinger generate CWE-79 --provider gcp
 ```
 
 Output shows the HCL template with:
 
-- Azure resources configured to exhibit the weakness
+- Cloud resources configured to exhibit the weakness
 - Comments explaining why each misconfiguration matters
 - Variables for customization
 
@@ -61,14 +66,19 @@ The composer:
 3. Creates step connections between weaknesses
 4. Outputs a unified Terraform template
 
-## Step 5: Deploy to Azure
+## Step 5: Deploy to a Cloud Provider
 
 Deploy the composed killchain:
 
 ```bash
+# Azure (default)
 powderfinger deploy CWE-79 CWE-89 CWE-269 \
   --output-dir ./deploy \
   --apply
+
+# AWS
+powderfinger deploy CWE-79 CWE-89 CWE-269 \
+  --provider aws --output-dir ./deploy --apply
 ```
 
 Without `--apply`, Powderfinger generates Terraform files and runs `terraform validate`. With `--apply`, it also runs `terraform apply`.
@@ -117,6 +127,8 @@ The scenario resolver maps 96 concept keywords to CWE combinations automatically
 ## Next Steps
 
 - [Generate a custom killchain](../howto/generate-killchain.md) for your specific CWEs
-- [Investigate an Azure tenant](../howto/investigate-tenant.md) for weaknesses
+- [Investigate a cloud account](../howto/investigate-tenant.md) for weaknesses
+- [Deploy on AWS or GCP](../howto/multi-cloud.md) for multi-cloud workflows
+- [Visualize attack paths](../howto/attack-graphs.md) from findings
 - [Understand the architecture](../concepts/architecture.md) and crate design
 - [Set up OTEL observability](../howto/setup-otel.md) for tracing

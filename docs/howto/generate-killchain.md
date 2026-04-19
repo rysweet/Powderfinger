@@ -8,7 +8,13 @@ Generate Terraform templates for any combination of CWEs.
 powderfinger generate CWE-79
 ```
 
-This produces a Terraform template that provisions Azure resources exhibiting Cross-Site Scripting (CWE-79).
+This produces a Terraform template that provisions cloud resources exhibiting Cross-Site Scripting (CWE-79). Azure is the default provider.
+
+```bash
+# Target a different cloud provider
+powderfinger generate CWE-79 --provider aws
+powderfinger generate CWE-79 --provider gcp
+```
 
 ## Multi-Step Killchain
 
@@ -20,19 +26,27 @@ powderfinger compose CWE-532 CWE-522 CWE-269
 
 The composer automatically:
 
-- Resolves each CWE's required Azure resources
-- Merges shared infrastructure (App Service Plans, Storage Accounts)
+- Resolves each CWE's required cloud resources for the target provider
+- Merges shared infrastructure (e.g., App Service Plans, S3 buckets)
 - Creates logical step connections between weaknesses
 - Outputs a single deployable Terraform template
+
+```bash
+# Compose for AWS
+powderfinger compose CWE-532 CWE-522 CWE-269 --provider aws
+```
 
 ## Deploy and Validate
 
 ```bash
-# Generate + validate only (no Azure changes)
+# Generate + validate only (no cloud changes)
 powderfinger deploy CWE-532 CWE-522 CWE-269 --output-dir ./my-chain
 
-# Generate + validate + apply to Azure
+# Generate + validate + apply (Azure default)
 powderfinger deploy CWE-532 CWE-522 CWE-269 --output-dir ./my-chain --apply
+
+# Deploy to AWS
+powderfinger deploy CWE-532 CWE-522 CWE-269 --provider aws --output-dir ./my-chain --apply
 ```
 
 ## Use Reference Pipelines
@@ -85,3 +99,9 @@ powderfinger validate ./deploy
 ```
 
 This runs `terraform init` and `terraform validate` against the generated templates.
+
+## See Also
+
+- [Multi-Cloud Workflows](multi-cloud.md) — AWS and GCP generation and investigation
+- [Attack Graphs](attack-graphs.md) — Visualize killchain attack paths
+- [CLI Reference](../reference/cli.md) — Full command documentation

@@ -9,10 +9,10 @@ These agents handle killchain generation and evaluation:
 | Agent | Purpose |
 |-------|---------|
 | `cwe-analyst` | Analyze CWE descriptions and extract weakness metadata |
-| `terrain-planner` | Map weaknesses to Azure resource requirements |
+| `terrain-planner` | Map weaknesses to cloud resource requirements |
 | `terraform-generator` | Generate HCL templates from terrain plans |
 | `killchain-composer` | Compose individual templates into multi-step chains |
-| `deployer` | Orchestrate Terraform deployment to Azure |
+| `deployer` | Orchestrate Terraform deployment to cloud providers |
 | `exploit-prober` | Design and run exploit validation probes |
 | `detection-scorer` | Score detection quality against ground truth |
 | `owasp-mapper` | Map CWEs to OWASP categories and benchmarks |
@@ -28,22 +28,22 @@ These agents handle killchain generation and evaluation:
 
 ## Investigation Agents (12)
 
-These agents handle Azure tenant investigation:
+These agents handle cloud account investigation (Azure, AWS, GCP):
 
 | Agent | Purpose |
 |-------|---------|
-| `posture-mapper` | Map overall tenant security posture, enumerate resources and configurations |
+| `posture-mapper` | Map overall cloud security posture, enumerate resources and configurations |
 | `iam-path-analyst` | Analyze IAM privilege escalation paths, role assignments, and permission chains |
-| `credential-chain-analyst` | Trace credential exposure chains across Key Vaults, configs, and deployments |
+| `credential-chain-analyst` | Trace credential exposure chains across secret stores, configs, and deployments |
 | `misconfig-auditor` | Audit resource misconfigurations against CWE patterns |
 | `attack-path-synthesizer` | Synthesize multi-step attack paths from individual findings |
 | `exploit-analyst` | Analyze exploitability and real-world risk of discovered weaknesses |
-| `defense-analyst` | Evaluate defensive coverage: NSGs, WAF, Defender, logging |
+| `defense-analyst` | Evaluate defensive coverage: firewalls, WAF, cloud security services, logging |
 | `verdict-synthesizer` | Produce final investigation verdict from all agent inputs |
 | `remediation-advisor` | Generate prioritized fix recommendations with implementation guidance |
-| `tenant-scanner` | Static property-based scanning of Azure resources against 80 CWE rules |
-| `network-exposure-mapper` | Map network attack surface: public IPs, open ports, missing NSG rules |
-| `secrets-auditor` | Detect exposed secrets, weak Key Vault configs, credential leakage |
+| `tenant-scanner` | Static property-based scanning of cloud resources against 80 CWE rules |
+| `network-exposure-mapper` | Map network attack surface: public IPs, open ports, missing firewall rules |
+| `secrets-auditor` | Detect exposed secrets, weak secret store configs, credential leakage |
 
 ## Agent Card Format
 
@@ -69,8 +69,8 @@ You are a cloud misconfiguration auditing specialist...
 
 ## Capabilities
 
-- Audit Azure resources against CWE misconfiguration patterns
-- Check NSG rules, storage permissions, encryption settings
+- Audit cloud resources against CWE misconfiguration patterns
+- Check firewall rules, storage permissions, encryption settings
 - Map findings to specific CWE IDs with evidence
 
 ## Interaction Pattern

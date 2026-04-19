@@ -1,19 +1,41 @@
-# How to Investigate an Azure Tenant
+# How to Investigate a Cloud Account
 
-Use Powderfinger's multiagent investigation system to scan an Azure tenant for cloud weaknesses.
+Use Powderfinger's multiagent investigation system to scan a cloud account for weaknesses. Supports **Azure** (default), **AWS**, and **GCP**.
 
 ## Prerequisites
+
+**Azure** (default):
 
 - Azure CLI authenticated: `az login`
 - Active subscription with Reader access (minimum)
 
+**AWS:**
+
+- AWS credentials configured: `aws configure` or `AWS_PROFILE` set
+- IAM policy with `SecurityAudit` managed policy (minimum)
+
+**GCP:**
+
+- Google Cloud authenticated: `gcloud auth login`
+- Viewer role on target project (minimum)
+
 ## Basic Investigation
 
 ```bash
+# Azure tenant (default provider)
 powderfinger investigate run <tenant-id> --pattern pipeline
+
+# AWS account
+powderfinger investigate run <account-id> --provider aws --pattern pipeline
+
+# GCP project
+powderfinger investigate run <project-id> --provider gcp --pattern pipeline
 ```
 
 This runs the default pipeline pattern: scan → extract → correlate → paths → remediate.
+
+Powderfinger validates credentials before starting the scan. If authentication
+fails, the command exits immediately with an actionable error message.
 
 ## Choose a Pattern
 
@@ -34,22 +56,34 @@ powderfinger investigate patterns
 | `consensus` | Vote-based: multiple agents validate each finding | High-confidence results |
 | `iterative` | Repeated passes until convergence | Deep analysis |
 
-## Filter by Subscription
+## Filter by Subscription or Account
 
 ```bash
+# Azure: filter to a specific subscription
 powderfinger investigate run <tenant-id> \
   --pattern swarm \
   --subscription <subscription-id>
+
+# AWS: filter to a specific account
+powderfinger investigate run <account-id> \
+  --provider aws --pattern swarm \
+  --subscription <account-id>
 ```
 
-## Multi-Tenant Support
+## Multi-Tenant / Multi-Account Support
 
-Use `--azure-config-dir` for multi-tenant scenarios:
+Use `--azure-config-dir` for Azure multi-tenant scenarios:
 
 ```bash
 powderfinger investigate run <tenant-id> \
   --pattern pipeline \
   --azure-config-dir ~/.azure-cybergym11
+```
+
+For AWS, set `AWS_PROFILE` per-account:
+
+```bash
+AWS_PROFILE=prod powderfinger investigate run <account-id> --provider aws
 ```
 
 ## Output
@@ -63,7 +97,9 @@ Investigation produces three files in the output directory:
 Each finding includes:
 
 - CWE ID and severity (Critical/High/Medium/Low)
-- Affected Azure resource ID and type
+- Affected resource ID and type (Azure, AWS, or GCP)
+- MITRE ATT&CK technique mappings (when enrichment is enabled)
+- Compliance framework controls (with `--compliance`)
 - Evidence description
 - Remediation recommendation
 
@@ -90,6 +126,41 @@ The investigation system includes a built-in static scanner with **80 CWE-specif
 | Caching | CWE-311, CWE-319 | Non-TLS connections, minimum TLS version |
 | IAM | CWE-269, CWE-732 | Subscription-level Owner/Contributor, custom role gaps |
 
+## Enrich with ATT&CK and Compliance
+
+Add MITRE ATT&CK techniques and compliance controls to findings:
+
+```bash
+powderfinger investigate run <tenant-id> \
+  --format sarif \
+  --compliance nist-800-53 \
+  -O findings-with-compliance.sarif
+```
+
+See [Enrichment Pipeline](../concepts/enrichment-pipeline.md) for how enrichment works and [Compliance Reports](compliance-reports.md) for generating full compliance reports.
+
+## Visualize Attack Paths
+
+Build an attack graph from investigation findings:
+
+```bash
+powderfinger graph render --from-findings ./investigate --format mermaid -o attack.md
+powderfinger graph paths --from-findings ./investigate --max-paths 5
+```
+
+See [Attack Graphs](attack-graphs.md) for the full workflow.
+
+## Import into Findings Dashboard
+
+Track investigation results over time:
+
+```bash
+powderfinger findings import findings.sarif --label "prod-scan-2026-04"
+powderfinger findings serve
+```
+
+See [Findings Dashboard](sarif-dashboard.md) for the full dashboard guide.
+
 ## Evaluate Investigation Quality
 
 Feed investigation results into the gym for D13–D15 evaluation:
@@ -104,3 +175,9 @@ powderfinger gym level 14
 # D15: Remediation quality ≥80%
 powderfinger gym level 15
 ```
+
+## See Also
+
+- [Multi-Cloud Workflows](multi-cloud.md) — AWS and GCP investigation details
+- [Enrichment Pipeline](../concepts/enrichment-pipeline.md) — How findings are enriched
+- [CLI Reference](../reference/cli.md) — Full `investigate` command options
