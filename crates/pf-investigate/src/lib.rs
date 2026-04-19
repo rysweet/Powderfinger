@@ -4,6 +4,7 @@
 //! security weaknesses, producing structured findings with CWE mappings
 //! and remediation recommendations.
 
+pub mod agent_metrics;
 pub mod attack;
 pub mod attack_graph;
 pub mod bridge;
