@@ -315,8 +315,8 @@ fn test_store_entry_with_unicode_content() {
 fn test_truncation_safe_on_multibyte_utf8_boundary() {
     let store = MemoryStore::in_memory().unwrap();
     let mut entry = sample_entry("t1", "CWE-89", "Microsoft.Sql/servers");
-    // 250 × 'é' (2 bytes each) = 500 bytes, then add one more to exceed limit
-    entry.content = "é".repeat(251); // 502 bytes
+    // 2049 × 'é' (2 bytes each) = 4098 bytes, exceeds 4096 limit
+    entry.content = "é".repeat(2049);
     store.store(&entry).unwrap();
 
     let results = store.query_for_tenant("t1", &default_query()).unwrap();
@@ -325,7 +325,7 @@ fn test_truncation_safe_on_multibyte_utf8_boundary() {
         "truncated content should end with '...'"
     );
     assert!(
-        results[0].content.len() <= 500,
+        results[0].content.len() <= 4096,
         "truncated content should fit within limit: {} bytes",
         results[0].content.len()
     );

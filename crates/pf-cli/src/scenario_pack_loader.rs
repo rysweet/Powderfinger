@@ -229,6 +229,10 @@ pub fn info(name: &str) -> Result<()> {
 }
 
 fn find_pack_file(dir: &Path, name: &str) -> Result<PathBuf> {
+    // Reject path separators and parent-directory traversal to prevent escaping packs_dir.
+    if name.contains('/') || name.contains('\\') || name.contains("..") {
+        bail!("invalid pack name '{name}': must not contain path separators or '..'");
+    }
     for ext in ["yaml", "yml"] {
         let p = dir.join(format!("{name}.{ext}"));
         if p.exists() {

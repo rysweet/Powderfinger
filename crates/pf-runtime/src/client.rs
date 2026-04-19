@@ -1,7 +1,14 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
+use tracing::warn;
 
 use crate::error::RuntimeResult;
 use crate::types::{ActivityLogEntry, SignInLogEntry, TimeRange};
+
+/// Default timeout for Azure Monitor HTTP requests.
+const HTTP_TIMEOUT: Duration = Duration::from_secs(30);
+const HTTP_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Abstraction over Azure Monitor REST API for log retrieval.
 #[async_trait]
@@ -25,7 +32,11 @@ pub struct AzureMonitorClient {
 impl AzureMonitorClient {
     pub fn new(subscription_id: impl Into<String>, bearer_token: impl Into<String>) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .timeout(HTTP_TIMEOUT)
+                .connect_timeout(HTTP_CONNECT_TIMEOUT)
+                .build()
+                .expect("failed to build HTTP client"),
             subscription_id: subscription_id.into(),
             bearer_token: bearer_token.into(),
         }
@@ -68,10 +79,16 @@ impl LogSource for AzureMonitorClient {
             .await?;
 
         let body: serde_json::Value = resp.json().await?;
-        let entries: Vec<ActivityLogEntry> = body
-            .get("value")
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_default();
+        let entries: Vec<ActivityLogEntry> = match body.get("value") {
+            Some(v) => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
+                warn!("failed to parse activity log entries: {e}");
+                Vec::new()
+            }),
+            None => {
+                warn!("activity log response missing 'value' field");
+                Vec::new()
+            }
+        };
         Ok(entries)
     }
 
@@ -88,10 +105,16 @@ impl LogSource for AzureMonitorClient {
             .await?;
 
         let body: serde_json::Value = resp.json().await?;
-        let entries: Vec<SignInLogEntry> = body
-            .get("value")
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_default();
+        let entries: Vec<SignInLogEntry> = match body.get("value") {
+            Some(v) => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
+                warn!("failed to parse sign-in log entries: {e}");
+                Vec::new()
+            }),
+            None => {
+                warn!("sign-in log response missing 'value' field");
+                Vec::new()
+            }
+        };
         Ok(entries)
     }
 }

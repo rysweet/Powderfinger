@@ -154,13 +154,16 @@ pub async fn run_debate(
 }
 
 /// Swarm: all agents run independently in parallel, findings merged.
+/// Limits concurrency to avoid overwhelming the LLM API.
 pub async fn run_swarm(
     agents: &[Box<dyn Agent>],
     ctx: &mut InvestigationContext,
 ) -> Vec<AgentResult> {
+    use std::sync::Arc;
     use std::time::Duration;
     let ctx_snapshot = ctx.clone();
     let timeout = Duration::from_secs(300); // 5 minute per-agent timeout
+    let semaphore = Arc::new(tokio::sync::Semaphore::new(10));
 
     let futs: Vec<_> = agents
         .iter()
@@ -168,7 +171,9 @@ pub async fn run_swarm(
             let local_ctx = ctx_snapshot.clone();
             let workflow_id = ctx.workflow_id.clone();
             let agent_name = agent.name().to_string();
+            let sem = semaphore.clone();
             async move {
+                let _permit = sem.acquire().await.expect("semaphore closed");
                 let span = spans::agent_span(&agent_name, "swarm-agent", &workflow_id);
                 let result =
                     tokio::time::timeout(timeout, agent.execute(&local_ctx).instrument(span)).await;

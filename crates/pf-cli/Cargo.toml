@@ -49,6 +49,7 @@ rusqlite = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
 thiserror = { workspace = true }
+wait-timeout = { workspace = true }
 
 [dev-dependencies]
 assert_cmd = { workspace = true }

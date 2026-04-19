@@ -56,11 +56,19 @@ pub fn parse_events(body: &[u8]) -> Result<Vec<ParsedEvent>, crate::ShiftLeftErr
         let event_type = item
             .get("type")
             .and_then(|x| x.as_str())
-            .or_else(|| item.get("eventType").and_then(|x| x.as_str()))
-            .unwrap_or("")
-            .to_string();
+            .or_else(|| item.get("eventType").and_then(|x| x.as_str()));
+        let event_type_str = match event_type {
+            Some(t) => t.to_string(),
+            None => {
+                tracing::warn!("event missing both 'type' and 'eventType' fields");
+                String::new()
+            }
+        };
         let data = item.get("data").cloned().unwrap_or(serde_json::Value::Null);
-        out.push(ParsedEvent { event_type, data });
+        out.push(ParsedEvent {
+            event_type: event_type_str,
+            data,
+        });
     }
     Ok(out)
 }

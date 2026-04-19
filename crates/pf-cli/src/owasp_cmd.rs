@@ -4,8 +4,18 @@ use anyhow::Result;
 use pf_eval::benchmark_index;
 use pf_eval::owasp;
 use pf_eval::owasp_top10;
+use std::io::{self, Read};
+use std::process::{Command, Output, Stdio};
+use std::thread;
+use std::time::Duration;
 
 use crate::OwaspAction;
+use wait_timeout::ChildExt;
+
+/// Timeout for terraform init.
+const TF_INIT_TIMEOUT: Duration = Duration::from_secs(180);
+/// Timeout for terraform plan/apply/destroy.
+const TF_OP_TIMEOUT: Duration = Duration::from_secs(300);
 
 pub fn run(action: OwaspAction) -> Result<()> {
     match action {
@@ -192,11 +202,13 @@ fn deploy_owasp(query: &str, output_dir: &str, action: &str) -> Result<()> {
         }
         "plan" | "apply" | "destroy" => {
             println!("\nRunning terraform {action}...");
-            let init = std::process::Command::new("terraform")
+            let mut init_cmd = Command::new("terraform");
+            init_cmd
                 .args(["init", "-no-color", "-input=false"])
-                .current_dir(&dir)
-                .status()?;
-            if !init.success() {
+                .current_dir(&dir);
+            let init_out = cmd_output_with_timeout(init_cmd, TF_INIT_TIMEOUT)
+                .map_err(|e| anyhow::anyhow!("terraform init failed: {e}"))?;
+            if !init_out.status.success() {
                 return Err(anyhow::anyhow!("terraform init failed"));
             }
             let mut tf_args = vec![action];
@@ -204,11 +216,11 @@ fn deploy_owasp(query: &str, output_dir: &str, action: &str) -> Result<()> {
                 tf_args.push("-auto-approve");
             }
             tf_args.push("-no-color");
-            let status = std::process::Command::new("terraform")
-                .args(&tf_args)
-                .current_dir(&dir)
-                .status()?;
-            if !status.success() {
+            let mut tf_cmd = Command::new("terraform");
+            tf_cmd.args(&tf_args).current_dir(&dir);
+            let tf_out = cmd_output_with_timeout(tf_cmd, TF_OP_TIMEOUT)
+                .map_err(|e| anyhow::anyhow!("terraform {action} failed: {e}"))?;
+            if !tf_out.status.success() {
                 return Err(anyhow::anyhow!("terraform {action} failed"));
             }
             println!("\nterraform {action} complete.");
@@ -322,4 +334,55 @@ fn show_benchmark(query: &str) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Run a command with a wall-clock timeout.
+fn cmd_output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Output> {
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    let mut stdout_pipe = child.stdout.take().expect("piped stdout");
+    let mut stderr_pipe = child.stderr.take().expect("piped stderr");
+    let stdout_handle = thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout_pipe.read_to_end(&mut buf);
+        buf
+    });
+    let stderr_handle = thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stderr_pipe.read_to_end(&mut buf);
+        buf
+    });
+
+    let status = match child.wait_timeout(timeout) {
+        Ok(Some(s)) => s,
+        Ok(None) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = stdout_handle.join();
+            let _ = stderr_handle.join();
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!("terraform timed out after {timeout:?}"),
+            ));
+        }
+        Err(e) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = stdout_handle.join();
+            let _ = stderr_handle.join();
+            return Err(e);
+        }
+    };
+
+    let stdout = stdout_handle.join().unwrap_or_default();
+    let stderr = stderr_handle.join().unwrap_or_default();
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
 }

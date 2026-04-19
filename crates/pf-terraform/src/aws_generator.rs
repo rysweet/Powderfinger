@@ -5,12 +5,13 @@
 
 use pf_terrain::aws::{AwsResourceKind, AwsTerrainRule};
 use pf_types::terraform::TerraformTemplate;
+use serde::{Deserialize, Serialize};
 
 use crate::aws_resources as emit;
 use crate::hcl::{self, HclBlock, HclValue};
 
 /// Generates AWS Terraform HCL from `AwsTerrainRule` values.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AwsTerraformGenerator {
     aws_version: String,
     region: String,

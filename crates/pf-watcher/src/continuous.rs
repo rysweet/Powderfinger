@@ -99,6 +99,8 @@ impl DeltaReport {
 pub enum ContinuousError {
     #[error("investigation failed: {0}")]
     Investigation(String),
+    #[error("config error: {0}")]
+    Config(String),
     #[error("snapshot I/O: {0}")]
     Io(#[from] std::io::Error),
     #[error("snapshot JSON: {0}")]
@@ -133,7 +135,18 @@ impl SnapshotStore {
         })
     }
 
+    /// Validate that a run/snapshot ID contains no path separators or traversal.
+    fn validate_id(id: &str) -> Result<(), ContinuousError> {
+        if id.contains('/') || id.contains('\\') || id.contains("..") || id.is_empty() {
+            return Err(ContinuousError::Config(format!(
+                "invalid snapshot ID '{id}': must not contain path separators, '..', or be empty"
+            )));
+        }
+        Ok(())
+    }
+
     pub fn save(&self, snapshot: &ValidationSnapshot) -> Result<PathBuf, ContinuousError> {
+        Self::validate_id(&snapshot.run_id)?;
         let path = self.dir.join(format!("{}.json", snapshot.run_id));
         let json = serde_json::to_string_pretty(snapshot)?;
         std::fs::write(&path, json)?;
@@ -141,6 +154,7 @@ impl SnapshotStore {
     }
 
     pub fn load(&self, run_id: &str) -> Result<ValidationSnapshot, ContinuousError> {
+        Self::validate_id(run_id)?;
         let path = self.dir.join(format!("{run_id}.json"));
         let json = std::fs::read_to_string(&path)?;
         Ok(serde_json::from_str(&json)?)
@@ -165,10 +179,12 @@ impl SnapshotStore {
         Ok(entries
             .into_iter()
             .filter_map(|e| {
-                e.path()
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .map(String::from)
+                let stem = e.path().file_stem()?.to_str().map(String::from)?;
+                if Self::validate_id(&stem).is_err() {
+                    tracing::warn!(id = %stem, "skipping snapshot with invalid ID on disk");
+                    return None;
+                }
+                Some(stem)
             })
             .collect())
     }

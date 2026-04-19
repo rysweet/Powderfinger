@@ -227,6 +227,13 @@ impl Agent for InvestigationAgent {
                                 let boundary = result.output[..MAX_TOOL_OUTPUT_LEN]
                                     .rfind(char::is_whitespace)
                                     .unwrap_or(MAX_TOOL_OUTPUT_LEN);
+                                tracing::info!(
+                                    agent = %agent_name,
+                                    tool = %name,
+                                    original_len = result.output.len(),
+                                    truncated_to = boundary,
+                                    "tool output truncated"
+                                );
                                 format!("{}...[truncated]", &result.output[..boundary])
                             } else {
                                 result.output.clone()

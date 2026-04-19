@@ -34,10 +34,10 @@ fn default_query() -> MemoryQuery {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn test_content_truncated_at_500_chars() {
+fn test_content_truncated_at_max_len() {
     let store = MemoryStore::in_memory().unwrap();
 
-    let long_content = "x".repeat(1000);
+    let long_content = "x".repeat(10_000);
     let mut entry = sample_entry("t1", "CWE-89", "Microsoft.Sql/servers");
     entry.content = long_content;
     store.store(&entry).unwrap();
@@ -45,8 +45,8 @@ fn test_content_truncated_at_500_chars() {
     let results = store.query_for_tenant("t1", &default_query()).unwrap();
     assert_eq!(results.len(), 1);
     assert!(
-        results[0].content.len() <= 500,
-        "content should be ≤500 bytes (including '...'): got {}",
+        results[0].content.len() <= 4096,
+        "content should be ≤4096 bytes (including '...'): got {}",
         results[0].content.len()
     );
     assert!(

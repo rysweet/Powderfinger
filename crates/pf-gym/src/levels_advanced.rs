@@ -141,7 +141,10 @@ pub fn eval_d11() -> DetectionLevelResult {
     let newer = &records[records.len() - 1];
     let regressed = history
         .has_regression(&older.id, &newer.id)
-        .unwrap_or(false);
+        .unwrap_or_else(|| {
+            tracing::warn!("regression data unavailable, assuming no regression");
+            false
+        });
     let delta = history.delta(&older.id, &newer.id);
 
     let actual = match &delta {

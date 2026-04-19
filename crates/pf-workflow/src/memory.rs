@@ -21,7 +21,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 /// Maximum content length stored per entry.
-const MAX_CONTENT_LEN: usize = 500;
+const MAX_CONTENT_LEN: usize = 4096;
 
 /// Classification of a memory entry.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

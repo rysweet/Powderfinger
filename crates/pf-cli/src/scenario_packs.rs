@@ -12,11 +12,12 @@
 
 use anyhow::{Context, Result};
 use pf_terrain::rules::rule_for_cwe;
+use serde::{Deserialize, Serialize};
 
 use crate::deploy_cmd::deploy_cwe;
 
 /// Where a pack was sourced from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PackSource {
     BuiltIn,
     External,
@@ -24,7 +25,7 @@ pub enum PackSource {
 
 /// A named collection of CWE IDs tied to a security framework or
 /// threat-actor emulation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScenarioPack {
     pub name: String,
     pub version: Option<String>,
@@ -37,7 +38,7 @@ pub struct ScenarioPack {
 }
 
 /// Result of deploying a scenario pack.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScenarioReport {
     pub pack_name: String,
     pub deployed: Vec<String>,

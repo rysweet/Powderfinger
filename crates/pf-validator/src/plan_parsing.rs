@@ -6,11 +6,20 @@
 use std::collections::HashMap;
 use std::io::Write;
 use std::process::Command;
+use std::time::Duration;
 
 use pf_catalog::CatalogEntry;
 use tracing::info;
 
+use crate::cmd_timeout::output_with_timeout;
 use crate::plan_analysis::PlannedResource;
+
+/// Timeout for terraform init (downloads providers).
+const TF_INIT_TIMEOUT: Duration = Duration::from_secs(180);
+/// Timeout for terraform plan.
+const TF_PLAN_TIMEOUT: Duration = Duration::from_secs(120);
+/// Short timeout for `terraform --version`.
+const TF_VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Run `terraform plan -json` in a temp directory with the entry's template files.
 pub(crate) fn run_terraform_plan(entry: &CatalogEntry) -> Option<Vec<PlannedResource>> {
@@ -21,11 +30,11 @@ pub(crate) fn run_terraform_plan(entry: &CatalogEntry) -> Option<Vec<PlannedReso
     let dir = tempfile::tempdir().ok()?;
     write_template_files(dir.path(), entry).ok()?;
 
-    let init = Command::new("terraform")
+    let mut init_cmd = Command::new("terraform");
+    init_cmd
         .args(["init", "-backend=false", "-no-color"])
-        .current_dir(dir.path())
-        .output()
-        .ok()?;
+        .current_dir(dir.path());
+    let init = output_with_timeout(init_cmd, TF_INIT_TIMEOUT).ok()?;
 
     if !init.status.success() {
         let stderr = String::from_utf8_lossy(&init.stderr);
@@ -33,21 +42,20 @@ pub(crate) fn run_terraform_plan(entry: &CatalogEntry) -> Option<Vec<PlannedReso
         return None;
     }
 
-    let plan = Command::new("terraform")
+    let mut plan_cmd = Command::new("terraform");
+    plan_cmd
         .args(["plan", "-json", "-no-color", "-input=false"])
-        .current_dir(dir.path())
-        .output()
-        .ok()?;
+        .current_dir(dir.path());
+    let plan = output_with_timeout(plan_cmd, TF_PLAN_TIMEOUT).ok()?;
 
     let stdout = String::from_utf8_lossy(&plan.stdout);
     Some(parse_plan_json(&stdout))
 }
 
 fn terraform_available() -> bool {
-    Command::new("terraform")
-        .arg("--version")
-        .output()
-        .is_ok_and(|o| o.status.success())
+    let mut cmd = Command::new("terraform");
+    cmd.arg("--version");
+    output_with_timeout(cmd, TF_VERSION_TIMEOUT).is_ok_and(|o| o.status.success())
 }
 
 fn write_template_files(dir: &std::path::Path, entry: &CatalogEntry) -> std::io::Result<()> {

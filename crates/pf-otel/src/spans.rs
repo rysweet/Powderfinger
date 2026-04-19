@@ -104,29 +104,55 @@ pub fn record_llm_usage(
 mod tests {
     use super::*;
 
+    /// Install a no-op subscriber so span metadata is available in tests.
+    fn with_subscriber<F: FnOnce()>(f: F) {
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(std::io::sink)
+            .finish();
+        tracing::subscriber::with_default(subscriber, f);
+    }
+
     #[test]
     fn test_agent_span_creation() {
-        let _span = agent_span("misconfig-auditor", "gpt-4o", "wf-001");
-        // Span created without panic — disabled spans are fine in tests
+        with_subscriber(|| {
+            let span = agent_span("misconfig-auditor", "gpt-4o", "wf-001");
+            assert_eq!(span.metadata().map(|m| m.name()), Some("agent.execute"));
+        });
     }
 
     #[test]
     fn test_workflow_span_creation() {
-        let _span = workflow_span("wf-001", "pipeline", 5);
+        with_subscriber(|| {
+            let span = workflow_span("wf-001", "pipeline", 5);
+            assert_eq!(span.metadata().map(|m| m.name()), Some("workflow.run"));
+        });
     }
 
     #[test]
     fn test_llm_span_creation() {
-        let _span = llm_span("azure-openai", "gpt-4o", "vuln-correlator");
+        with_subscriber(|| {
+            let span = llm_span("azure-openai", "gpt-4o", "vuln-correlator");
+            assert_eq!(span.metadata().map(|m| m.name()), Some("llm.request"));
+        });
     }
 
     #[test]
     fn test_gym_span() {
-        let _span = gym_span("run-001", 12);
+        with_subscriber(|| {
+            let span = gym_span("run-001", 12);
+            assert_eq!(span.metadata().map(|m| m.name()), Some("gym.run"));
+        });
     }
 
     #[test]
     fn test_investigation_span() {
-        let _span = investigation_span("tenant-abc", "pipeline");
+        with_subscriber(|| {
+            let span = investigation_span("tenant-abc", "pipeline");
+            assert_eq!(
+                span.metadata().map(|m| m.name()),
+                Some("investigate.tenant")
+            );
+        });
     }
 }

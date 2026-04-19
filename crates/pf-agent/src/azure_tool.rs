@@ -23,6 +23,16 @@ impl AzureTool {
         Self { config_dir }
     }
 
+    fn parse_structured(output: &str) -> Option<serde_json::Value> {
+        match serde_json::from_str(output) {
+            Ok(v) => Some(v),
+            Err(e) => {
+                tracing::debug!(error = %e, "az CLI output is not valid JSON");
+                None
+            }
+        }
+    }
+
     #[tracing::instrument(skip(self))]
     async fn list_subscriptions(&self) -> Result<ToolResult, ToolError> {
         let output = run_az_command(
@@ -31,7 +41,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })
@@ -52,7 +62,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })
@@ -79,7 +89,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })
@@ -93,7 +103,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })
@@ -122,7 +132,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })
@@ -145,7 +155,7 @@ impl AzureTool {
         )
         .await?;
         Ok(ToolResult {
-            structured: serde_json::from_str(&output).ok(),
+            structured: Self::parse_structured(&output),
             output,
             success: true,
         })

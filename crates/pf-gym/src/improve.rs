@@ -207,6 +207,18 @@ pub fn apply_accepted_proposals(
             continue;
         }
 
+        // Reject agent names with path separators to prevent directory traversal.
+        if proposal.agent_name.contains('/')
+            || proposal.agent_name.contains('\\')
+            || proposal.agent_name.contains("..")
+        {
+            tracing::warn!(
+                agent_name = %proposal.agent_name,
+                "skipping proposal with invalid agent_name: path traversal rejected"
+            );
+            proposal.status = ProposalStatus::Rejected;
+            continue;
+        }
         let agent_file = agents_dir.join(format!("{}.md", proposal.agent_name));
         if !agent_file.exists() {
             continue;
