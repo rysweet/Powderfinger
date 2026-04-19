@@ -235,6 +235,35 @@ pub async fn run_investigation(
         final_triaged.iter().map(|m| m.finding.clone()).collect();
     let duration_ms = start.elapsed().as_millis() as u64;
 
+    // Compute agentic success rate (excluding the "static-scanner" pseudo-agent)
+    let agentic_results: Vec<_> = all_agent_results
+        .iter()
+        .filter(|r| r.agent_name != "static-scanner")
+        .collect();
+    let agentic_success_rate = if agentic_results.is_empty() {
+        None
+    } else {
+        let total = agentic_results.len() as f64;
+        let succeeded = agentic_results
+            .iter()
+            .filter(|r| {
+                matches!(
+                    r.status,
+                    pf_agent::result::AgentStatus::Success
+                        | pf_agent::result::AgentStatus::PartialSuccess
+                )
+            })
+            .count() as f64;
+        let rate = succeeded / total;
+        if rate == 0.0 {
+            tracing::error!(
+                agent_count = agentic_results.len(),
+                "All agentic agents failed — 0% success rate"
+            );
+        }
+        Some(rate)
+    };
+
     let summary = InvestigationSummary {
         tenant_id: config.tenant_id.clone(),
         pattern: config.pattern.clone(),
@@ -246,6 +275,7 @@ pub async fn run_investigation(
         low_count: count_severity(&merged_findings, Severity::Low),
         total_cost_usd: all_agent_results.iter().map(|r| r.cost_usd).sum(),
         duration_ms,
+        agentic_success_rate,
     };
 
     let total_tokens: u64 = all_agent_results

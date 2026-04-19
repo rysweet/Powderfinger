@@ -27,6 +27,7 @@ mod investigate_cmd;
 #[cfg(test)]
 #[path = "investigate_cmd_tests.rs"]
 mod investigate_cmd_tests;
+mod investigate_format;
 mod investigate_watch;
 mod multi_chain_cmd;
 mod owasp_cmd;
@@ -208,6 +209,7 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                 resource_group,
                 demo,
                 cloud,
+                require_agentic,
             } => {
                 if cloud == "aws" {
                     investigate_aws_cmd::run(
@@ -229,6 +231,7 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
                         output.as_deref(),
                         &resource_group,
                         demo,
+                        require_agentic,
                     )
                     .await?
                 }

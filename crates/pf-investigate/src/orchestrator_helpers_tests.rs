@@ -240,6 +240,7 @@ fn save_snapshot_does_not_panic_on_io_failure() {
         low_count: 0,
         total_cost_usd: 0.0,
         duration_ms: 0,
+        agentic_success_rate: None,
     };
     let findings: Vec<Finding> = vec![];
     helpers::save_snapshot(&config, &summary, &findings, 0, 0);

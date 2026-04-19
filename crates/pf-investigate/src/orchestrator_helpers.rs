@@ -359,6 +359,17 @@ pub(crate) fn publish_agent_results(
             };
             b.publish_finding(&ar.agent_name, phase, finding);
         }
-        b.publish_complete(&ar.agent_name, phase, ar.findings.len(), ar.duration_ms);
+        let error = match ar.status {
+            AgentStatus::Failed | AgentStatus::Timeout => ar.reasoning.clone(),
+            _ => None,
+        };
+        b.publish_complete(
+            &ar.agent_name,
+            phase,
+            ar.findings.len(),
+            ar.duration_ms,
+            ar.status.clone(),
+            error,
+        );
     }
 }

@@ -234,6 +234,11 @@ pub enum InvestigateAction {
         /// Cloud provider: azure (default) or aws
         #[arg(long, default_value = "azure")]
         cloud: String,
+        /// Fail (exit != 0) if the agentic success rate is below this
+        /// percentage (0–100). E.g. `--require-agentic 50` requires at
+        /// least 50% of LLM agents to succeed.
+        #[arg(long, value_name = "MIN_PCT")]
+        require_agentic: Option<f64>,
     },
     /// List available investigation patterns
     Patterns,

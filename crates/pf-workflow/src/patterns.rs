@@ -9,6 +9,17 @@ use pf_agent::result::{AgentResult, AgentStatus};
 use pf_otel::spans;
 use tracing::Instrument;
 
+/// Build an `AgentResult` representing a failed or timed-out agent execution.
+///
+/// Unlike `AgentResult::empty` followed by manual patching, this captures the
+/// error string in `reasoning` so callers downstream (bus, CLI) can surface it.
+pub fn failed_result(name: &str, status: AgentStatus, error: &str) -> AgentResult {
+    let mut r = AgentResult::empty(name, "unknown");
+    r.status = status;
+    r.reasoning = Some(error.to_string());
+    r
+}
+
 /// Pipeline: sequential execution, each agent sees prior agents' findings.
 pub async fn run_pipeline(
     agents: &[Box<dyn Agent>],
@@ -39,9 +50,11 @@ pub async fn run_pipeline(
             }
             Err(e) => {
                 tracing::error!(agent = agent.name(), error = %e, "Pipeline agent failed");
-                let mut fail = AgentResult::empty(agent.name(), "unknown");
-                fail.status = AgentStatus::Failed;
-                results.push(fail);
+                results.push(failed_result(
+                    agent.name(),
+                    AgentStatus::Failed,
+                    &e.to_string(),
+                ));
             }
         }
     }
@@ -66,43 +79,73 @@ pub async fn run_debate(
             .insert("debate_round".into(), round.to_string());
 
         let pro_span = spans::agent_span(pro.name(), "debate-pro", &ctx.workflow_id);
-        if let Ok(pro_result) = pro.execute(ctx).instrument(pro_span).await {
-            ctx.metadata.insert(
-                "pro_argument".into(),
-                pro_result.reasoning.clone().unwrap_or_default(),
-            );
-            results.push(pro_result);
+        match pro.execute(ctx).instrument(pro_span).await {
+            Ok(pro_result) => {
+                ctx.metadata.insert(
+                    "pro_argument".into(),
+                    pro_result.reasoning.clone().unwrap_or_default(),
+                );
+                results.push(pro_result);
+            }
+            Err(e) => {
+                tracing::error!(agent = pro.name(), error = %e, "Debate pro agent failed");
+                results.push(failed_result(
+                    pro.name(),
+                    AgentStatus::Failed,
+                    &e.to_string(),
+                ));
+            }
         }
 
         let con_span = spans::agent_span(con.name(), "debate-con", &ctx.workflow_id);
-        if let Ok(con_result) = con.execute(ctx).instrument(con_span).await {
-            ctx.metadata.insert(
-                "con_argument".into(),
-                con_result.reasoning.clone().unwrap_or_default(),
-            );
-            results.push(con_result);
+        match con.execute(ctx).instrument(con_span).await {
+            Ok(con_result) => {
+                ctx.metadata.insert(
+                    "con_argument".into(),
+                    con_result.reasoning.clone().unwrap_or_default(),
+                );
+                results.push(con_result);
+            }
+            Err(e) => {
+                tracing::error!(agent = con.name(), error = %e, "Debate con agent failed");
+                results.push(failed_result(
+                    con.name(),
+                    AgentStatus::Failed,
+                    &e.to_string(),
+                ));
+            }
         }
     }
 
     let synth_span = spans::agent_span(synthesizer.name(), "debate-synth", &ctx.workflow_id);
-    if let Ok(synth_result) = synthesizer.execute(ctx).instrument(synth_span).await {
-        for finding in &synth_result.findings {
-            ctx.add_finding(pf_agent::context::Finding {
-                id: uuid::Uuid::new_v4().to_string(),
-                cwe_id: finding.cwe_id.clone(),
-                title: finding.title.clone(),
-                description: finding.description.clone(),
-                severity: finding.severity.clone(),
-                resource_id: finding.resource_id.clone(),
-                resource_type: finding.resource_type.clone(),
-                evidence: finding.evidence.clone(),
-                remediation: finding.remediation.clone(),
-                confidence: finding.confidence,
-                agent_name: synth_result.agent_name.clone(),
-                attack_techniques: vec![],
-            });
+    match synthesizer.execute(ctx).instrument(synth_span).await {
+        Ok(synth_result) => {
+            for finding in &synth_result.findings {
+                ctx.add_finding(pf_agent::context::Finding {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    cwe_id: finding.cwe_id.clone(),
+                    title: finding.title.clone(),
+                    description: finding.description.clone(),
+                    severity: finding.severity.clone(),
+                    resource_id: finding.resource_id.clone(),
+                    resource_type: finding.resource_type.clone(),
+                    evidence: finding.evidence.clone(),
+                    remediation: finding.remediation.clone(),
+                    confidence: finding.confidence,
+                    agent_name: synth_result.agent_name.clone(),
+                    attack_techniques: vec![],
+                });
+            }
+            results.push(synth_result);
         }
-        results.push(synth_result);
+        Err(e) => {
+            tracing::error!(agent = synthesizer.name(), error = %e, "Debate synthesizer failed");
+            results.push(failed_result(
+                synthesizer.name(),
+                AgentStatus::Failed,
+                &e.to_string(),
+            ));
+        }
     }
 
     results
@@ -130,16 +173,16 @@ pub async fn run_swarm(
                 match result {
                     Ok(Ok(r)) => r,
                     Ok(Err(e)) => {
-                        tracing::warn!(agent = %agent_name, error = %e, "Swarm agent failed");
-                        let mut fail = AgentResult::empty(&agent_name, "unknown");
-                        fail.status = AgentStatus::Failed;
-                        fail
+                        tracing::error!(agent = %agent_name, error = %e, "Swarm agent failed");
+                        failed_result(&agent_name, AgentStatus::Failed, &e.to_string())
                     }
                     Err(_) => {
-                        tracing::warn!(agent = %agent_name, "Swarm agent timed out after 5m");
-                        let mut fail = AgentResult::empty(&agent_name, "unknown");
-                        fail.status = AgentStatus::Failed;
-                        fail
+                        tracing::error!(agent = %agent_name, "Swarm agent timed out after 5m");
+                        failed_result(
+                            &agent_name,
+                            AgentStatus::Timeout,
+                            "Agent timed out after 5m",
+                        )
                     }
                 }
             }
@@ -183,12 +226,22 @@ pub async fn run_hierarchical(
 
     // Lead agent surveys the landscape
     let lead_span = spans::agent_span(lead.name(), "hier-lead", &ctx.workflow_id);
-    if let Ok(lead_result) = lead.execute(ctx).instrument(lead_span).await {
-        ctx.metadata.insert(
-            "lead_assessment".into(),
-            lead_result.reasoning.clone().unwrap_or_default(),
-        );
-        results.push(lead_result);
+    match lead.execute(ctx).instrument(lead_span).await {
+        Ok(lead_result) => {
+            ctx.metadata.insert(
+                "lead_assessment".into(),
+                lead_result.reasoning.clone().unwrap_or_default(),
+            );
+            results.push(lead_result);
+        }
+        Err(e) => {
+            tracing::error!(agent = lead.name(), error = %e, "Hierarchical lead agent failed");
+            results.push(failed_result(
+                lead.name(),
+                AgentStatus::Failed,
+                &e.to_string(),
+            ));
+        }
     }
 
     // Specialists investigate based on lead's assessment
@@ -215,7 +268,12 @@ pub async fn run_hierarchical(
                 results.push(result);
             }
             Err(e) => {
-                tracing::warn!(agent = specialist.name(), error = %e, "Specialist failed");
+                tracing::error!(agent = specialist.name(), error = %e, "Specialist failed");
+                results.push(failed_result(
+                    specialist.name(),
+                    AgentStatus::Failed,
+                    &e.to_string(),
+                ));
             }
         }
     }
@@ -246,8 +304,16 @@ pub async fn run_mapreduce(
 
         for agent in agents {
             let span = spans::agent_span(agent.name(), "mapreduce-map", &ctx.workflow_id);
-            if let Ok(result) = agent.execute(&partition_ctx).instrument(span).await {
-                all_results.push(result);
+            match agent.execute(&partition_ctx).instrument(span).await {
+                Ok(result) => all_results.push(result),
+                Err(e) => {
+                    tracing::error!(agent = agent.name(), partition = %rg, error = %e, "MapReduce agent failed");
+                    all_results.push(failed_result(
+                        agent.name(),
+                        AgentStatus::Failed,
+                        &e.to_string(),
+                    ));
+                }
             }
         }
     }
@@ -313,13 +379,5 @@ pub async fn run_iterative(
 }
 
 #[cfg(test)]
-mod tests {
-    use pf_agent::context::InvestigationContext;
-
-    #[test]
-    fn test_patterns_module_accessible() {
-        // Compile-time check that pattern functions are accessible
-        let ctx = InvestigationContext::new("test", "wf-test");
-        assert_eq!(ctx.tenant_id, "test");
-    }
-}
+#[path = "patterns_tests.rs"]
+mod tests;

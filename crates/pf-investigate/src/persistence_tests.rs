@@ -52,6 +52,7 @@ fn make_snapshot(id: &str, findings: Vec<Finding>) -> InvestigationSnapshot {
                 .count(),
             total_cost_usd: 0.0,
             duration_ms: 1000,
+            agentic_success_rate: None,
         },
         findings,
         total_agents: 5,

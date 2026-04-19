@@ -187,7 +187,10 @@ async fn debate_handles_failing_pro_without_panic() {
     ];
     let mut c = ctx();
     let r = run_debate(&agents, &mut c, 1).await;
-    assert_eq!(r.len(), 2);
+    // Failed pro agent is now included in results (was previously dropped)
+    assert_eq!(r.len(), 3);
+    assert_eq!(r[0].status, AgentStatus::Failed);
+    assert!(r[0].reasoning.is_some(), "Failed agent must have reasoning");
 }
 
 #[tokio::test]
@@ -271,7 +274,7 @@ async fn hierarchical_lead_assessment_recorded() {
 }
 
 #[tokio::test]
-async fn hierarchical_specialist_failure_skipped() {
+async fn hierarchical_specialist_failure_included() {
     let agents: Vec<Box<dyn Agent>> = vec![
         Box::new(StubAgent::ok("lead")),
         Box::new(StubAgent::failing("s1")),
@@ -279,7 +282,13 @@ async fn hierarchical_specialist_failure_skipped() {
     ];
     let mut c = ctx();
     let r = run_hierarchical(&agents, &mut c).await;
-    assert_eq!(r.len(), 2);
+    // Failed specialist is now included (was previously dropped)
+    assert_eq!(r.len(), 3);
+    assert_eq!(r[1].status, AgentStatus::Failed);
+    assert!(
+        r[1].reasoning.is_some(),
+        "Failed specialist must have reasoning"
+    );
 }
 
 // ---------------- mapreduce ----------------
@@ -311,12 +320,15 @@ async fn mapreduce_runs_per_partition() {
 }
 
 #[tokio::test]
-async fn mapreduce_silently_drops_failed_agents() {
+async fn mapreduce_captures_failed_agents() {
     let agents: Vec<Box<dyn Agent>> = vec![Box::new(StubAgent::failing("a1"))];
     let mut c = ctx();
     c.resource_groups = vec!["rg-a".into()];
     let r = run_mapreduce(&agents, &mut c).await;
-    assert!(r.is_empty());
+    // Failed agents are now included in results (was previously empty)
+    assert_eq!(r.len(), 1);
+    assert_eq!(r[0].status, AgentStatus::Failed);
+    assert!(r[0].reasoning.is_some());
 }
 
 // ---------------- consensus ----------------

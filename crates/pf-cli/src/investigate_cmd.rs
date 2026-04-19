@@ -1,6 +1,7 @@
 //! CLI handlers for the `investigate` subcommand.
 
 use anyhow::Result;
+use pf_agent::result::AgentStatus;
 use pf_investigate::InvestigationConfig;
 use pf_investigate::report::{
     InvestigationReport, generate_report, report_to_json, report_to_sarif,
@@ -8,6 +9,8 @@ use pf_investigate::report::{
 use pf_investigate::report_formats::{to_html, to_sarif_string};
 use pf_types::weakness::Severity;
 use pf_workflow::WorkflowPattern;
+
+use crate::investigate_format::{count_sev, render_markdown, render_text};
 
 /// Run investigation with the given pattern.
 #[allow(clippy::too_many_arguments)]
@@ -22,6 +25,7 @@ pub async fn run(
     output: Option<&str>,
     resource_groups: &[String],
     demo: bool,
+    require_agentic: Option<f64>,
 ) -> Result<()> {
     let wp = parse_pattern(pattern)?;
     let mut config = InvestigationConfig::new(tenant_id).with_pattern(wp);
@@ -60,9 +64,19 @@ pub async fn run(
     // Set up streaming subscriber only when requested
     if stream {
         use pf_workflow::bus::MessageKind;
+        use std::io::IsTerminal;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         let bus = pf_workflow::bus::MessageBus::new();
+        let succeeded = std::sync::Arc::new(AtomicUsize::new(0));
+        let total_agents = std::sync::Arc::new(AtomicUsize::new(0));
+        let total_findings = std::sync::Arc::new(AtomicUsize::new(0));
+        let s = succeeded.clone();
+        let t = total_agents.clone();
+        let tf = total_findings.clone();
+        let use_color = std::io::stderr().is_terminal();
         bus.subscribe(std::sync::Arc::new(
-            |msg: &pf_workflow::bus::AgentMessage| match &msg.kind {
+            move |msg: &pf_workflow::bus::AgentMessage| match &msg.kind {
                 MessageKind::FindingDiscovered(f) => {
                     eprintln!(
                         "  🔍 [{:?}] {} — {} ({})",
@@ -72,11 +86,28 @@ pub async fn run(
                 MessageKind::AgentComplete {
                     findings_count,
                     duration_ms,
+                    status,
+                    error,
                 } => {
-                    eprintln!(
-                        "  ✓ {} complete: {} findings in {}ms",
-                        msg.sender, findings_count, duration_ms
-                    );
+                    t.fetch_add(1, Ordering::SeqCst);
+                    tf.fetch_add(*findings_count, Ordering::SeqCst);
+                    match status {
+                        AgentStatus::Failed | AgentStatus::Timeout => {
+                            let reason = error.as_deref().unwrap_or("unknown error");
+                            if use_color {
+                                eprintln!("  \x1b[31m✗ {} failed: {}\x1b[0m", msg.sender, reason);
+                            } else {
+                                eprintln!("  ✗ {} failed: {}", msg.sender, reason);
+                            }
+                        }
+                        _ => {
+                            s.fetch_add(1, Ordering::SeqCst);
+                            eprintln!(
+                                "  ✓ {} complete: {} findings in {}ms",
+                                msg.sender, findings_count, duration_ms
+                            );
+                        }
+                    }
                 }
                 MessageKind::PhaseStarted { phase, agent_count } => {
                     eprintln!("\n▶ Phase: {} ({} agents)", phase, agent_count);
@@ -95,6 +126,13 @@ pub async fn run(
 
     let report = generate_report(&summary, &wf_result);
 
+    // Print agentic phase summary
+    if let Some(rate) = summary.agentic_success_rate {
+        let pct = (rate * 100.0) as u32;
+        println!("  agentic phase: {pct}% agents succeeded");
+    }
+    println!();
+
     println!("=== Investigation Report ===");
     println!("  Findings:      {}", report.findings.len());
     println!(
@@ -107,21 +145,34 @@ pub async fn run(
     println!("  Remediations:  {}", report.remediation_plan.len());
 
     if let Some(fmt) = format {
-        return emit_single_format(&report, fmt, output);
+        emit_single_format(&report, fmt, output)?;
+    } else {
+        std::fs::create_dir_all(output_dir)?;
+        let report_path = format!("{output_dir}/investigation-report.json");
+        std::fs::write(&report_path, report_to_json(&report))?;
+        println!("\n  Report written to: {report_path}");
+
+        let summary_path = format!("{output_dir}/findings-summary.md");
+        std::fs::write(&summary_path, render_markdown(&report))?;
+        println!("  Summary written to: {summary_path}");
+
+        let sarif_path = format!("{output_dir}/findings.sarif");
+        std::fs::write(&sarif_path, report_to_sarif(&report))?;
+        println!("  SARIF written to: {sarif_path}");
     }
 
-    std::fs::create_dir_all(output_dir)?;
-    let report_path = format!("{output_dir}/investigation-report.json");
-    std::fs::write(&report_path, report_to_json(&report))?;
-    println!("\n  Report written to: {report_path}");
-
-    let summary_path = format!("{output_dir}/findings-summary.md");
-    std::fs::write(&summary_path, render_markdown(&report))?;
-    println!("  Summary written to: {summary_path}");
-
-    let sarif_path = format!("{output_dir}/findings.sarif");
-    std::fs::write(&sarif_path, report_to_sarif(&report))?;
-    println!("  SARIF written to: {sarif_path}");
+    // --require-agentic gate: fail if agentic success rate is below threshold
+    if let Some(min_pct) = require_agentic {
+        let threshold = min_pct / 100.0;
+        let actual = summary.agentic_success_rate.unwrap_or(0.0);
+        if actual < threshold {
+            anyhow::bail!(
+                "Agentic success rate {:.0}% is below required {:.0}%",
+                actual * 100.0,
+                min_pct
+            );
+        }
+    }
 
     Ok(())
 }
@@ -157,28 +208,6 @@ fn emit_single_format(
         }
     }
     Ok(())
-}
-
-fn render_text(report: &InvestigationReport) -> String {
-    let mut out = String::new();
-    out.push_str("=== Powderfinger Findings ===\n");
-    out.push_str(&format!("Tenant:    {}\n", report.summary.tenant_id));
-    out.push_str(&format!("Findings:  {}\n\n", report.findings.len()));
-    for (i, f) in report.findings.iter().enumerate() {
-        out.push_str(&format!(
-            "{:>3}. [{:?}] {} {}\n     resource: {}\n     {}\n",
-            i + 1,
-            f.severity,
-            f.cwe_id,
-            f.title,
-            f.resource_id,
-            f.description,
-        ));
-        if let Some(rem) = &f.remediation {
-            out.push_str(&format!("     remediation: {rem}\n"));
-        }
-    }
-    out
 }
 
 /// List available investigation patterns.
@@ -312,83 +341,4 @@ pub(crate) fn parse_pattern(s: &str) -> Result<WorkflowPattern> {
             "Unknown pattern: {s}. Use: pipeline, debate, swarm, hierarchical, mapreduce, consensus, iterative"
         ),
     }
-}
-
-fn count_sev(report: &InvestigationReport, sev: Severity) -> usize {
-    report.findings.iter().filter(|f| f.severity == sev).count()
-}
-
-fn render_markdown(report: &InvestigationReport) -> String {
-    let mut md = String::from("# Investigation Report\n\n");
-    md.push_str(&format!(
-        "**Tenant:** {}  \n**Resources scanned:** {}  \n**Findings:** {} (Critical: {}, High: {}, Medium: {}, Low: {})\n\n",
-        report.summary.tenant_id,
-        report.summary.resources_scanned,
-        report.findings.len(),
-        report.by_severity.critical.len(),
-        report.by_severity.high.len(),
-        report.by_severity.medium.len(),
-        report.by_severity.low.len(),
-    ));
-
-    // CWE summary
-    if !report.by_cwe.is_empty() {
-        md.push_str("## Findings by CWE\n\n");
-        md.push_str("| CWE | Title | Count | Severity |\n");
-        md.push_str("|-----|-------|-------|----------|\n");
-        for g in &report.by_cwe {
-            md.push_str(&format!(
-                "| {} | {} | {} | {:?} |\n",
-                g.cwe_id, g.title, g.count, g.severity
-            ));
-        }
-        md.push('\n');
-    }
-
-    // Resource group summary
-    if !report.by_resource_group.is_empty() {
-        const RG_REPORT_LIMIT: usize = 20;
-        md.push_str("## Hotspot Resource Groups\n\n");
-        md.push_str("| Resource Group | Findings | Critical | Resources |\n");
-        md.push_str("|----------------|----------|----------|----------|\n");
-        for rg in report.by_resource_group.iter().take(RG_REPORT_LIMIT) {
-            md.push_str(&format!(
-                "| {} | {} | {} | {} |\n",
-                rg.resource_group, rg.finding_count, rg.critical_count, rg.resource_count
-            ));
-        }
-        if report.by_resource_group.len() > RG_REPORT_LIMIT {
-            md.push_str(&format!(
-                "\n_… {} additional resource groups omitted_\n",
-                report.by_resource_group.len() - RG_REPORT_LIMIT
-            ));
-        }
-        md.push('\n');
-    }
-
-    // Full findings table
-    md.push_str("## All Findings\n\n");
-    md.push_str("| # | Severity | CWE | Title | Resource |\n");
-    md.push_str("|---|----------|-----|-------|----------|\n");
-    for (i, f) in report.findings.iter().enumerate() {
-        md.push_str(&format!(
-            "| {} | {:?} | {} | {} | {} |\n",
-            i + 1,
-            f.severity,
-            f.cwe_id,
-            f.title,
-            f.resource_id
-        ));
-    }
-
-    if !report.remediation_plan.is_empty() {
-        md.push_str("\n## Remediations\n\n");
-        for r in &report.remediation_plan {
-            md.push_str(&format!(
-                "- **{}** (P{}): {}\n",
-                r.cwe_id, r.priority, r.description
-            ));
-        }
-    }
-    md
 }

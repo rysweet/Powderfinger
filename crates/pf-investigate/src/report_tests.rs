@@ -13,6 +13,7 @@ fn make_summary() -> InvestigationSummary {
         low_count: 0,
         total_cost_usd: 0.0,
         duration_ms: 500,
+        agentic_success_rate: None,
     }
 }
 

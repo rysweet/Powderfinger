@@ -112,6 +112,10 @@ pub struct InvestigationSummary {
     pub low_count: usize,
     pub total_cost_usd: f64,
     pub duration_ms: u64,
+    /// Fraction of agentic (non-static) agents that completed successfully (0.0–1.0).
+    /// `None` when no agentic agents were invoked.
+    #[serde(default)]
+    pub agentic_success_rate: Option<f64>,
 }
 
 #[cfg(test)]
