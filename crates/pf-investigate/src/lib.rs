@@ -5,6 +5,7 @@
 //! and remediation recommendations.
 
 pub mod attack;
+pub mod attack_graph;
 pub mod bridge;
 pub mod chain_detector;
 pub mod convergence;
@@ -19,6 +20,8 @@ pub mod report;
 pub mod report_formats;
 pub mod report_formats_chains;
 pub mod report_formats_html;
+pub mod risk_score;
+pub mod risk_trend;
 pub mod scanner;
 pub mod scanner_rules;
 pub mod scanner_rules_access;
