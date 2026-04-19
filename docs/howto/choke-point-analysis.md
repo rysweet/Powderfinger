@@ -77,8 +77,7 @@ The types are available from the `pf-investigate` crate:
 ```rust
 use pf_investigate::choke_points::{ChokePoint, ChokePointReport};
 
-// Run choke-point analysis on an attack graph
-let report = ChokePointReport::from_attack_graph(&attack_graph);
+// Iterate a choke-point report produced by the investigation pipeline
 for cp in &report.choke_points {
     println!("{}: {} paths, CWEs: {:?}", cp.label, cp.path_count, cp.cwe_ids);
 }
