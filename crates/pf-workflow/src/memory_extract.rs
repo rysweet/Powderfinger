@@ -5,7 +5,7 @@
 //! indicators. These complement the per-finding entries created by
 //! [`super::memory_format`] with aggregate observations.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::Utc;
 
@@ -32,7 +32,7 @@ pub fn extract_learnings(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEnt
         return Vec::new();
     }
 
-    let mut entries = Vec::new();
+    let mut entries = Vec::with_capacity(findings.len());
     entries.extend(extract_recurring_cwes(tenant_id, findings));
     entries.extend(extract_severity_patterns(tenant_id, findings));
     entries.extend(extract_false_positive_indicators(tenant_id, findings));
@@ -41,28 +41,24 @@ pub fn extract_learnings(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEnt
 
 /// Identify CWE IDs that recur across multiple distinct resources.
 fn extract_recurring_cwes(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEntry> {
-    let mut cwe_resources: HashMap<&str, Vec<&str>> = HashMap::new();
+    // Track both total count and unique resource types per CWE
+    let mut cwe_data: HashMap<&str, (usize, HashSet<&str>)> = HashMap::new();
     for f in findings {
-        cwe_resources
-            .entry(f.cwe_id.as_str())
-            .or_default()
-            .push(f.resource_type.as_str());
+        let entry = cwe_data.entry(f.cwe_id.as_str()).or_default();
+        entry.0 += 1;
+        entry.1.insert(f.resource_type.as_str());
     }
 
     let mut entries = Vec::new();
-    for (cwe_id, resources) in &cwe_resources {
-        if resources.len() >= RECURRING_CWE_THRESHOLD {
-            let unique_types: Vec<&str> = {
-                let mut v: Vec<&str> = resources.to_vec();
-                v.sort_unstable();
-                v.dedup();
-                v
-            };
+    for (cwe_id, (count, unique_types)) in &cwe_data {
+        if *count >= RECURRING_CWE_THRESHOLD {
+            let mut sorted_types: Vec<&str> = unique_types.iter().copied().collect();
+            sorted_types.sort_unstable();
             let content = format!(
                 "Recurring: {} found across {} resources (types: {})",
                 cwe_id,
-                resources.len(),
-                unique_types.join(", ")
+                count,
+                sorted_types.join(", ")
             );
             entries.push(MemoryEntry {
                 tenant_id: tenant_id.to_string(),
@@ -70,7 +66,7 @@ fn extract_recurring_cwes(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEn
                 resource_type: String::new(),
                 category: MemoryCategory::AgentLearning,
                 content,
-                confidence: confidence_from_count(resources.len()),
+                confidence: confidence_from_count(*count),
                 created_at: Utc::now(),
             });
         }
@@ -80,28 +76,24 @@ fn extract_recurring_cwes(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEn
 
 /// Identify resource types that consistently produce high-severity findings.
 fn extract_severity_patterns(tenant_id: &str, findings: &[Finding]) -> Vec<MemoryEntry> {
-    let mut rt_severities: HashMap<&str, Vec<&Severity>> = HashMap::new();
+    // Track (total_count, high_sev_count) per resource type — no heap alloc per type
+    let mut rt_counts: HashMap<&str, (usize, usize)> = HashMap::new();
     for f in findings {
-        rt_severities
-            .entry(f.resource_type.as_str())
-            .or_default()
-            .push(&f.severity);
+        let entry = rt_counts.entry(f.resource_type.as_str()).or_default();
+        entry.0 += 1;
+        if matches!(f.severity, Severity::Critical | Severity::High) {
+            entry.1 += 1;
+        }
     }
 
     let mut entries = Vec::new();
-    for (rt, sevs) in &rt_severities {
-        let high_sev_count = sevs
-            .iter()
-            .filter(|s| matches!(s, Severity::Critical | Severity::High))
-            .count();
-        if high_sev_count == 0 {
+    for (rt, (total, high_sev)) in &rt_counts {
+        if *high_sev == 0 {
             continue;
         }
         let content = format!(
             "High-severity pattern: {} has {}/{} Critical/High findings",
-            rt,
-            high_sev_count,
-            sevs.len()
+            rt, high_sev, total
         );
         entries.push(MemoryEntry {
             tenant_id: tenant_id.to_string(),
@@ -109,7 +101,7 @@ fn extract_severity_patterns(tenant_id: &str, findings: &[Finding]) -> Vec<Memor
             resource_type: (*rt).to_string(),
             category: MemoryCategory::AgentLearning,
             content,
-            confidence: high_sev_count as f64 / sevs.len() as f64,
+            confidence: *high_sev as f64 / *total as f64,
             created_at: Utc::now(),
         });
     }

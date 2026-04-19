@@ -312,15 +312,14 @@ pub async fn run_investigation(
 
     // Store findings and extracted learnings as cross-run memory entries
     if let Some(store) = memory_store {
-        let entries = pf_workflow::memory::MemoryStore::entries_from_findings(
+        let mut all_memory = pf_workflow::memory::MemoryStore::entries_from_findings(
             &config.tenant_id,
             &wf_result.merged_findings,
         );
-        let learnings = pf_workflow::memory_extract::extract_learnings(
+        all_memory.extend(pf_workflow::memory_extract::extract_learnings(
             &config.tenant_id,
             &wf_result.merged_findings,
-        );
-        let all_memory: Vec<_> = entries.into_iter().chain(learnings).collect();
+        ));
         if !all_memory.is_empty() {
             match store.store_batch(&all_memory) {
                 Ok(count) => {
