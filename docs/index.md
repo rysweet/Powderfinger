@@ -4,7 +4,7 @@
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system with **four complementary halves**:
+Powderfinger is a multiagent Rust system with **five complementary modes**:
 
 ### 🔴 Weakness Deployment — "Make it vulnerable"
 
@@ -18,11 +18,15 @@ Given an Azure tenant, run 29 agents and an 80-CWE static scanner to discover cl
 
 Given an Azure subscription, pull Activity Logs and Entra ID Sign-in Logs via Azure Monitor REST API and run 22 detection rules to find active threats: impossible travel, credential stuffing, RBAC escalation, Key Vault enumeration, storage exfiltration, and more.
 
+### 🟠 Continuous Validation — "Watch it over time"
+
+Schedule-driven re-investigation of a tenant on a fixed interval. Each run is snapshotted and diffed against the previous to produce a delta report (new findings, resolved findings, regressions). See [`powderfinger watch`](reference/cli.md#watch) and the [Continuous Validation](howto/continuous-validation.md) how-to.
+
 ### 🟢 Shift-Left — "Catch it before it ships"
 
 The same scanner runs at PR time against `terraform plan` JSON (`scan-plan`) and at deploy time as a webhook that publishes findings to Microsoft Defender for Cloud (`serve`).
 
-All four halves share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
+All five modes share a single CWE knowledge graph with 959 entries (full MITRE Research Concepts).
 
 ## Quick Start: 🔴 Deploy a Weakness
 
@@ -55,6 +59,16 @@ powderfinger report dashboard findings.sarif -o report.html --open
 
 # Score investigation quality
 powderfinger gym level 13    # Did we find the weaknesses?
+```
+
+## Quick Start: 🟡 Continuous Validation
+
+```bash
+# Watch a tenant every 30 minutes, diff findings between runs
+powderfinger watch <tenant-id> --interval 1800
+
+# Single validation run (CI-friendly)
+powderfinger watch <tenant-id> --once --pattern swarm
 ```
 
 ## Quick Start: 🟢 Shift-Left
@@ -104,6 +118,12 @@ graph LR
         Engine --> Findings[Findings with Severity]
     end
 
+    subgraph WATCH["🟠 Continuous Validation"]
+        Schedule[Scheduler] --> Investigate[Investigation Run]
+        Investigate --> Snap[Snapshot Store]
+        Snap --> Diff[Delta Report]
+    end
+
     subgraph GYM["⚖️ Detection Gym"]
         D1["D1-D12: Deployment Quality"]
         D13["D13-D15: Investigation Quality"]
@@ -112,6 +132,7 @@ graph LR
 
     Validate --> D1
     Merge --> D13
+    Investigate -->|reuses| Scanner
     Improve -->|better prompts| Agents
 ```
 

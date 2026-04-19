@@ -24,10 +24,15 @@
 
 pub mod az;
 pub mod config;
+pub mod continuous;
 pub mod dispatch;
 pub mod watcher;
 
 pub use az::{ActivityLogEvent, ActivityLogSource, AzCliSource, StaticSource};
 pub use config::{TriggerPattern, WatchConfig, WatchConfigError};
+pub use continuous::{
+    ContinuousConfig, ContinuousError, ContinuousValidator, DeltaReport, InvestigationRunner,
+    SnapshotStore, ValidationFinding, ValidationSnapshot,
+};
 pub use dispatch::{Dispatcher, ProcessDispatcher, RecordedDispatch, RecordingDispatcher};
 pub use watcher::{WatchOutcome, Watcher, WatcherError};

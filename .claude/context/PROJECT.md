@@ -10,7 +10,7 @@ Replace the sections below with information about your project.
 
 ---
 
-## Project: issue-219-implement-issue-219-interactive-sarif-dashboard-wi
+## Project: p2
 
 ## Overview
 
@@ -26,6 +26,7 @@ Replace the sections below with information about your project.
 
 ### Technology Stack
 
+- **Language**: JavaScript/TypeScript
 - **Language**: Rust
 - **Framework**: [Main framework if applicable]
 - **Database**: [Database system if applicable]

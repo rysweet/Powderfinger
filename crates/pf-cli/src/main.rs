@@ -56,6 +56,7 @@ mod scenario_resolver;
 mod semantic_cmd;
 mod serve_cmd;
 mod validate_cmd;
+mod watch_cmd;
 
 use cli_args::*;
 
@@ -313,6 +314,28 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             };
             let code = scan_plan_cmd::run(args).map_err(|e| anyhow::anyhow!(e.to_string()))?;
             std::process::exit(code);
+        }
+        Commands::Watch {
+            tenant_id,
+            pattern,
+            subscription,
+            interval,
+            snapshot_dir,
+            max_snapshots,
+            once,
+            demo,
+        } => {
+            watch_cmd::watch(
+                &tenant_id,
+                subscription.as_deref(),
+                &pattern,
+                interval,
+                &snapshot_dir,
+                max_snapshots,
+                once,
+                demo,
+            )
+            .await?
         }
         Commands::Serve {
             bind,

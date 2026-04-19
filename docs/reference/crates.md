@@ -185,6 +185,16 @@ Runtime threat detection from Azure Activity Logs and Entra ID Sign-in Logs.
   resource group deletion, storage exfil, soft-delete purge, public container access,
   NSG allow-all, firewall rule open, public IP creation, VNet peering, DNS exfiltration
 
+### pf-watcher — continuous module
+
+The `continuous` module in pf-watcher implements the continuous validation loop:
+
+- `ContinuousConfig` — Tenant, pattern, interval, snapshot directory, retention
+- `SnapshotStore` — On-disk JSON store with save, load, list, latest, and prune
+- `ContinuousValidator<R>` — Orchestrates the investigate → snapshot → diff loop
+- `diff_snapshots()` — Produces `DeltaReport` with new/resolved/regression classification
+- `InvestigationRunner` trait — Abstraction for running investigations (implemented by pf-cli)
+
 ### pf-cli
 
 Command-line interface (binary crate).
@@ -192,5 +202,5 @@ Command-line interface (binary crate).
 - 20+ subcommands
 - OTEL endpoint flag
 - Recipe runner integration
-- Investigation and improvement commands
+- Investigation, improvement, and continuous validation (`watch`) commands
 - `report dashboard` — Interactive HTML dashboard generator from SARIF findings

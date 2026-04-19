@@ -112,3 +112,7 @@ cargo test -p pf-watcher
 runs the unit tests plus `tests/watch.rs`, which replays a fixture JSON
 blob resembling real `az monitor activity-log list` output through the
 watcher and asserts the correct investigations are dispatched.
+
+## See also
+
+- [Continuous Validation](continuous-validation.md) — schedule-driven re-investigation with snapshot diffing (complementary to event-driven)

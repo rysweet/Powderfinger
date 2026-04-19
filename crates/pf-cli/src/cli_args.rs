@@ -184,6 +184,33 @@ pub enum Commands {
         #[arg(long)]
         output: Option<std::path::PathBuf>,
     },
+    /// Continuous validation: re-run investigation on a schedule, snapshot
+    /// results, and produce delta reports (new/resolved/regressions).
+    Watch {
+        /// Azure tenant ID to investigate
+        tenant_id: String,
+        /// Investigation pattern
+        #[arg(short, long, default_value = "pipeline")]
+        pattern: String,
+        /// Azure subscription filter
+        #[arg(short, long)]
+        subscription: Option<String>,
+        /// Interval between runs in seconds
+        #[arg(short, long, default_value_t = 3600)]
+        interval: u64,
+        /// Directory to store validation snapshots
+        #[arg(long, default_value = "./watch-snapshots")]
+        snapshot_dir: String,
+        /// Maximum snapshots to retain (0 = unlimited)
+        #[arg(long, default_value_t = 100)]
+        max_snapshots: usize,
+        /// Run once and exit (useful in CI)
+        #[arg(long)]
+        once: bool,
+        /// Use fabricated sample resources (demo/CI only)
+        #[arg(long)]
+        demo: bool,
+    },
     /// Run the deploy-time shift-left HTTP webhook server (Event Grid → Defender).
     Serve {
         /// Bind address, e.g. 0.0.0.0:8080

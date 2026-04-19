@@ -454,6 +454,55 @@ powderfinger library <SUBCOMMAND>
 
 ---
 
+### watch
+
+Continuous validation loop — re-run investigation on a schedule, snapshot results, and produce delta reports showing new findings, resolved findings, and regressions.
+
+```
+powderfinger watch <TENANT_ID> [OPTIONS]
+```
+
+**Arguments:**
+
+- `TENANT_ID` — Azure tenant ID to investigate
+
+**Options:**
+
+- `-p, --pattern <PATTERN>` — Investigation pattern (default: `pipeline`)
+- `-s, --subscription <ID>` — Azure subscription filter
+- `-i, --interval <SECS>` — Interval between runs in seconds (default: `3600`)
+- `--snapshot-dir <DIR>` — Directory to store validation snapshots (default: `./watch-snapshots`)
+- `--max-snapshots <N>` — Maximum snapshots to retain; 0 = unlimited (default: `100`)
+- `--once` — Run once and exit (useful in CI)
+- `--demo` — Use fabricated sample resources (demo/CI only)
+
+**Behavior:**
+
+1. Runs `powderfinger investigate run <TENANT_ID>` with the configured pattern.
+2. Saves the result as a JSON snapshot in `--snapshot-dir`.
+3. If a previous snapshot exists, diffs the two runs and prints a delta report:
+   - **New findings** — present in current run but not the baseline.
+   - **Resolved findings** — present in baseline but not the current run.
+   - **Regressions** — findings that were previously resolved but reappeared.
+   - **Unchanged** — count of findings present in both runs.
+4. Prunes old snapshots beyond `--max-snapshots`.
+5. Sleeps for `--interval` seconds and repeats (unless `--once`).
+
+**Examples:**
+
+```bash
+# Run continuously every 30 minutes
+powderfinger watch 3cd87a41-... --interval 1800
+
+# Single run for CI gating
+powderfinger watch 3cd87a41-... --once --pattern swarm
+
+# Demo mode (no Azure credentials needed)
+powderfinger watch demo-tenant --demo --once
+```
+
+---
+
 ### explore
 
 Interactive terminal browser for the CWE catalog. Pick a category, drill into specific CWEs, inspect their metadata, and optionally deploy a Terraform template — without leaving the terminal.
