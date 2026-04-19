@@ -181,9 +181,11 @@ fn test_cli_check_program_not_in_allowlist() {
 
 #[test]
 fn test_cli_check_rejects_shell_metacharacters() {
+    let tmp = tempfile::tempdir().unwrap();
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("az list; rm -rf /".into());
-    let mut ctx = ExecutionContext::new("/tmp");
+    let mut ctx = ExecutionContext::new(tmp.path().to_str().unwrap());
+    ctx.resource_group = Some("mock-rg".into());
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
     assert!(!results[0].passed);
 }
@@ -192,9 +194,13 @@ fn test_cli_check_rejects_shell_metacharacters() {
 fn test_cli_check_runs_safe_succeeding_command() {
     // `test -d /tmp` is allowlisted, has no metacharacters, and exits 0
     // → exercises the success branch (Ok(o) if o.status.success()).
+    // Pre-set resource_group to skip detect_resource_group() which runs
+    // real terraform and races with parallel tests.
+    let tmp = tempfile::tempdir().unwrap();
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("test -d /tmp".into());
-    let mut ctx = ExecutionContext::new("/tmp");
+    let mut ctx = ExecutionContext::new(tmp.path().to_str().unwrap());
+    ctx.resource_group = Some("mock-rg".into());
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
     assert!(results[0].passed, "expected success: {:?}", results[0]);
     assert!(results[0].actual_behavior.contains("Command succeeded"));
@@ -204,9 +210,11 @@ fn test_cli_check_runs_safe_succeeding_command() {
 fn test_cli_check_runs_safe_failing_command() {
     // `test -d /no/such/path/exists` returns non-zero → exercises the
     // Ok(o) (status not success) branch.
+    let tmp = tempfile::tempdir().unwrap();
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("test -d /no/such/path/exists/here".into());
-    let mut ctx = ExecutionContext::new("/tmp");
+    let mut ctx = ExecutionContext::new(tmp.path().to_str().unwrap());
+    ctx.resource_group = Some("mock-rg".into());
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
     assert!(!results[0].passed);
     assert!(results[0].actual_behavior.contains("Command failed"));
@@ -216,8 +224,10 @@ fn test_cli_check_runs_safe_failing_command() {
 
 #[test]
 fn test_execute_custom_no_script() {
+    let tmp = tempfile::tempdir().unwrap();
     let p = probe(ProbeKind::CustomScript);
-    let mut ctx = ExecutionContext::new("/tmp");
+    let mut ctx = ExecutionContext::new(tmp.path().to_str().unwrap());
+    ctx.resource_group = Some("mock-rg".into());
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
     assert!(!results[0].passed);
     assert!(results[0].actual_behavior.contains("no script"));
@@ -225,9 +235,11 @@ fn test_execute_custom_no_script() {
 
 #[test]
 fn test_execute_custom_with_command_delegates() {
+    let tmp = tempfile::tempdir().unwrap();
     let mut p = probe(ProbeKind::CustomScript);
     p.command = Some("test -d /tmp".into());
-    let mut ctx = ExecutionContext::new("/tmp");
+    let mut ctx = ExecutionContext::new(tmp.path().to_str().unwrap());
+    ctx.resource_group = Some("mock-rg".into());
     let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
     assert!(results[0].passed);
 }

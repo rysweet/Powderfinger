@@ -142,6 +142,11 @@ pub enum Commands {
         #[command(subcommand)]
         action: DashboardAction,
     },
+    /// Reporting tools (interactive SARIF dashboard, etc.)
+    Report {
+        #[command(subcommand)]
+        action: ReportAction,
+    },
     /// Interactive CWE browser: pick a category, inspect CWEs, and deploy
     Explore,
     /// CWE coverage report across catalog, terrain, scanner, and agents

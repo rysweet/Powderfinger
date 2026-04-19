@@ -45,6 +45,10 @@ powderfinger investigate run <tenant-id> --pattern pipeline
 # Fast parallel scan with all agents
 powderfinger investigate run <tenant-id> --pattern swarm -o ./results
 
+# Generate an interactive HTML dashboard from SARIF findings
+powderfinger investigate run <tenant-id> --format sarif -O findings.sarif
+powderfinger report dashboard findings.sarif -o report.html --open
+
 # Score investigation quality
 powderfinger gym level 13    # Did we find the weaknesses?
 ```

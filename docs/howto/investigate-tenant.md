@@ -67,6 +67,17 @@ Each finding includes:
 - Evidence description
 - Remediation recommendation
 
+## Generate a Visual Dashboard
+
+After producing SARIF output, generate an interactive HTML dashboard for sharing with stakeholders:
+
+```bash
+powderfinger investigate run <tenant-id> --format sarif -O findings.sarif
+powderfinger report dashboard findings.sarif -o report.html --open
+```
+
+The dashboard includes severity cards, a doughnut chart, a filterable findings table with CWE drill-down, and a resource-type heatmap. See the [CLI reference](../reference/cli.md#report-dashboard) for all options.
+
 ## Static Scanner
 
 The investigation system includes a built-in static scanner with **80 CWE-specific rules** across **14 resource domains**. No LLM access required — all checks are property-based.

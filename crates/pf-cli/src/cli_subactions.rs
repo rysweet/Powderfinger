@@ -301,6 +301,21 @@ pub enum DashboardAction {
 }
 
 #[derive(Subcommand)]
+pub enum ReportAction {
+    /// Generate an interactive HTML dashboard from a SARIF findings file.
+    Dashboard {
+        /// Path to a SARIF 2.1.0 JSON file (e.g., findings.sarif).
+        sarif: std::path::PathBuf,
+        /// Output HTML file path (default: dashboard.html).
+        #[arg(short, long, default_value = "dashboard.html")]
+        output: std::path::PathBuf,
+        /// Open the generated file in the default browser.
+        #[arg(long)]
+        open: bool,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum ScannerAction {
     /// Compute per-rule precision / recall / F1 against the OWASP Benchmark corpus.
     Metrics {

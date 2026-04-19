@@ -176,3 +176,4 @@ Command-line interface (binary crate).
 - OTEL endpoint flag
 - Recipe runner integration
 - Investigation and improvement commands
+- `report dashboard` — Interactive HTML dashboard generator from SARIF findings

@@ -40,6 +40,8 @@ mod remediate_propose_cmd;
 #[cfg(test)]
 mod remediate_propose_cmd_tests;
 mod remediate_stats_cmd;
+mod report_cmd;
+mod report_dashboard;
 mod rule_cmd;
 mod scan_plan_cmd;
 mod scan_plan_format;
@@ -263,6 +265,13 @@ scenario packs; pass them via `powderfinger scenario run \"<description>\"`."
             DashboardAction::Up => dashboard_cmd::up()?,
             DashboardAction::Down => dashboard_cmd::down()?,
             DashboardAction::Status => dashboard_cmd::status()?,
+        },
+        Commands::Report { action } => match action {
+            ReportAction::Dashboard {
+                sarif,
+                output,
+                open,
+            } => report_cmd::dashboard(&sarif, &output, open)?,
         },
         Commands::Explore => explore_cmd::explore()?,
         Commands::CweCoverage { format } => coverage_cmd::run(&format)?,

@@ -356,6 +356,52 @@ powderfinger validate [DIR] [OPTIONS]
 
 ---
 
+### report
+
+Reporting tools for SARIF findings.
+
+```
+powderfinger report <SUBCOMMAND>
+```
+
+**Subcommands:**
+
+| Subcommand | Description |
+|------------|-------------|
+| `dashboard <SARIF>` | Generate an interactive HTML dashboard from a SARIF file |
+
+#### report dashboard
+
+Generate a self-contained HTML dashboard from a SARIF 2.1.0 findings file.
+The output is a single HTML page with embedded JavaScript that includes:
+
+- Severity summary cards (error / warning / note counts)
+- Doughnut chart of severity distribution (Chart.js)
+- Filterable, sortable findings table with CWE drill-down
+- Resource-type heatmap bar chart
+
+```
+powderfinger report dashboard <SARIF> [OPTIONS]
+```
+
+**Arguments:**
+
+- `SARIF` — Path to a SARIF 2.1.0 JSON file (e.g., `findings.sarif`)
+
+**Options:**
+
+- `-o, --output <FILE>` — Output HTML file path (default: `dashboard.html`)
+- `--open` — Open the generated file in the default browser
+
+**Example:**
+
+```
+powderfinger investigate run <TENANT_ID> --format sarif -O findings.sarif
+powderfinger report dashboard findings.sarif -o report.html --open
+```
+
+---
+
 ### dashboard
 
 OTEL observability dashboard management.
