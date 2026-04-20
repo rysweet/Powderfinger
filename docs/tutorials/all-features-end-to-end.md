@@ -28,6 +28,25 @@ You'll need:
 - Azure CLI with reader access to the target subscription
 - `terraform` 1.6+ (only for the shift-left section)
 
+## Visual Overview
+
+The following diagrams illustrate three key Powderfinger outputs referenced
+throughout this tutorial.
+
+### SARIF Dashboard
+
+![SARIF Dashboard](sarif-dashboard.svg)
+
+### Attack-Path Graph (Mermaid rendering)
+
+![Attack-Path Mermaid](attack-path-mermaid.svg)
+
+### CWE Coverage Matrix
+
+![Coverage Matrix](coverage-matrix.svg)
+
+---
+
 ## 1. Inspect coverage — what does Powderfinger know?
 
 The catalog spans 959 CWEs; 223 of them have terraform terrain templates, 230
@@ -314,15 +333,23 @@ $PF remediate run --run-dir runs/inv1 # apply known fixes and re-scan to verify
 
 ## 13. AWS skeleton (multi-cloud preview)
 
+> **PREVIEW: not yet validated end-to-end.** The `--cloud aws --demo` path
+> exercises enumeration, scanning, and killchain correlation against synthetic
+> AWS resources. Production AWS tenants have not been validated in CI.
+
 Investigation supports `--cloud aws` end-to-end (enumeration, scanning,
 killchain correlation) for AWS terrain. Scenario packs and remediation
 templates are still Azure-first; AWS coverage is expanding cycle-by-cycle.
 
 ```bash
-$PF investigate run <aws-account-id> --cloud aws --output-dir runs/aws1
+$PF investigate run <aws-account-id> --cloud aws --demo --output-dir runs/aws1
 ```
 
 ## 14. OTel observability dashboard
+
+> **PREVIEW: not yet validated end-to-end.** The `powderfinger dashboard up`
+> and `powderfinger dashboard down` commands require a Docker Compose stack
+> that has not been validated in CI. Use at your own discretion.
 
 Every command emits OpenTelemetry traces. Spin up a local Grafana + Tempo +
 Prometheus stack with one command:

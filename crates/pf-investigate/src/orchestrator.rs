@@ -27,6 +27,35 @@ use pf_types::weakness::Severity;
 use pf_workflow::{WorkflowResult, WorkflowStatus, engine};
 use std::sync::Arc;
 
+/// Resolve the agents directory by searching standard locations.
+///
+/// Order: explicit config value → `./agents` → repo-root `agents/` →
+/// fallback to `"agents"` (relative to cwd).
+pub fn resolve_agents_dir(configured: &str) -> String {
+    let p = std::path::Path::new(configured);
+    // Absolute paths are returned as-is — the caller decides whether to fail.
+    if p.is_absolute() {
+        return configured.to_string();
+    }
+    if p.is_dir() {
+        return configured.to_string();
+    }
+    // Try repo-root `agents/` via CARGO_MANIFEST_DIR or common ancestor
+    if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
+        let repo_agents = std::path::Path::new(&manifest)
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|root| root.join("agents"));
+        if let Some(dir) = repo_agents
+            && dir.is_dir()
+        {
+            return dir.to_string_lossy().into_owned();
+        }
+    }
+    // Fallback: return as-is and let caller handle the error
+    configured.to_string()
+}
+
 /// Run an investigation against a tenant.
 pub async fn run_investigation(
     config: &InvestigationConfig,
@@ -36,7 +65,8 @@ pub async fn run_investigation(
     let start = std::time::Instant::now();
 
     // 1. Load agent cards
-    let agents_path = std::path::Path::new(&config.agents_dir);
+    let resolved = resolve_agents_dir(&config.agents_dir);
+    let agents_path = std::path::Path::new(&resolved);
     let cards =
         AgentCard::load_all(agents_path).map_err(|e| format!("Failed to load agents: {e}"))?;
 
