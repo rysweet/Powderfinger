@@ -187,70 +187,13 @@ pub fn report_to_json(report: &InvestigationReport) -> String {
 }
 
 /// Generate SARIF 2.1.0 output for integration with security dashboards.
+///
+/// Delegates to the canonical [`crate::report_formats::to_sarif_string`]
+/// implementation which produces unified output including `rule.name`,
+/// `fullDescription`, `defaultConfiguration`, `result.properties` with
+/// MITRE ATT&CK techniques and compliance mappings (CIS Azure, NIST 800-53).
 pub fn report_to_sarif(report: &InvestigationReport) -> String {
-    let rules: Vec<serde_json::Value> = report
-        .by_cwe
-        .iter()
-        .map(|g| {
-            serde_json::json!({
-                "id": g.cwe_id,
-                "shortDescription": { "text": g.title },
-                "helpUri": format!("https://cwe.mitre.org/data/definitions/{}.html",
-                    g.cwe_id.strip_prefix("CWE-").unwrap_or(&g.cwe_id)),
-                "properties": { "severity": format!("{:?}", g.severity) }
-            })
-        })
-        .collect();
-
-    let results: Vec<serde_json::Value> = report
-        .findings
-        .iter()
-        .map(|f| {
-            serde_json::json!({
-                "ruleId": f.cwe_id,
-                "level": sarif_level(&f.severity),
-                "message": { "text": format!("{}: {}", f.title, f.evidence) },
-                "locations": [{
-                    "physicalLocation": {
-                        "artifactLocation": {
-                            "uri": f.resource_id,
-                            "uriBaseId": "AZURE"
-                        }
-                    }
-                }],
-                "properties": {
-                    "severity": format!("{:?}", f.severity).to_lowercase(),
-                    "resourceType": f.resource_type,
-                    "confidence": f.confidence
-                }
-            })
-        })
-        .collect();
-
-    let sarif = serde_json::json!({
-        "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
-        "version": "2.1.0",
-        "runs": [{
-            "tool": {
-                "driver": {
-                    "name": "Powderfinger",
-                    "version": env!("CARGO_PKG_VERSION"),
-                    "rules": rules
-                }
-            },
-            "results": results
-        }]
-    });
-
-    serde_json::to_string_pretty(&sarif).unwrap_or_else(|_| "{}".into())
-}
-
-fn sarif_level(severity: &Severity) -> &'static str {
-    match severity {
-        Severity::Critical | Severity::High => "error",
-        Severity::Medium => "warning",
-        Severity::Low => "note",
-    }
+    crate::report_formats::to_sarif_string(&report.findings)
 }
 
 #[cfg(test)]

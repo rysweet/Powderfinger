@@ -173,11 +173,23 @@ fn test_sarif_output() {
     let report = generate_report(&make_summary(), &result);
     let sarif = report_to_sarif(&report);
     assert!(sarif.contains("\"version\": \"2.1.0\""));
-    assert!(sarif.contains("Powderfinger"));
+    assert!(sarif.contains("powderfinger"));
     assert!(sarif.contains("CWE-284"));
     assert!(sarif.contains("\"level\": \"error\""));
     assert!(sarif.contains("\"level\": \"warning\""));
     assert!(sarif.contains("\"level\": \"note\""));
+    // Verify canonical fields are present
+    let parsed: serde_json::Value = serde_json::from_str(&sarif).unwrap();
+    let rule = &parsed["runs"][0]["tool"]["driver"]["rules"][0];
+    assert!(rule["name"].is_string(), "rule.name must be present");
+    assert!(
+        rule["fullDescription"].is_object(),
+        "rule.fullDescription must be present"
+    );
+    assert!(
+        rule["defaultConfiguration"].is_object(),
+        "rule.defaultConfiguration must be present"
+    );
 }
 
 #[test]
