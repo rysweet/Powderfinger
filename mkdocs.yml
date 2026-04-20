@@ -39,6 +39,7 @@ nav:
   - Tutorials:
     - Getting Started: tutorials/getting-started.md
     - End-to-End Walkthrough: tutorials/walkthrough.md
+    - All Features End-to-End: tutorials/all-features-end-to-end.md
     - Runtime Threat Detection: tutorials/runtime-threats.md
     - Attack Paths & Choke Points: tutorials/attack-paths-choke-points.md
     - Self-Improvement: tutorials/self-improvement.md

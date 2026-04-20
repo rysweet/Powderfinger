@@ -219,6 +219,7 @@ pub fn report_to_sarif(report: &InvestigationReport) -> String {
                     }
                 }],
                 "properties": {
+                    "severity": format!("{:?}", f.severity).to_lowercase(),
                     "resourceType": f.resource_type,
                     "confidence": f.confidence
                 }

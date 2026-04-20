@@ -56,8 +56,9 @@ pub struct SarifDriver {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SarifRule {
     pub id: String,
+    #[serde(default)]
     pub name: String,
-    #[serde(rename = "shortDescription")]
+    #[serde(rename = "shortDescription", default)]
     pub short_description: SarifMessage,
     #[serde(rename = "fullDescription", skip_serializing_if = "Option::is_none")]
     pub full_description: Option<SarifMessage>,
@@ -65,7 +66,7 @@ pub struct SarifRule {
     pub help_uri: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub help: Option<SarifHelp>,
-    #[serde(rename = "defaultConfiguration")]
+    #[serde(rename = "defaultConfiguration", default)]
     pub default_configuration: SarifRuleConfig,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub properties: Option<SarifRuleProperties>,
@@ -86,13 +87,18 @@ pub struct SarifHelp {
 pub struct SarifRuleProperties {
     #[serde(rename = "security-severity", skip_serializing_if = "Option::is_none")]
     pub security_severity: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub tags: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SarifRuleConfig {
+    #[serde(default = "default_rule_level")]
     pub level: String,
+}
+
+fn default_rule_level() -> String {
+    "warning".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,7 +112,7 @@ pub struct SarifResult {
     pub properties: Option<SarifResultProperties>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SarifMessage {
     pub text: String,
 }
