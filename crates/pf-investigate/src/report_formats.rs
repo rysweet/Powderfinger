@@ -1,9 +1,18 @@
 //! Output format converters for findings — SARIF 2.1.0.
 //!
-//! Implements typed SARIF 2.1.0 structs (no external SARIF dependency).
+//! Canonical SARIF generation for the entire crate. Both [`crate::report::report_to_sarif`]
+//! and direct callers delegate here so there is a single code path for SARIF output.
+//!
+//! Each rule includes `name`, `fullDescription`, `defaultConfiguration`, `help`
+//! (with markdown remediation), and `properties` with a `security-severity` score
+//! and tags derived from CWE category, MITRE ATT&CK techniques, and compliance
+//! mappings (CIS Azure, NIST 800-53, SOC 2).
+//!
 //! Each result carries `properties.attack = { techniques, tactics }` populated
-//! via `crate::attack::attack_for_cwe` so downstream consumers (GitHub Code
-//! Scanning dashboards, custom viewers) can pivot findings by ATT&CK tactic.
+//! via [`crate::attack::attack_for_cwe`], plus `properties.compliance` with the
+//! finding's compliance mappings, so downstream consumers (GitHub Code Scanning
+//! dashboards, custom viewers) can pivot findings by ATT&CK tactic or compliance
+//! control.
 //!
 //! The HTML renderer lives in [`crate::report_formats_html`] — both files are
 //! kept under the 400 LOC module budget.
