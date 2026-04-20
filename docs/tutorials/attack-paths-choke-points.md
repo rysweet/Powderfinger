@@ -138,6 +138,14 @@ powderfinger report attack-paths \
 
 This models: broken auth → info leak → access control failure → weak credentials → privilege escalation → missing encryption. The graph reveals which steps are most exploitable and where defenses should focus.
 
+## Deeper dive
+
+- [All Features End-to-End](all-features-end-to-end.md) — every CLI command in one tutorial
+- [Walkthrough](walkthrough.md) — narrative demo for screen-recording
+- [Runtime Threats](runtime-threats.md) — Activity-Log + Sign-in-Log threat hunting
+- [Self-Improvement](self-improvement.md) — gym climbing in depth
+- [Getting Started](getting-started.md) — quick-start guide
+
 ## Next Steps
 
 - [Concept: Attack Path Graph](../concepts/attack-path-graph.md) — data model and scoring algorithm

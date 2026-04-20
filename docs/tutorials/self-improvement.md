@@ -89,6 +89,14 @@ Each level reports three metrics:
 
 A `✓` means the level's primary threshold was met. The F1/Phase/Conn scores show detail.
 
+## Deeper dive
+
+- [All Features End-to-End](all-features-end-to-end.md) — every CLI command in one tutorial
+- [Walkthrough](walkthrough.md) — narrative demo for screen-recording
+- [Attack Paths & Choke Points](attack-paths-choke-points.md) — choke-point analysis deep-dive
+- [Runtime Threats](runtime-threats.md) — Activity-Log + Sign-in-Log threat hunting
+- [Getting Started](getting-started.md) — quick-start guide
+
 ## Next Steps
 
 - [Set up OTEL observability](../howto/setup-otel.md) for detailed tracing

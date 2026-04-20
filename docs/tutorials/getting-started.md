@@ -114,6 +114,14 @@ powderfinger scenario "SQL injection to privilege escalation" \
 
 The scenario resolver maps 96 concept keywords to CWE combinations automatically.
 
+## Deeper dive
+
+- [All Features End-to-End](all-features-end-to-end.md) — every CLI command in one tutorial
+- [Walkthrough](walkthrough.md) — narrative demo for screen-recording
+- [Attack Paths & Choke Points](attack-paths-choke-points.md) — choke-point analysis deep-dive
+- [Runtime Threats](runtime-threats.md) — Activity-Log + Sign-in-Log threat hunting
+- [Self-Improvement](self-improvement.md) — gym climbing in depth
+
 ## Next Steps
 
 - [Generate a custom killchain](../howto/generate-killchain.md) for your specific CWEs
