@@ -100,6 +100,9 @@ See [Shift-Left at PR Time](howto/shift-left-pr-time.md) and
 | [Reference](reference/cli.md) | Complete CLI and API reference |
 | [Concepts](concepts/architecture.md) | Understanding the system design |
 
+**New here?** Start with [Getting Started](tutorials/getting-started.md), then take the
+[All Features End-to-End tour](tutorials/all-features-end-to-end.md) for a runnable demo of every major capability.
+
 ## Architecture at a Glance
 
 ```mermaid
