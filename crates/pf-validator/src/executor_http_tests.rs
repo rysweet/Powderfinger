@@ -9,7 +9,7 @@
 
 use crate::executor::ExecutionContext;
 use crate::probes::{Probe, ProbeKind};
-use crate::test_mocks::{push_tf, reset};
+use crate::test_mocks::{ENV_LOCK, push_tf, reset};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
@@ -80,6 +80,7 @@ fn write_state(dir: &Path, port: u16) {
 
 #[test]
 fn http_probe_pass_with_body_match() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     let port = spawn_http_server("200 OK", "hello-evidence-token");
     let dir = tempdir().expect("tempdir");
     write_state(dir.path(), port);
@@ -96,6 +97,7 @@ fn http_probe_pass_with_body_match() {
 
 #[test]
 fn http_probe_fail_when_body_missing() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     let port = spawn_http_server("200 OK", "nothing-useful");
     let dir = tempdir().expect("tempdir");
     write_state(dir.path(), port);
@@ -110,6 +112,7 @@ fn http_probe_fail_when_body_missing() {
 
 #[test]
 fn http_probe_pass_when_no_expected() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     let port = spawn_http_server("200 OK", "anything");
     let dir = tempdir().expect("tempdir");
     write_state(dir.path(), port);
@@ -123,6 +126,7 @@ fn http_probe_pass_when_no_expected() {
 
 #[test]
 fn http_probe_fail_on_5xx() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     let port = spawn_http_server("500 Internal Server Error", "boom");
     let dir = tempdir().expect("tempdir");
     write_state(dir.path(), port);
@@ -170,6 +174,7 @@ fn spawn_http_server_accepts_multiple_connections() {
 /// the symptom users saw before the fix.
 #[test]
 fn regression_issue_203_no_url_returns_unresolved() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     reset();
     push_tf(None); // resource_group_name → None
     push_tf(None); // webapp_url → None
@@ -190,6 +195,7 @@ fn regression_issue_203_no_url_returns_unresolved() {
 /// (5xx response served unboundedly) and asserts it finishes promptly.
 #[test]
 fn http_probe_5xx_completes_within_timeout() {
+    let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
     let port = spawn_http_server("500 Internal Server Error", "err");
     let dir = tempdir().expect("tempdir");
     write_state(dir.path(), port);

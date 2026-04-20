@@ -78,7 +78,12 @@ fn run_terraform_validate(entry: &CatalogEntry) -> TerraformBinaryResult {
     let mut init_cmd = Command::new("terraform");
     init_cmd
         .args(["init", "-backend=false", "-no-color"])
-        .current_dir(dir.path());
+        .current_dir(dir.path())
+        // Isolate the provider cache per invocation to prevent race conditions
+        // when multiple terraform init processes run concurrently (e.g. during
+        // `cargo test --workspace`). Without this, concurrent inits corrupt the
+        // shared ~/.terraform.d/providers/ directory.
+        .env("TF_PLUGIN_CACHE_DIR", dir.path().join(".tf-cache"));
     let init = output_with_timeout(init_cmd, TF_INIT_TIMEOUT);
 
     let init_ok = match init {
@@ -210,10 +215,16 @@ pub(crate) fn run_heuristic_terraform_check(entry: &CatalogEntry) -> ViewpointRe
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_mocks::ENV_LOCK;
     use pf_catalog::flashcard_gen;
 
     #[test]
     fn test_terraform_check_runs_without_panic() {
+        // Acquire ENV_LOCK because run_terraform_check spawns a real
+        // `terraform` binary found via PATH. Without this lock, concurrent
+        // tests that replace PATH (exploit_executor::load_tests) cause
+        // this test to find a fake terraform script and fail.
+        let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
         let entry = flashcard_gen::generate_flashcard("CWE-532").unwrap();
         let result = run_terraform_check(&entry);
         assert!(!result.viewpoint.is_empty());

@@ -57,6 +57,20 @@ mod test_impl {
 #[cfg(test)]
 pub(crate) use test_impl::{pop_az, pop_tf, push_az, push_tf, reset};
 
+/// Process-wide lock that serializes tests which modify PATH against tests
+/// that merely depend on a stable PATH.
+///
+/// Uses `RwLock` so that tests which only *read* PATH (spawn binaries found
+/// via PATH) can run concurrently with each other, while tests that *write*
+/// PATH (`exploit_executor::load_tests::*` via `PathGuard`) hold an
+/// exclusive write lock.
+///
+/// - **Write-lock** (`ENV_LOCK.write()`): tests that modify PATH
+/// - **Read-lock** (`ENV_LOCK.read()`): tests that spawn `curl`, `terraform`,
+///   `az`, etc. and need PATH to remain stable
+#[cfg(test)]
+pub(crate) static ENV_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 #[cfg(test)]
 mod self_tests {
     use super::*;
