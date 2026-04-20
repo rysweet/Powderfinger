@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="abg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#16213e"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#66b3ff"/>
+    </marker>
+  </defs>
+  <rect width="800" height="420" fill="url(#abg)" rx="8"/>
+  <text x="400" y="32" text-anchor="middle" fill="#e0e0e0" font-size="16" font-weight="bold">Attack Path: Nationfirst Killchain (CWE-522 → CWE-287 → CWE-269 → CWE-552)</text>
+  <text x="400" y="52" text-anchor="middle" fill="#888" font-size="12">Overall risk score: 4.1/10.0 — 4 nodes, 3 edges</text>
+
+  <!-- Node 1: CWE-522 -->
+  <circle cx="120" cy="200" r="55" fill="#b33939" stroke="#ff4d4d" stroke-width="2"/>
+  <text x="120" y="192" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">CWE-522</text>
+  <text x="120" y="208" text-anchor="middle" fill="#fdd" font-size="9">Insufficiently</text>
+  <text x="120" y="220" text-anchor="middle" fill="#fdd" font-size="9">Protected Creds</text>
+  <text x="120" y="270" text-anchor="middle" fill="#ff9933" font-size="10">score=5.0</text>
+  <text x="120" y="284" text-anchor="middle" fill="#aaa" font-size="9">CredentialAccess</text>
+
+  <!-- Edge 1→2 -->
+  <line x1="178" y1="200" x2="262" y2="200" stroke="#66b3ff" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="220" y="190" text-anchor="middle" fill="#66b3ff" font-size="9">credential theft</text>
+
+  <!-- Node 2: CWE-287 -->
+  <circle cx="330" cy="200" r="55" fill="#cc6600" stroke="#ff9933" stroke-width="2"/>
+  <text x="330" y="192" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">CWE-287</text>
+  <text x="330" y="208" text-anchor="middle" fill="#ffe0b3" font-size="9">Improper</text>
+  <text x="330" y="220" text-anchor="middle" fill="#ffe0b3" font-size="9">Authentication</text>
+  <text x="330" y="270" text-anchor="middle" fill="#ff9933" font-size="10">score=4.4</text>
+  <text x="330" y="284" text-anchor="middle" fill="#aaa" font-size="9">InitialAccess</text>
+
+  <!-- Edge 2→3 -->
+  <line x1="388" y1="200" x2="472" y2="200" stroke="#66b3ff" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="430" y="190" text-anchor="middle" fill="#66b3ff" font-size="9">auth bypass</text>
+
+  <!-- Node 3: CWE-269 -->
+  <circle cx="540" cy="200" r="55" fill="#cc6600" stroke="#ff9933" stroke-width="2"/>
+  <text x="540" y="192" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">CWE-269</text>
+  <text x="540" y="208" text-anchor="middle" fill="#ffe0b3" font-size="9">Improper Privilege</text>
+  <text x="540" y="220" text-anchor="middle" fill="#ffe0b3" font-size="9">Management</text>
+  <text x="540" y="270" text-anchor="middle" fill="#ff9933" font-size="10">score=3.8</text>
+  <text x="540" y="284" text-anchor="middle" fill="#aaa" font-size="9">PrivilegeEscalation</text>
+
+  <!-- Edge 3→4 -->
+  <line x1="598" y1="200" x2="682" y2="200" stroke="#66b3ff" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="640" y="190" text-anchor="middle" fill="#66b3ff" font-size="9">escalation</text>
+
+  <!-- Node 4: CWE-552 -->
+  <circle cx="750" cy="200" r="45" fill="#336699" stroke="#66b3ff" stroke-width="2"/>
+  <text x="750" y="192" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">CWE-552</text>
+  <text x="750" y="208" text-anchor="middle" fill="#cce0ff" font-size="9">Files Accessible</text>
+  <text x="750" y="220" text-anchor="middle" fill="#cce0ff" font-size="9">to External</text>
+  <text x="750" y="260" text-anchor="middle" fill="#66b3ff" font-size="10">score=3.1</text>
+  <text x="750" y="274" text-anchor="middle" fill="#aaa" font-size="9">Exfiltration</text>
+
+  <!-- Legend -->
+  <rect x="30" y="340" width="740" height="60" rx="4" fill="#0f3460" stroke="#1a508b" stroke-width="1"/>
+  <text x="50" y="362" fill="#aaa" font-size="11">Critical path (by exploitability):</text>
+  <text x="50" y="382" fill="#e0e0e0" font-size="10">1. Insufficiently Protected Credentials [5.0] → 2. Improper Authentication [4.4] → 3. Improper Privilege Mgmt [3.8] → 4. Files/Dirs Accessible [3.1]</text>
+</svg>

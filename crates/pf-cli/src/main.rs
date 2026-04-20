@@ -1,6 +1,15 @@
 use anyhow::Result;
 use clap::Parser;
 
+// Reset SIGPIPE to default so piped output (e.g. `powderfinger | head`)
+// terminates cleanly instead of panicking with "Broken pipe".
+#[cfg(unix)]
+fn reset_sigpipe() {
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
 mod attack_path_cmd;
 mod aws_cmd;
 mod azure_cmd;
@@ -65,6 +74,9 @@ use cli_args::*;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[cfg(unix)]
+    reset_sigpipe();
+
     let cli = Cli::parse();
 
     let _otel_guard = if let Some(ref endpoint) = cli.otel_endpoint {

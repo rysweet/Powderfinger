@@ -1795,6 +1795,7 @@ dependencies = [
  "dialoguer",
  "hex",
  "jsonschema",
+ "libc",
  "pf-agent",
  "pf-aws",
  "pf-catalog",
