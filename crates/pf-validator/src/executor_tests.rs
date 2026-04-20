@@ -13,6 +13,7 @@
 
 use super::*;
 use crate::probes::{Probe, ProbeKind};
+use crate::test_mocks::{push_az, push_tf, reset};
 
 /// A path guaranteed not to exist on the filesystem. Using a nonexistent
 /// `current_dir` makes `Command::spawn` fail immediately with NotFound,
@@ -55,8 +56,10 @@ fn test_detect_resource_group_uses_cache() {
 
 #[test]
 fn test_detect_resource_group_missing_state() {
-    // Empty temp dir → terraform output / state list both fail → None.
-    // nonexistent dir → terraform spawn fails fast
+    reset();
+    push_tf(None); // tf_output → None, avoids spawning real terraform
+    // detect_rg_from_state still calls real terraform with NO_DIR which fails
+    // fast (ENOENT on spawn), so no mock needed for that path.
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
     assert!(ctx.detect_resource_group().is_none());
     assert!(ctx.resource_group.is_none());
@@ -66,6 +69,7 @@ fn test_detect_resource_group_missing_state() {
 
 #[test]
 fn test_execute_probes_empty() {
+    reset();
     let mut ctx = ExecutionContext::new("/tmp");
     let results = execute_probes(&[], &mut ctx);
     assert!(results.is_empty());
@@ -73,10 +77,15 @@ fn test_execute_probes_empty() {
 
 #[test]
 fn test_execute_probes_dispatches_each_kind() {
+    reset();
+    // Mock TF responses to prevent spawning real terraform processes under
+    // high parallelism. detect_resource_group pops #1, resolve_webapp_url
+    // (HttpProbe) pops #2.
+    push_tf(None); // detect_resource_group → None
+    push_tf(None); // resolve_webapp_url → None
     // No resource group → the Azure-bound handlers all early-return fail,
     // exercising every branch of `execute_one`'s match without any az
     // round-trip. The HTTP probe also fails fast (no URL resolvable).
-    // nonexistent dir → terraform spawn fails fast
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
 
     let probes = vec![
@@ -99,8 +108,10 @@ fn test_execute_probes_dispatches_each_kind() {
 
 #[test]
 fn test_execute_http_probe_no_url() {
+    reset();
+    push_tf(None); // detect_resource_group → None
+    push_tf(None); // resolve_webapp_url → None
     // Empty chain_dir + no rg → resolve_webapp_url returns None.
-    // nonexistent dir → terraform spawn fails fast
     let ctx = ExecutionContext::new(NO_DIR.to_string());
     let p = probe(ProbeKind::HttpProbe);
     let mut probes_ctx = ctx.clone();
@@ -117,28 +128,27 @@ fn test_execute_http_probe_no_url() {
 
 #[test]
 fn test_azure_query_routing_targets() {
-    // Routes through every match arm in execute_azure_query; az is
-    // unauthenticated against the fake rg so each call fails quickly
-    // and the checker returns ProbeResult::fail. We only assert the
-    // dispatch happened (got *some* fail result back).
-    // nonexistent dir → terraform spawn fails fast
+    reset();
+    // Routes through every match arm in execute_azure_query. Uses mock AZ
+    // responses to avoid spawning real `az` processes (which have 60s timeouts
+    // and cause resource exhaustion under high parallelism).
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
     ctx.resource_group = Some("pf-validator-test-nonexistent-rg".into());
 
-    for target in [
-        "key_vault_access_policies",
-        "diagnostic_settings",
-        "my_keyvault_thing",
-        "the_webapp_target",
-        "something_else_entirely",
+    for (target, mock_count) in [
+        ("key_vault_access_policies", 1), // check_keyvault_access: 1 az call
+        ("diagnostic_settings", 2),       // check_diagnostic_settings: 2 az calls (webapp + diag)
+        ("my_keyvault_thing", 1),         // check_keyvault_exists: 1 az call
+        ("the_webapp_target", 1),         // check_webapp_exists: 1 az call
+        ("something_else_entirely", 1),   // check_resource_group_resources: 1 az call
     ] {
+        for _ in 0..mock_count {
+            push_az(None);
+        }
         let mut p = probe(ProbeKind::AzureSdkQuery);
         p.target = target.into();
         let results = execute_probes(std::slice::from_ref(&p), &mut ctx);
         assert_eq!(results.len(), 1);
-        // Must complete (not panic). Result is allowed to pass or fail
-        // depending on whether `az` is logged in; we only assert the
-        // dispatch path executed and produced a result for our probe.
         assert_eq!(results[0].cwe_id, "CWE-000");
     }
 }
@@ -147,6 +157,8 @@ fn test_azure_query_routing_targets() {
 
 #[test]
 fn test_cli_check_no_command() {
+    reset();
+    push_tf(None); // detect_resource_group → avoid real terraform
     let p = probe(ProbeKind::CliCheck);
     let ctx = ExecutionContext::new("/tmp");
     let mut probes_ctx = ctx.clone();
@@ -157,6 +169,8 @@ fn test_cli_check_no_command() {
 
 #[test]
 fn test_cli_check_empty_command() {
+    reset();
+    push_tf(None); // detect_resource_group → avoid real terraform
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("   ".into());
     let mut ctx = ExecutionContext::new("/tmp");
@@ -167,6 +181,8 @@ fn test_cli_check_empty_command() {
 
 #[test]
 fn test_cli_check_program_not_in_allowlist() {
+    reset();
+    push_tf(None); // detect_resource_group → avoid real terraform
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("python3 --version".into());
     let mut ctx = ExecutionContext::new("/tmp");
@@ -181,6 +197,7 @@ fn test_cli_check_program_not_in_allowlist() {
 
 #[test]
 fn test_cli_check_rejects_shell_metacharacters() {
+    reset();
     let tmp = tempfile::tempdir().unwrap();
     let mut p = probe(ProbeKind::CliCheck);
     p.command = Some("az list; rm -rf /".into());
@@ -282,27 +299,33 @@ fn test_is_safe_probe_command_allows_safe() {
 
 #[test]
 fn test_tf_output_missing_state_returns_none() {
-    // nonexistent dir → terraform spawn fails fast
+    reset();
+    push_tf(None); // mock tf returning nothing
     assert!(super::tf_output(NO_DIR, "any_key").is_none());
 }
 
 #[test]
 fn test_az_query_failure_returns_none() {
-    // An obviously bad subcommand fails non-zero quickly → None.
+    reset();
+    push_az(None); // mock az returning failure
     assert!(super::az_query(&["this-subcommand-does-not-exist"]).is_none());
 }
 
 #[test]
 fn test_detect_rg_from_state_missing_state() {
+    reset();
+    push_tf(None); // tf_output → None, avoids spawning real terraform
     // detect_rg_from_state is module-private; reach it via the public
     // ExecutionContext::detect_resource_group helper.
-    // nonexistent dir → terraform spawn fails fast
+    // detect_rg_from_state uses NO_DIR → terraform spawn fails fast (ENOENT).
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
     assert!(ctx.detect_resource_group().is_none());
 }
 
 #[test]
 fn test_allowlist_and_safety_rejection() {
+    reset();
+    push_tf(None); // detect_resource_group → avoid real terraform (call 1)
     let mut probe = Probe::new(ProbeKind::CliCheck, "CWE-999", "test", "t", "e");
     probe.command = Some("python3 -c 'import os'".into());
     let r = execute_probes(
@@ -310,6 +333,7 @@ fn test_allowlist_and_safety_rejection() {
         &mut ExecutionContext::new("/tmp"),
     );
     assert!(!r[0].passed && r[0].actual_behavior.contains("not in probe allowlist"));
+    push_tf(None); // detect_resource_group → avoid real terraform (call 2)
     probe.command = Some("az list; rm -rf /".into());
     let r = execute_probes(
         std::slice::from_ref(&probe),
@@ -322,6 +346,8 @@ fn test_allowlist_and_safety_rejection() {
 
 #[test]
 fn test_log_query_routing_with_rg() {
+    reset();
+    push_az(None); // mock az response to avoid spawning real process
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
     ctx.resource_group = Some("pf-validator-test-nonexistent-rg".into());
     let p = probe(ProbeKind::LogQuery);
@@ -332,6 +358,8 @@ fn test_log_query_routing_with_rg() {
 
 #[test]
 fn test_access_control_routing_with_rg() {
+    reset();
+    push_az(None); // mock az response to avoid spawning real process
     let mut ctx = ExecutionContext::new(NO_DIR.to_string());
     ctx.resource_group = Some("pf-validator-test-nonexistent-rg".into());
     let p = probe(ProbeKind::AccessControlTest);
@@ -342,6 +370,8 @@ fn test_access_control_routing_with_rg() {
 
 #[test]
 fn test_cli_check_spawn_failure() {
+    reset();
+    push_tf(None); // detect_resource_group → avoid real terraform
     // `terraform` is allowlisted but the cwd does not exist, so spawn
     // returns Err — exercises the `Err(e)` arm of execute_cli_check.
     let mut p = probe(ProbeKind::CliCheck);

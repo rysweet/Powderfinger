@@ -267,10 +267,16 @@ fn run_catalog_quality(entry: &CatalogEntry) -> ViewpointResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_mocks::ENV_LOCK;
     use pf_catalog::flashcard_gen;
 
     #[test]
     fn test_validate_known_cwe() {
+        // Acquire ENV_LOCK because validate_template → run_terraform_check
+        // spawns a real `terraform` binary found via PATH. Without this lock,
+        // concurrent tests that replace PATH (exploit_executor::load_tests)
+        // cause this test to find a fake terraform script and fail.
+        let _guard = ENV_LOCK.read().unwrap_or_else(|e| e.into_inner());
         let entry = flashcard_gen::generate_flashcard("CWE-532").unwrap();
         let result = validate_template(&entry);
         assert!(result.overall_pass, "issues: {:?}", result.issues);
