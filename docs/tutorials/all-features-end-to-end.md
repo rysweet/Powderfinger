@@ -334,19 +334,205 @@ $PF investigate run "$TENANT" --otel-endpoint http://localhost:4317
 # scanner pass/fail rates, gym climb progress.
 ```
 
+## 15. Analyze a CWE
+
+`analyze` looks up a single CWE by ID or searches the catalog by keyword or
+semantic similarity.
+
+```bash
+# Exact CWE lookup
+$PF analyze CWE-79
+
+# Semantic search across the catalog
+$PF analyze --semantic "sql injection" --top-k 5 --format json
+```
+
+## 16. Compose a killchain
+
+`compose` merges multiple CWEs into one Terraform deployment, resolving shared
+resources and step connections.
+
+```bash
+$PF compose CWE-79 CWE-89 CWE-269
+```
+
+## 17. Interactive explorer
+
+`explore` opens an interactive CWE browser where you pick a category (OWASP
+Top 10, keyword, etc.), inspect individual CWEs, and optionally deploy.
+
+```bash
+$PF explore
+```
+
+## 18. Reference pipelines
+
+`pipeline` builds full reference killchains. `deploy-pipeline` takes the
+output and runs Terraform actions against Azure.
+
+```bash
+# List and generate all reference pipelines
+$PF pipeline all --output-dir ./deploy
+
+# Deploy a specific chain (plan only — no Azure cost)
+$PF deploy-pipeline S1-EX-01 --action plan --output-dir ./deploy
+```
+
+## 19. Shift-left webhook server
+
+`serve` runs an HTTP webhook that integrates with Azure Event Grid to push
+Defender for Cloud assessments in near-real-time.
+
+```bash
+$PF serve --bind 0.0.0.0:8080 --subscription "$SUB" --dry-run
+```
+
+Use `--dry-run` to log assessment payloads without PUT-ing them.
+
+## 20. Rule scaffolding
+
+`rule new` generates skeleton terrain rules, scanner rules, and fixture stubs
+for a CWE that does not yet have coverage.
+
+```bash
+$PF rule new CWE-94 --resource web_app --severity high --dry-run
+```
+
+Drop `--dry-run` to write files. Use `--force` to overwrite existing stubs.
+
+## 21. Scanner metrics
+
+`scanner metrics` computes per-rule precision, recall, and F1 against the
+OWASP Benchmark corpus.
+
+```bash
+$PF scanner metrics --format markdown
+```
+
+## 22. Flashcard generation
+
+`flashcard generate` creates study cards for every supported CWE — useful for
+security training or quick reference.
+
+```bash
+$PF flashcard generate --output ./data/flashcards
+ls ./data/flashcards/   # catalog.json + per-CWE card files
+```
+
+## 23. Killchain library
+
+`library list` shows the pre-built killchain templates that ship with
+Powderfinger.
+
+```bash
+$PF library list
+```
+
+## 24. Template feedback
+
+`feedback` validates template syntax and resource coverage. Run it on the
+entire catalog or a single CWE.
+
+```bash
+$PF feedback            # all templates
+$PF feedback CWE-79     # single CWE
+```
+
 ## What you've now exercised
 
-You've touched the full Powderfinger surface: catalog → scenario → shift-left →
-live investigation → chains → graphs → dashboard → continuous validation →
-event-driven dispatch → detection gym → self-improvement → remediation →
-multi-cloud preview → observability. Each command above ran to completion on
+You've touched the full Powderfinger surface: catalog → analyze → compose →
+explore → scenario → shift-left → live investigation → chains → graphs →
+dashboard → continuous validation → event-driven dispatch → detection gym →
+self-improvement → remediation → multi-cloud preview → observability →
+pipelines → deploy-pipeline → serve → rule scaffolding → scanner metrics →
+flashcards → library → feedback. Each command above ran to completion on
 DefenderATEVET17.
+
+The companion script `examples/tutorials/all-features.sh` exercises every
+offline step automatically; `examples/tutorials/all-features-teardown.sh`
+cleans up afterward.
+
+## Troubleshooting
+
+### 1. `cargo build` fails with missing `openssl-sys`
+
+**Symptoms:** Linker errors referencing `libssl` or `openssl-sys`.
+
+**Fix:** Install the OpenSSL development headers for your platform:
+
+```bash
+# Debian / Ubuntu
+sudo apt-get install -y libssl-dev pkg-config
+
+# Fedora / RHEL
+sudo dnf install -y openssl-devel pkg-config
+
+# macOS
+brew install openssl@3
+export OPENSSL_DIR=$(brew --prefix openssl@3)
+```
+
+### 2. `terraform validate` fails inside a scenario directory
+
+**Symptoms:** `Error: Could not load plugin` or provider version mismatch.
+
+**Fix:** Ensure Terraform >= 1.6 and re-run `terraform init` in the scenario
+directory:
+
+```bash
+terraform --version          # must be >= 1.6
+cd ./owasp/owasp-top10/cwe-287
+rm -rf .terraform .terraform.lock.hcl
+terraform init -backend=false
+terraform validate
+```
+
+### 3. Gym level D11 / D12 fails with "insufficient history"
+
+**Symptoms:** `FAIL — need ≥5 historical runs`.
+
+**Fix:** D11 (regression) and D12 (stability) require prior gym runs to
+compare against. Run D1-D10 at least five times first:
+
+```bash
+for i in $(seq 1 5); do
+  $PF gym all --max 10
+done
+$PF gym level 11
+$PF gym level 12
+```
+
+### 4. `investigate run` exits with "no subscription found"
+
+**Symptoms:** The CLI cannot determine which Azure subscription to use.
+
+**Fix:** Set the subscription explicitly:
+
+```bash
+az login
+az account set --subscription "YOUR_SUBSCRIPTION_NAME_OR_ID"
+$PF investigate run "$TENANT" --subscription "$(az account show --query id -o tsv)" ...
+```
+
+### 5. `scan-plan` reports 0 findings on a known-vulnerable plan
+
+**Symptoms:** `Found 0 finding(s)` when you expected matches.
+
+**Fix:** Verify the plan JSON was produced by `terraform show -json`, not
+`terraform plan -json` (the formats differ). The input must be a *show* JSON:
+
+```bash
+terraform plan -out plan.out
+terraform show -json plan.out > plan.json   # correct
+$PF scan-plan plan.json
+```
 
 ## Where to go next
 
-- `docs/tutorials/walkthrough.md` — narrative demo for screen-recording
-- `docs/tutorials/attack-paths-choke-points.md` — choke-point analysis deep-dive
-- `docs/tutorials/runtime-threats.md` — Activity-Log + Sign-in-Log threat hunting
-- `docs/tutorials/self-improvement.md` — gym climbing in depth
+- [Walkthrough](walkthrough.md) — narrative demo for screen-recording
+- [Attack Paths & Choke Points](attack-paths-choke-points.md) — choke-point analysis deep-dive
+- [Runtime Threats](runtime-threats.md) — Activity-Log + Sign-in-Log threat hunting
+- [Self-Improvement](self-improvement.md) — gym climbing in depth
+- [Getting Started](getting-started.md) — quick-start guide
 - `docs/howto/event-driven-investigation.md` — `investigate watch` config schema
 - `docs/reference/` — full CLI and configuration reference

@@ -403,13 +403,19 @@ powderfinger investigate run $TENANT_ID --require-agentic 80
 This ensures silent agent failures don't go unnoticed. See
 [Agentic Failure Visibility](../concepts/agentic-failure-visibility.md).
 
+## Deeper dive
+
+- [All Features End-to-End](all-features-end-to-end.md) — every CLI command in one tutorial
+- [Attack Paths & Choke Points](attack-paths-choke-points.md) — interactive visualization deep-dive
+- [Runtime Threats](runtime-threats.md) — Activity-Log + Sign-in-Log threat hunting
+- [Self-Improvement](self-improvement.md) — gym climbing in depth
+- [Getting Started](getting-started.md) — quick-start guide
+
 ## Where to next
 
 - [Generate Killchains](../howto/generate-killchain.md) — chained CWE deploys
 - [Investigate a Tenant](../howto/investigate-tenant.md) — full investigate path
 - [Visualize Attack Paths](../howto/visualize-attack-paths.md) — graph and choke-point analysis
-- [Attack Paths and Choke Points Tutorial](attack-paths-choke-points.md) — interactive visualization deep-dive
-- [Runtime Threat Detection Tutorial](runtime-threats.md) — Activity Log streaming step-by-step
 - [Runtime Threat Detection](../howto/runtime-threat-detection.md) — Activity Log streaming how-to
 - [Agentic Failure Visibility](../concepts/agentic-failure-visibility.md) — `--require-agentic` CI gate
 - [Shift-Left at PR Time](../howto/shift-left-pr-time.md) — gate Terraform plans in CI
@@ -417,5 +423,4 @@ This ensures silent agent failures don't go unnoticed. See
 - [Detect Killchains in Findings](../howto/detect-chains.md) — correlator deep-dive
 - [Cross-Run Memory](../howto/cross-run-memory.md) — investigations that learn from prior runs
 - [Continuous Validation](../howto/continuous-validation.md) — scheduled re-investigation with delta reports
-- [Self-Improvement](self-improvement.md) — how Powderfinger learns from runs
 - [OTel Agent Metrics](../reference/otel-metrics.md) — performance observability

@@ -106,6 +106,14 @@ powderfinger watch YOUR_TENANT_ID --interval 1800 --subscription YOUR_SUBSCRIPTI
 
 Each run produces a delta report showing new runtime threats since the last check. This is the recommended production setup for continuous threat detection.
 
+## Deeper dive
+
+- [All Features End-to-End](all-features-end-to-end.md) — every CLI command in one tutorial
+- [Walkthrough](walkthrough.md) — narrative demo for screen-recording
+- [Attack Paths & Choke Points](attack-paths-choke-points.md) — choke-point analysis deep-dive
+- [Self-Improvement](self-improvement.md) — gym climbing in depth
+- [Getting Started](getting-started.md) — quick-start guide
+
 ## Next Steps
 
 - [Concept: Runtime Threat Detection](../concepts/runtime-threat-detection.md) — architecture and rule details

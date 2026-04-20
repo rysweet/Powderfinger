@@ -1,0 +1,65 @@
+name: Tutorial nightly
+
+on:
+  schedule:
+    - cron: "30 3 * * *"          # 03:30 UTC daily
+  workflow_dispatch: {}            # manual trigger
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-Dwarnings"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  tutorial-smoke:
+    name: all-features tutorial smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Reclaim runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          sudo apt-get clean
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo registry
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-registry-${{ runner.os }}-tutorial-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-${{ runner.os }}-tutorial-
+            cargo-registry-${{ runner.os }}-
+
+      - name: Install Terraform
+        run: |
+          set -euo pipefail
+          TF_VERSION="1.12.0"
+          TF_SHA256="c71fd5d500a7e4d869bf5d12176c72d1dfc00440b862116797694361671f77c8"
+          curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+          echo "${TF_SHA256}  /tmp/terraform.zip" | sha256sum -c -
+          unzip -o /tmp/terraform.zip -d /usr/local/bin/
+          rm /tmp/terraform.zip
+          terraform version
+
+      - name: Build release binary
+        run: cargo build --release --bin powderfinger
+
+      - name: Run all-features tutorial
+        run: ./examples/tutorials/all-features.sh
+
+      - name: Teardown
+        if: always()
+        run: ./examples/tutorials/all-features-teardown.sh
