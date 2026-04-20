@@ -348,13 +348,17 @@ fn cmd_output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Ou
     let mut stderr_pipe = child.stderr.take().expect("piped stderr");
     let stdout_handle = thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = stdout_pipe.read_to_end(&mut buf);
-        buf
+        stdout_pipe
+            .read_to_end(&mut buf)
+            .map_err(|e| io::Error::other(format!("stdout read: {e}")))?;
+        Ok::<Vec<u8>, io::Error>(buf)
     });
     let stderr_handle = thread::spawn(move || {
         let mut buf = Vec::new();
-        let _ = stderr_pipe.read_to_end(&mut buf);
-        buf
+        stderr_pipe
+            .read_to_end(&mut buf)
+            .map_err(|e| io::Error::other(format!("stderr read: {e}")))?;
+        Ok::<Vec<u8>, io::Error>(buf)
     });
 
     let status = match child.wait_timeout(timeout) {
@@ -378,8 +382,14 @@ fn cmd_output_with_timeout(mut cmd: Command, timeout: Duration) -> io::Result<Ou
         }
     };
 
-    let stdout = stdout_handle.join().unwrap_or_default();
-    let stderr = stderr_handle.join().unwrap_or_default();
+    let stdout = stdout_handle
+        .join()
+        .unwrap_or_else(|_| Ok(Vec::new()))
+        .map_err(|e| io::Error::other(format!("stdout thread: {e}")))?;
+    let stderr = stderr_handle
+        .join()
+        .unwrap_or_else(|_| Ok(Vec::new()))
+        .map_err(|e| io::Error::other(format!("stderr thread: {e}")))?;
     Ok(Output {
         status,
         stdout,

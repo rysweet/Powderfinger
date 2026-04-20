@@ -143,9 +143,12 @@ impl MemoryStore {
     }
 
     /// Returns `~/.powderfinger/memory.db`.
-    pub fn default_db_path() -> PathBuf {
-        let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
-        PathBuf::from(home).join(".powderfinger").join("memory.db")
+    ///
+    /// Returns `MemoryError::Io` when `HOME` is not set.
+    pub fn default_db_path() -> Result<PathBuf, MemoryError> {
+        let home = std::env::var("HOME")
+            .map_err(|_| MemoryError::Io("HOME environment variable not set".into()))?;
+        Ok(PathBuf::from(home).join(".powderfinger").join("memory.db"))
     }
 
     /// Apply the database schema (idempotent).

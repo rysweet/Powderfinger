@@ -172,6 +172,13 @@ pub fn function_app(
     } else {
         storage_name_ref
     };
+    let ak_ref = if storage_name_ref.is_empty() {
+        "azurerm_storage_account.funcstore.primary_access_key".to_string()
+    } else if sa_ref.ends_with(".name") {
+        sa_ref.replace(".name", ".primary_access_key")
+    } else {
+        format!("{sa_ref}.primary_access_key")
+    };
     let mut block = HclBlock::resource("azurerm_linux_function_app", "vulnerable")
         .attr_str("name", name)
         .attr_ref("location", "azurerm_resource_group.killchain.location")
@@ -181,10 +188,7 @@ pub fn function_app(
         )
         .attr_ref("service_plan_id", plan_ref)
         .attr_ref("storage_account_name", sa_ref)
-        .attr_ref(
-            "storage_account_access_key",
-            &sa_ref.replace(".name", ".primary_access_key"),
-        );
+        .attr_ref("storage_account_access_key", &ak_ref);
 
     if let Some(mc) = has_misconfig(misconfigs, "https_only") {
         block = block

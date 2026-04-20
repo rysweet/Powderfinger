@@ -19,6 +19,9 @@ pub enum DispatchError {
 
     #[error("investigate exited with status {status}: {stderr}")]
     NonZero { status: i32, stderr: String },
+
+    #[error("investigate '{step}' timed out after {seconds}s")]
+    Timeout { step: String, seconds: u64 },
 }
 
 /// Abstraction over "run an investigation" so tests don't actually shell
@@ -86,7 +89,13 @@ impl Dispatcher for ProcessDispatcher {
             .stdout(Stdio::inherit())
             .stderr(Stdio::piped());
 
-        let output = cmd.output().await.map_err(DispatchError::Spawn)?;
+        let output = tokio::time::timeout(std::time::Duration::from_secs(300), cmd.output())
+            .await
+            .map_err(|_| DispatchError::Timeout {
+                step: trigger.name.clone(),
+                seconds: 300,
+            })?
+            .map_err(DispatchError::Spawn)?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
             warn!(status = ?output.status, stderr = %stderr, "investigate run failed");

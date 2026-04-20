@@ -45,10 +45,18 @@ pub struct WatchConfig {
         with = "duration_seconds"
     )]
     pub poll_interval: Duration,
+
+    /// Maximum number of correlation IDs to track for deduplication.
+    #[serde(default = "default_dedup_cap")]
+    pub dedup_cap: usize,
 }
 
 fn default_poll_interval() -> Duration {
     Duration::from_secs(30)
+}
+
+fn default_dedup_cap() -> usize {
+    1024
 }
 
 mod duration_seconds {

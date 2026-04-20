@@ -203,3 +203,32 @@ fn test_diff_serde_roundtrip() {
     let deser: InvestigationDiff = serde_json::from_str(&json).unwrap();
     assert_eq!(deser.resolved_findings.len(), 1);
 }
+
+#[test]
+fn test_load_rejects_path_traversal() {
+    let dir = TempDir::new().unwrap();
+    let store = InvestigationStore::new(dir.path()).unwrap();
+    assert!(store.load("../etc/passwd").is_err());
+    assert!(store.load("foo/../../bar").is_err());
+    assert!(store.load("foo\\bar").is_err());
+    assert!(store.load("..").is_err());
+    assert!(store.load("").is_err());
+}
+
+#[test]
+fn test_save_rejects_path_traversal() {
+    let dir = TempDir::new().unwrap();
+    let store = InvestigationStore::new(dir.path()).unwrap();
+    let mut snap = make_snapshot("valid-id", vec![]);
+    snap.id = "../escape".into();
+    assert!(store.save(&snap).is_err());
+    snap.id = "".into();
+    assert!(store.save(&snap).is_err());
+}
+
+#[test]
+fn test_validate_snapshot_id_accepts_valid() {
+    assert!(validate_snapshot_id("test-tenant-20240101-120000.000-abcd").is_ok());
+    assert!(validate_snapshot_id("snap-001").is_ok());
+    assert!(validate_snapshot_id("漢字テナント-20240101").is_ok());
+}

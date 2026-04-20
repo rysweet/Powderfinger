@@ -3,6 +3,10 @@
 //! Each function takes an `AwsResource` (or is a preamble helper) and returns
 //! one or more `HclBlock`s. Misconfig values are surfaced verbatim so that
 //! the rendered HCL is actually insecure — matching the intent of the rule.
+
+#[path = "aws_resources_ext.rs"]
+mod ext;
+
 use pf_terrain::aws::{AwsResource, AwsResourceKind};
 use serde_json::Value as JsonValue;
 
@@ -26,11 +30,11 @@ pub(crate) fn resource_to_hcl(r: &AwsResource) -> Vec<HclBlock> {
         AwsResourceKind::Lambda => lambda(r),
         AwsResourceKind::DynamoDb => dynamodb(r),
         AwsResourceKind::ElbListener => elb_listener(r),
-        AwsResourceKind::ApiGatewayRestApi => api_gateway(r),
-        AwsResourceKind::SecretsManagerSecret => secrets_manager(r),
-        AwsResourceKind::SsmParameter => ssm_parameter(r),
-        AwsResourceKind::SnsTopic => sns_topic(r),
-        AwsResourceKind::SqsQueue => sqs_queue(r),
+        AwsResourceKind::ApiGatewayRestApi => ext::api_gateway(r),
+        AwsResourceKind::SecretsManagerSecret => ext::secrets_manager(r),
+        AwsResourceKind::SsmParameter => ext::ssm_parameter(r),
+        AwsResourceKind::SnsTopic => ext::sns_topic(r),
+        AwsResourceKind::SqsQueue => ext::sqs_queue(r),
     }
 }
 
@@ -88,11 +92,11 @@ pub(crate) fn cloudtrail_support() -> Vec<HclBlock> {
 
 // --------- common helpers ---------
 
-fn tf_label(name: &str) -> String {
+pub(super) fn tf_label(name: &str) -> String {
     hcl::sanitize_hcl_label(name)
 }
 
-fn cfg_str(r: &AwsResource, key: &str, default: &str) -> String {
+pub(super) fn cfg_str(r: &AwsResource, key: &str, default: &str) -> String {
     r.configuration
         .get(key)
         .and_then(|v| v.as_str())
@@ -107,7 +111,7 @@ fn cfg_bool(r: &AwsResource, key: &str, default: bool) -> bool {
         .unwrap_or(default)
 }
 
-fn misconfig_str<'a>(r: &'a AwsResource, setting: &str) -> Option<&'a str> {
+pub(super) fn misconfig_str<'a>(r: &'a AwsResource, setting: &str) -> Option<&'a str> {
     r.misconfigs
         .iter()
         .find(|m| m.setting == setting)
@@ -121,7 +125,7 @@ fn misconfig_bool(r: &AwsResource, setting: &str) -> Option<bool> {
         .and_then(|m| m.vulnerable_value.as_bool())
 }
 
-fn annotate(mut block: HclBlock, r: &AwsResource) -> HclBlock {
+pub(super) fn annotate(mut block: HclBlock, r: &AwsResource) -> HclBlock {
     for m in &r.misconfigs {
         block = block.comment(&format!(
             "INTENTIONAL MISCONFIG: {} ({})",
@@ -315,10 +319,18 @@ fn reserved_concurrency(r: &AwsResource) -> Option<i64> {
         .iter()
         .find(|m| m.setting == "reserved_concurrent_executions")
         .and_then(|m| {
-            m.vulnerable_value
+            let result = m
+                .vulnerable_value
                 .as_str()
                 .and_then(|s| s.parse().ok())
-                .or_else(|| m.vulnerable_value.as_i64())
+                .or_else(|| m.vulnerable_value.as_i64());
+            if result.is_none() {
+                tracing::warn!(
+                    "could not parse reserved_concurrent_executions value: {}",
+                    m.vulnerable_value
+                );
+            }
+            result
         })
 }
 
@@ -353,48 +365,5 @@ fn elb_listener(r: &AwsResource) -> Vec<HclBlock> {
                         .attr_str("status_code", "200"),
                 ),
         );
-    vec![annotate(b, r)]
-}
-
-fn api_gateway(r: &AwsResource) -> Vec<HclBlock> {
-    let b = HclBlock::resource("aws_api_gateway_rest_api", &tf_label(&r.name))
-        .attr_str("name", &format!("pf-{}", r.name))
-        .attr_str("description", "Powderfinger pilot API");
-    vec![annotate(b, r)]
-}
-
-fn secrets_manager(r: &AwsResource) -> Vec<HclBlock> {
-    let kms = misconfig_str(r, "kms_key_id")
-        .unwrap_or("alias/aws/secretsmanager")
-        .to_string();
-    let b = HclBlock::resource("aws_secretsmanager_secret", &tf_label(&r.name))
-        .attr_str("name", &format!("pf-{}", r.name))
-        .attr_str("kms_key_id", &kms)
-        .attr_int("recovery_window_in_days", 0);
-    vec![annotate(b, r)]
-}
-
-fn ssm_parameter(r: &AwsResource) -> Vec<HclBlock> {
-    let ptype = misconfig_str(r, "type").unwrap_or("String").to_string();
-    let b = HclBlock::resource("aws_ssm_parameter", &tf_label(&r.name))
-        .attr_str("name", &format!("/pf/{}", r.name))
-        .attr_str("type", &ptype)
-        .attr_str("value", &cfg_str(r, "value", "placeholder"));
-    vec![annotate(b, r)]
-}
-
-fn sns_topic(r: &AwsResource) -> Vec<HclBlock> {
-    let b = HclBlock::resource("aws_sns_topic", &tf_label(&r.name))
-        .attr_str("name", &format!("pf-{}", r.name));
-    vec![annotate(b, r)]
-}
-
-fn sqs_queue(r: &AwsResource) -> Vec<HclBlock> {
-    let max_size = misconfig_str(r, "max_message_size")
-        .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or(262144);
-    let b = HclBlock::resource("aws_sqs_queue", &tf_label(&r.name))
-        .attr_str("name", &format!("pf-{}", r.name))
-        .attr_int("max_message_size", max_size);
     vec![annotate(b, r)]
 }

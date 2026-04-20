@@ -1,7 +1,8 @@
 //! Prompt construction and finding parsing helpers for [`InvestigationAgent`].
 //!
 //! Split out of `executor.rs` to keep modules under the 400-line workspace
-//! cap. Pure functions only — no I/O, no async.
+//! cap. Mostly pure functions — logging is used to surface truncation and
+//! malformed-output diagnostics.
 
 use crate::context::InvestigationContext;
 use crate::result::AgentFinding;
@@ -30,6 +31,18 @@ pub(crate) fn build_user_prompt(ctx: &InvestigationContext) -> String {
             .filter(|r| !r.properties.is_empty())
             .take(sample_size)
             .collect();
+        let total_with_props = ctx
+            .resources
+            .iter()
+            .filter(|r| !r.properties.is_empty())
+            .count();
+        if total_with_props > sample_size {
+            tracing::info!(
+                total = total_with_props,
+                included = sample_size,
+                "Resource sample truncated in LLM prompt"
+            );
+        }
         if let Ok(json) = serde_json::to_string_pretty(&sample) {
             prompt.push_str(&json);
         }
@@ -108,7 +121,25 @@ impl From<RawFinding> for AgentFinding {
             "critical" => Severity::Critical,
             "high" => Severity::High,
             "medium" => Severity::Medium,
-            _ => Severity::Low,
+            "low" => Severity::Low,
+            other => {
+                tracing::warn!(
+                    severity = other,
+                    cwe_id = %f.cwe_id,
+                    "Unknown severity from LLM output, defaulting to Low"
+                );
+                Severity::Low
+            }
+        };
+        let confidence = if f.confidence.is_finite() {
+            f.confidence.clamp(0.0, 1.0)
+        } else {
+            tracing::warn!(
+                cwe_id = %f.cwe_id,
+                raw_confidence = %f.confidence,
+                "Non-finite confidence from LLM output, defaulting to 0.7"
+            );
+            0.7
         };
         AgentFinding {
             cwe_id: f.cwe_id,
@@ -119,7 +150,7 @@ impl From<RawFinding> for AgentFinding {
             resource_type: f.resource_type,
             evidence: f.evidence,
             remediation: f.remediation,
-            confidence: f.confidence,
+            confidence,
         }
     }
 }
@@ -166,5 +197,78 @@ mod tests {
         let s = findings_format_instruction();
         assert!(s.contains("cwe_id"));
         assert!(s.contains("severity"));
+    }
+
+    #[test]
+    fn test_unknown_severity_defaults_to_low() {
+        let content = r#"[{"cwe_id":"CWE-1","title":"T","description":"D","severity":"banana","resource_id":"/r"}]"#;
+        let findings = parse_findings(content);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].severity, Severity::Low);
+    }
+
+    #[test]
+    fn test_confidence_clamped_to_valid_range() {
+        let raw = RawFinding {
+            cwe_id: "CWE-1".into(),
+            title: "T".into(),
+            description: "D".into(),
+            severity: "High".into(),
+            resource_id: "/r".into(),
+            resource_type: String::new(),
+            evidence: String::new(),
+            remediation: None,
+            confidence: 1.5,
+        };
+        let finding: AgentFinding = raw.into();
+        assert!((finding.confidence - 1.0).abs() < f64::EPSILON);
+
+        let raw2 = RawFinding {
+            cwe_id: "CWE-2".into(),
+            title: "T".into(),
+            description: "D".into(),
+            severity: "Low".into(),
+            resource_id: "/r".into(),
+            resource_type: String::new(),
+            evidence: String::new(),
+            remediation: None,
+            confidence: -0.5,
+        };
+        let finding2: AgentFinding = raw2.into();
+        assert!(finding2.confidence.abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn test_nan_confidence_defaults() {
+        let raw = RawFinding {
+            cwe_id: "CWE-1".into(),
+            title: "T".into(),
+            description: "D".into(),
+            severity: "High".into(),
+            resource_id: "/r".into(),
+            resource_type: String::new(),
+            evidence: String::new(),
+            remediation: None,
+            confidence: f64::NAN,
+        };
+        let finding: AgentFinding = raw.into();
+        assert!((finding.confidence - 0.7).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn test_infinity_confidence_defaults() {
+        let raw = RawFinding {
+            cwe_id: "CWE-1".into(),
+            title: "T".into(),
+            description: "D".into(),
+            severity: "High".into(),
+            resource_id: "/r".into(),
+            resource_type: String::new(),
+            evidence: String::new(),
+            remediation: None,
+            confidence: f64::INFINITY,
+        };
+        let finding: AgentFinding = raw.into();
+        assert!((finding.confidence - 0.7).abs() < f64::EPSILON);
     }
 }

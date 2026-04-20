@@ -35,6 +35,7 @@ mod owasp_cmd;
 mod probe_cmd;
 mod recipe_agent_maps;
 mod recipe_agents;
+mod recipe_bash;
 pub mod recipe_cmd;
 mod remediate_cmd;
 mod remediate_history;

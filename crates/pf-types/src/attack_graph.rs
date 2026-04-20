@@ -130,9 +130,10 @@ impl AttackGraph {
             };
             let cwe_tag = node.cwe_id.as_deref().unwrap_or("");
             let score_label = format!("{cwe_tag} score={:.1}", node.exploitability_score);
+            let safe_id = mermaid_escape_id(&node.id);
             out.push_str(&format!(
                 "    {id}{shape}\n    {id} -.- {id}_info[\"{score}\"]\n",
-                id = node.id,
+                id = safe_id,
                 shape = shape,
                 score = mermaid_escape(&score_label),
             ));
@@ -140,9 +141,9 @@ impl AttackGraph {
         for edge in &self.edges {
             out.push_str(&format!(
                 "    {} -->|{}| {}\n",
-                edge.from,
+                mermaid_escape_id(&edge.from),
                 mermaid_escape(&edge.label),
-                edge.to
+                mermaid_escape_id(&edge.to)
             ));
         }
         out
@@ -241,6 +242,19 @@ fn mermaid_escape(s: &str) -> String {
     s.replace('"', "&quot;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+/// Escape node/edge IDs for Mermaid (only allow alphanumeric, dash, underscore).
+fn mermaid_escape_id(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 fn dot_escape(s: &str) -> String {

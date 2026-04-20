@@ -75,7 +75,10 @@ impl InvestigationStore {
     }
 
     /// Save a snapshot and return the generated file path.
+    ///
+    /// Validates the snapshot ID to prevent directory traversal.
     pub fn save(&self, snapshot: &InvestigationSnapshot) -> std::io::Result<PathBuf> {
+        validate_snapshot_id(&snapshot.id)?;
         let filename = format!("{}.json", snapshot.id);
         let path = self.dir.join(&filename);
         let json = serde_json::to_string_pretty(snapshot).map_err(std::io::Error::other)?;
@@ -84,7 +87,11 @@ impl InvestigationStore {
     }
 
     /// Load a snapshot by ID.
+    ///
+    /// Rejects IDs containing path separators or `..` to prevent directory
+    /// traversal when `id` originates from CLI arguments.
     pub fn load(&self, id: &str) -> std::io::Result<InvestigationSnapshot> {
+        validate_snapshot_id(id)?;
         let path = self.dir.join(format!("{id}.json"));
         let json = std::fs::read_to_string(&path)?;
         serde_json::from_str(&json).map_err(std::io::Error::other)
@@ -129,6 +136,20 @@ impl InvestigationStore {
             None => Ok(None),
         }
     }
+}
+
+/// Validate that a snapshot ID is safe for use as a filename component.
+///
+/// Rejects empty IDs and IDs containing path separators or `..` to prevent
+/// directory traversal attacks when the ID originates from external input.
+fn validate_snapshot_id(id: &str) -> std::io::Result<()> {
+    if id.is_empty() || id.contains('/') || id.contains('\\') || id.contains("..") {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("Invalid snapshot ID: {id:?}"),
+        ));
+    }
+    Ok(())
 }
 
 /// Generate a unique snapshot ID from timestamp.

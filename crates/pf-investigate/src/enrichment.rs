@@ -57,6 +57,7 @@ pub async fn enrich_resource_properties(
     // Partition: scannable resources (up to MAX_QUERIES) vs pass-through.
     let mut to_enrich: Vec<(usize, AzureResource)> = Vec::new();
     let mut result: Vec<(usize, AzureResource)> = Vec::with_capacity(resources.len());
+    let mut skipped_scannable: usize = 0;
 
     for (idx, r) in resources.iter().enumerate() {
         let is_scannable = SCANNABLE_TYPES
@@ -65,8 +66,20 @@ pub async fn enrich_resource_properties(
         if is_scannable && to_enrich.len() < MAX_QUERIES {
             to_enrich.push((idx, r.clone()));
         } else {
+            if is_scannable {
+                skipped_scannable += 1;
+            }
             result.push((idx, r.clone()));
         }
+    }
+
+    if skipped_scannable > 0 {
+        tracing::warn!(
+            total_scannable = to_enrich.len() + skipped_scannable,
+            max = MAX_QUERIES,
+            skipped = skipped_scannable,
+            "Enrichment cap reached; some scannable resources will not be enriched"
+        );
     }
 
     // Spawn parallel enrichment tasks with semaphore-bounded concurrency.

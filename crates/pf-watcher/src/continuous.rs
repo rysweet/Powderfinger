@@ -329,8 +329,10 @@ impl<R: InvestigationRunner> ContinuousValidator<R> {
             d
         });
 
-        if self.config.max_snapshots > 0 {
-            let _ = self.store.prune(self.config.max_snapshots);
+        if self.config.max_snapshots > 0
+            && let Err(e) = self.store.prune(self.config.max_snapshots)
+        {
+            warn!(error = %e, "snapshot pruning failed, old snapshots may accumulate");
         }
 
         Ok((snapshot, delta))

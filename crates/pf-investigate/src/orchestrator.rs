@@ -46,35 +46,28 @@ pub async fn run_investigation(
     let mut ctx = InvestigationContext::new(&config.tenant_id, &workflow_id);
 
     // Load cross-run memory (graceful degradation — warn and continue on failure)
-    let memory_store = match pf_workflow::memory::MemoryStore::open(
-        pf_workflow::memory::MemoryStore::default_db_path(),
-    ) {
-        Ok(store) => {
-            let query = pf_workflow::memory::MemoryQuery::default();
-            match store.query_for_tenant(&config.tenant_id, &query) {
-                Ok(entries) if !entries.is_empty() => {
-                    let prompt_ctx =
-                        pf_workflow::memory::MemoryStore::format_for_prompt(&entries, 2000);
-                    ctx.metadata.insert("memory.context.v1".into(), prompt_ctx);
-                    tracing::info!(
-                        entries = entries.len(),
-                        "Loaded cross-run memory for tenant"
-                    );
-                }
-                Ok(_) => {
-                    tracing::debug!("No prior memory entries for tenant");
-                }
-                Err(e) => {
-                    tracing::warn!(error = %e, "Failed to query memory store, continuing without");
-                }
+    let memory_store = pf_workflow::memory::MemoryStore::default_db_path()
+        .and_then(pf_workflow::memory::MemoryStore::open)
+        .map_err(|e| tracing::warn!(error = %e, "Memory store unavailable, continuing without"))
+        .ok();
+    if let Some(ref store) = memory_store {
+        let query = pf_workflow::memory::MemoryQuery::default();
+        match store.query_for_tenant(&config.tenant_id, &query) {
+            Ok(entries) if !entries.is_empty() => {
+                let prompt_ctx =
+                    pf_workflow::memory::MemoryStore::format_for_prompt(&entries, 2000);
+                ctx.metadata.insert("memory.context.v1".into(), prompt_ctx);
+                tracing::info!(
+                    entries = entries.len(),
+                    "Loaded cross-run memory for tenant"
+                );
             }
-            Some(store)
+            Ok(_) => tracing::debug!("No prior memory entries for tenant"),
+            Err(e) => {
+                tracing::warn!(error = %e, "Failed to query memory store, continuing without")
+            }
         }
-        Err(e) => {
-            tracing::warn!(error = %e, "Failed to open memory store, continuing without");
-            None
-        }
-    };
+    }
 
     let az_config = config.azure_config_dir.as_deref();
     let az_available = check_az_auth(az_config).await;

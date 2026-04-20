@@ -98,11 +98,16 @@ impl AgentTool for CweLookupTool {
 
         let result = pf_cwe::embedded_catalog().get(cwe_id);
         match result {
-            Some(entry) => Ok(ToolResult {
-                output: format!("{}: {}", entry.id, entry.name),
-                structured: serde_json::to_value(entry).ok(),
-                success: true,
-            }),
+            Some(entry) => {
+                let structured = serde_json::to_value(entry).map_err(|e| {
+                    ToolError::ExecutionFailed(format!("CWE serialization failed: {e}"))
+                })?;
+                Ok(ToolResult {
+                    output: format!("{}: {}", entry.id, entry.name),
+                    structured: Some(structured),
+                    success: true,
+                })
+            }
             None => Ok(ToolResult {
                 output: format!("CWE {cwe_id} not found"),
                 structured: None,
@@ -149,9 +154,12 @@ impl AgentTool for TerraformTool {
                         }
                     }
                 }
+                let structured = serde_json::to_value(&resources).map_err(|e| {
+                    ToolError::ExecutionFailed(format!("resource list serialization failed: {e}"))
+                })?;
                 Ok(ToolResult {
                     output: format!("Found {} .tf files", resources.len()),
-                    structured: serde_json::to_value(&resources).ok(),
+                    structured: Some(structured),
                     success: true,
                 })
             }

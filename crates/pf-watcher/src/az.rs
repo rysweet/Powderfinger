@@ -112,13 +112,19 @@ impl ActivityLogSource for AzCliSource {
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
         debug!(?cmd, "invoking az monitor activity-log list");
-        let output = cmd.output().await.map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                SourceError::AzCliMissing(format!("{} not on PATH", self.az_binary))
-            } else {
-                SourceError::Io(e)
-            }
-        })?;
+        let output = tokio::time::timeout(std::time::Duration::from_secs(120), cmd.output())
+            .await
+            .map_err(|_| SourceError::AzCliFailed {
+                status: -1,
+                stderr: "az monitor activity-log list timed out after 120s".into(),
+            })?
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    SourceError::AzCliMissing(format!("{} not on PATH", self.az_binary))
+                } else {
+                    SourceError::Io(e)
+                }
+            })?;
 
         if !output.status.success() {
             return Err(SourceError::AzCliFailed {

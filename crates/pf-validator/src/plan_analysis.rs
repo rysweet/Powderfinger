@@ -67,10 +67,16 @@ pub fn analyze_plan(entry: &CatalogEntry) -> PlanAnalysisResult {
 
     let (method, planned) = match plan_parsing::run_terraform_plan(entry) {
         Some(resources) => (PlanMethod::TerraformPlan, resources),
-        None => (
-            PlanMethod::HclFallback,
-            plan_parsing::parse_hcl_resources(&entry.template.main_tf),
-        ),
+        None => {
+            tracing::info!(
+                cwe_id = %cwe_id,
+                "terraform plan unavailable, using HCL fallback parser"
+            );
+            (
+                PlanMethod::HclFallback,
+                plan_parsing::parse_hcl_resources(&entry.template.main_tf),
+            )
+        }
     };
 
     let resource_match = match_resources_to_terrain(&cwe_id, &planned);

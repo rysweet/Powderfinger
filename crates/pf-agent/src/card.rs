@@ -97,7 +97,17 @@ impl AgentCard {
         let mut cards = Vec::new();
         let entries = std::fs::read_dir(agents_dir)
             .map_err(|e| format!("Cannot read {}: {e}", agents_dir.display()))?;
-        for entry in entries.flatten() {
+        for entry in entries {
+            let entry = match entry {
+                Ok(e) => e,
+                Err(e) => {
+                    tracing::warn!(
+                        "Skipping unreadable dir entry in {}: {e}",
+                        agents_dir.display()
+                    );
+                    continue;
+                }
+            };
             let path = entry.path();
             if path.extension().is_some_and(|e| e == "md") {
                 match Self::from_file(&path) {

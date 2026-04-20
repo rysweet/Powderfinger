@@ -45,7 +45,7 @@ impl FileStorage {
             CatalogEntryKind::Weakness => "weaknesses",
             CatalogEntryKind::Killchain => "killchains",
         };
-        let dir = self.root.join(subdir).join(&hash[..12]);
+        let dir = self.root.join(subdir).join(&entry.content_hash);
         fs::create_dir_all(&dir)?;
 
         // Save metadata

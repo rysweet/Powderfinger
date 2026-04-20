@@ -72,8 +72,8 @@ impl Watcher {
                         continue;
                     }
                     self.seen.push(id.clone());
-                    if self.seen.len() > 1024 {
-                        self.seen.drain(0..self.seen.len() - 1024);
+                    if self.seen.len() > self.cfg.dedup_cap {
+                        self.seen.drain(0..self.seen.len() - self.cfg.dedup_cap);
                     }
                 }
 
@@ -144,6 +144,7 @@ mod tests {
             tenant: "tenant".into(),
             patterns,
             poll_interval: Duration::from_millis(1),
+            dedup_cap: 1024,
         }
     }
 

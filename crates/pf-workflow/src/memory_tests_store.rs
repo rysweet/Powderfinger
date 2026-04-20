@@ -39,6 +39,7 @@ fn test_in_memory_store_creates_successfully() {
 #[test]
 fn test_default_db_path_points_to_powderfinger_dir() {
     let path = MemoryStore::default_db_path();
+    let path = path.expect("HOME should be set in test environment");
     let path_str = path.to_string_lossy();
     assert!(
         path_str.contains(".powderfinger"),

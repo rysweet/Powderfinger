@@ -212,7 +212,7 @@ pub(crate) async fn execute_step(
     Ok(result)
 }
 
-fn validate_bash_command(cmd: &str) -> Result<()> {
+pub(crate) fn validate_bash_command(cmd: &str) -> Result<()> {
     for pat in [
         "$(", "${", "`", "\n", "\r", ";", "&&", "||", "|", ">>", "<<", ">", "<", "#",
     ] {
@@ -231,41 +231,7 @@ pub(crate) fn execute_bash_step(
     ctx: &HashMap<String, String>,
     dry_run: bool,
 ) -> Result<StepResult> {
-    let command = step.command.as_deref().unwrap_or("");
-    let expanded = expand_template(command, ctx);
-
-    // Validate expanded command for injection patterns
-    validate_bash_command(&expanded)?;
-
-    if dry_run {
-        return Ok(StepResult {
-            step_id: step.id.clone(),
-            success: true,
-            output: format!("[dry-run] would execute: {}", first_line(&expanded)),
-            skipped: false,
-        });
-    }
-
-    let output = std::process::Command::new("sh")
-        .arg("-c")
-        .arg(&expanded)
-        .output()
-        .with_context(|| format!("Failed to run bash step '{}'", step.id))?;
-
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let combined = if stderr.is_empty() {
-        stdout
-    } else {
-        format!("{stdout}\n{stderr}")
-    };
-
-    Ok(StepResult {
-        step_id: step.id.clone(),
-        success: output.status.success(),
-        output: combined,
-        skipped: false,
-    })
+    crate::recipe_bash::execute_bash_step(step, ctx, dry_run)
 }
 
 async fn execute_agent_step(
@@ -373,7 +339,7 @@ pub(crate) fn evaluate_condition(condition: &str) -> bool {
     true
 }
 
-fn first_line(s: &str) -> &str {
+pub(crate) fn first_line(s: &str) -> &str {
     let line = s.lines().next().unwrap_or(s);
     line.get(..80).unwrap_or(line)
 }

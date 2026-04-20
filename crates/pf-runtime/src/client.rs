@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tracing::warn;
 
 use crate::error::RuntimeResult;
 use crate::types::{ActivityLogEntry, SignInLogEntry, TimeRange};
@@ -80,13 +79,15 @@ impl LogSource for AzureMonitorClient {
 
         let body: serde_json::Value = resp.json().await?;
         let entries: Vec<ActivityLogEntry> = match body.get("value") {
-            Some(v) => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
-                warn!("failed to parse activity log entries: {e}");
-                Vec::new()
-            }),
+            Some(v) => serde_json::from_value(v.clone()).map_err(|e| {
+                crate::error::RuntimeError::ParseError(format!(
+                    "failed to parse activity log entries: {e}"
+                ))
+            })?,
             None => {
-                warn!("activity log response missing 'value' field");
-                Vec::new()
+                return Err(crate::error::RuntimeError::ParseError(
+                    "activity log response missing 'value' field".into(),
+                ));
             }
         };
         Ok(entries)
@@ -106,13 +107,15 @@ impl LogSource for AzureMonitorClient {
 
         let body: serde_json::Value = resp.json().await?;
         let entries: Vec<SignInLogEntry> = match body.get("value") {
-            Some(v) => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
-                warn!("failed to parse sign-in log entries: {e}");
-                Vec::new()
-            }),
+            Some(v) => serde_json::from_value(v.clone()).map_err(|e| {
+                crate::error::RuntimeError::ParseError(format!(
+                    "failed to parse sign-in log entries: {e}"
+                ))
+            })?,
             None => {
-                warn!("sign-in log response missing 'value' field");
-                Vec::new()
+                return Err(crate::error::RuntimeError::ParseError(
+                    "sign-in log response missing 'value' field".into(),
+                ));
             }
         };
         Ok(entries)

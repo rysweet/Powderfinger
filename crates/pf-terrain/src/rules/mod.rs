@@ -140,13 +140,16 @@ pub fn supported_cwes() -> Vec<&'static str> {
 pub fn resources_for_cwe(cwe_id: &str) -> Vec<Resource> {
     match rule_for_cwe(cwe_id) {
         Some(rule) => rule.resources,
-        None => vec![Resource {
-            resource_type: AzureResourceType::ResourceGroup,
-            name: format!("rg-{}", cwe_id.to_lowercase().replace('-', "")),
-            configuration: std::collections::HashMap::new(),
-            intentional_misconfigs: vec![],
-            depends_on: vec![],
-        }],
+        None => {
+            tracing::warn!("No rule found for {cwe_id}; returning default resource-group fallback");
+            vec![Resource {
+                resource_type: AzureResourceType::ResourceGroup,
+                name: format!("rg-{}", cwe_id.to_lowercase().replace('-', "")),
+                configuration: std::collections::HashMap::new(),
+                intentional_misconfigs: vec![],
+                depends_on: vec![],
+            }]
+        }
     }
 }
 
