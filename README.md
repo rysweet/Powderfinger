@@ -6,7 +6,7 @@
 
 ## What is Powderfinger?
 
-Powderfinger is a multiagent Rust system with **three complementary halves** that share a common CWE knowledge graph (959 CWEs — the full MITRE Research Concepts list):
+Powderfinger is a multiagent Rust system with **three complementary aspects** that share a common CWE knowledge graph (959 CWEs — the full MITRE Research Concepts list):
 
 ### 🔴 Weakness Deployment — "Make it vulnerable"
 
