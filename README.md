@@ -610,10 +610,10 @@ Progressive evaluation spanning both halves — 15 D-levels:
 
 ## Dependencies
 
-Built on the [amplihack](https://github.com/rysweet) ecosystem:
-- **RustyClawd** — Agent base framework
-- **amplihack-recipe-runner** — YAML workflow orchestration
-- **agent-kgpacks** — Knowledge graph packs
+Built on the [amplihack](https://github.com/rysweet/amplihack) ecosystem:
+- **[RustyClawd](https://github.com/rysweet/RustyClawd)** — Agent base framework
+- **[amplihack-recipe-runner](https://github.com/rysweet/amplihack-recipe-runner)** — YAML workflow orchestration
+- **[agent-kgpacks](https://github.com/rysweet/agent-kgpacks)** — Knowledge graph packs
 
 ## License
 
