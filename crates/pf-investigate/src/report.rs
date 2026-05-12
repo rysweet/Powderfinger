@@ -199,3 +199,7 @@ pub fn report_to_sarif(report: &InvestigationReport) -> String {
 #[cfg(test)]
 #[path = "report_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "report_sarif_tests.rs"]
+mod sarif_tests;

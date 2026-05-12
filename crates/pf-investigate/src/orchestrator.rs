@@ -9,23 +9,24 @@
 
 #[path = "orchestrator_helpers.rs"]
 mod helpers;
+#[path = "orchestrator_agents.rs"]
+mod agents;
 
+use agents::{build_investigation_agents, resolve_subscriptions};
 use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
 use helpers::{
     build_workflow_def, check_az_auth, count_severity, enumerate_across_subscriptions,
-    enumerate_all_subscriptions, findings_to_agent_result, publish_agent_results, sample_resources,
+    findings_to_agent_result, publish_agent_results, sample_resources,
     save_snapshot, select_debate_agents, select_specialists,
 };
-use pf_agent::Agent;
+#[cfg(test)]
+use helpers::enumerate_all_subscriptions;
 use pf_agent::card::AgentCard;
 use pf_agent::context::InvestigationContext;
-use pf_agent::executor::{InvestigationAgent, build_rustyclawd_client};
-use pf_agent::tools::default_registry_with_azure_config;
 use pf_types::weakness::Severity;
 use pf_workflow::{WorkflowResult, WorkflowStatus, engine};
-use std::sync::Arc;
 
 /// Resolve the agents directory by searching standard locations.
 ///
@@ -357,58 +358,6 @@ pub async fn run_investigation(
     }
 
     Ok((wf_result, summary))
-}
-
-/// Build InvestigationAgent instances from agent cards using RustyClawd.
-async fn build_investigation_agents(
-    cards: &[AgentCard],
-    agent_names: &[String],
-    azure_config_dir: Option<&str>,
-) -> Result<Vec<Box<dyn Agent>>, String> {
-    let client = Arc::new(build_rustyclawd_client().await?);
-    let tools = Arc::new(default_registry_with_azure_config(
-        azure_config_dir.map(|s| s.to_string()),
-    ));
-
-    let mut agents: Vec<Box<dyn Agent>> = Vec::new();
-    for name in agent_names {
-        if let Some(card) = cards.iter().find(|c| c.name == *name) {
-            agents.push(Box::new(InvestigationAgent::new(
-                card.clone(),
-                client.clone(),
-                tools.clone(),
-            )));
-        } else {
-            tracing::warn!(agent = %name, "Agent card not found, skipping");
-        }
-    }
-
-    if agents.is_empty() {
-        return Err("No agent cards matched workflow definition".into());
-    }
-    Ok(agents)
-}
-
-// ---------------------------------------------------------------------------
-// Subscription discovery & resource enumeration
-// ---------------------------------------------------------------------------
-
-/// Determine which subscriptions to enumerate.
-///
-/// Uses the explicit filter when provided; otherwise discovers all accessible
-/// subscriptions via [`enumerate_all_subscriptions`].
-async fn resolve_subscriptions(
-    config: &InvestigationConfig,
-    az_config: Option<&str>,
-) -> Vec<String> {
-    if let Some(ref subs) = config.subscription_filter
-        && !subs.is_empty()
-    {
-        return subs.clone();
-    }
-    let discovered = enumerate_all_subscriptions(az_config).await;
-    tracing::info!(count = discovered.len(), "Discovered subscriptions");
-    discovered
 }
 
 #[cfg(test)]
