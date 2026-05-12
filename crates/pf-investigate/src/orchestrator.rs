@@ -7,22 +7,22 @@
 //! 4. RustyClawd-backed LLM agents via pf_workflow patterns
 //! 5. Merge static + agentic findings
 
-#[path = "orchestrator_helpers.rs"]
-mod helpers;
 #[path = "orchestrator_agents.rs"]
 mod agents;
+#[path = "orchestrator_helpers.rs"]
+mod helpers;
 
-use agents::{build_investigation_agents, resolve_subscriptions};
 use crate::enrichment::enrich_resource_properties;
 use crate::scanner::StaticScanner;
 use crate::{InvestigationConfig, InvestigationSummary};
-use helpers::{
-    build_workflow_def, check_az_auth, count_severity, enumerate_across_subscriptions,
-    findings_to_agent_result, publish_agent_results, sample_resources,
-    save_snapshot, select_debate_agents, select_specialists,
-};
+use agents::{build_investigation_agents, resolve_subscriptions};
 #[cfg(test)]
 use helpers::enumerate_all_subscriptions;
+use helpers::{
+    build_workflow_def, check_az_auth, count_severity, enumerate_across_subscriptions,
+    findings_to_agent_result, publish_agent_results, sample_resources, save_snapshot,
+    select_debate_agents, select_specialists,
+};
 use pf_agent::card::AgentCard;
 use pf_agent::context::InvestigationContext;
 use pf_types::weakness::Severity;

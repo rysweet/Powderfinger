@@ -6,8 +6,8 @@ use pf_agent::executor::{InvestigationAgent, build_rustyclawd_client};
 use pf_agent::tools::default_registry_with_azure_config;
 use std::sync::Arc;
 
-use crate::InvestigationConfig;
 use super::helpers::enumerate_all_subscriptions;
+use crate::InvestigationConfig;
 
 /// Build InvestigationAgent instances from agent cards using RustyClawd.
 pub(crate) async fn build_investigation_agents(

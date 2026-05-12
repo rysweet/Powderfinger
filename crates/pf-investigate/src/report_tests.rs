@@ -329,4 +329,3 @@ fn test_report_to_sarif_includes_attack_techniques() {
         "T1552 must flow through delegation"
     );
 }
-
