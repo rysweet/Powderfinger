@@ -1,7 +1,7 @@
 site_name: Powderfinger
-site_url: https://cloud-ecosystem-security.github.io/Powderfinger/
-repo_url: https://github.com/cloud-ecosystem-security/Powderfinger
-repo_name: cloud-ecosystem-security/Powderfinger
+site_url: https://rysweet.github.io/Powderfinger/
+repo_url: https://github.com/rysweet/Powderfinger
+repo_name: rysweet/Powderfinger
 edit_uri: edit/main/docs/
 
 theme:

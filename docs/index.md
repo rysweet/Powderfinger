@@ -2,6 +2,11 @@
 
 > Deploy vulnerable infrastructure to test your defenses. Then investigate real tenants to find the same weaknesses.
 
+[![CI](https://github.com/rysweet/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/rysweet/Powderfinger/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/rysweet/Powderfinger/blob/main/LICENSE)
+
+[**View on GitHub**](https://github.com/rysweet/Powderfinger){ .md-button .md-button--primary }
+
 ## What is Powderfinger?
 
 Powderfinger is a multiagent Rust system with **five complementary modes**:
@@ -157,3 +162,46 @@ graph LR
 - **80 CWEs** with static scanner detection rules (14 resource domains)
 - **100% OWASP Top 10:2025** coverage
 - **OWASP Benchmark v1.2** integration (2,740 test cases)
+
+## Installation
+
+Three supported install methods. Each produces a `powderfinger` binary on your
+`$PATH`. Terraform and Azure CLI are runtime dependencies for deploy /
+investigate; the container image bundles them.
+
+### 1. `cargo install` (from source)
+
+Requires a stable Rust toolchain (`rustup`).
+
+```bash
+# From the repo
+cargo install --path crates/pf-cli --locked
+
+# Or directly from git (main branch)
+cargo install --locked --git https://github.com/rysweet/Powderfinger powderfinger
+
+powderfinger --version
+```
+
+You will still need `terraform` and `az` on `$PATH` for deploy / investigate
+commands.
+
+### 2. Docker (GHCR)
+
+The release workflow publishes images to GitHub Container Registry on every
+`v*.*.*` tag. The image is based on `debian:bookworm-slim` and bundles
+`powderfinger`, `terraform`, and `azure-cli`.
+
+```bash
+docker pull ghcr.io/rysweet/powderfinger:latest
+
+# Run against your local Azure credentials
+docker run --rm -it \
+    -v "$HOME/.azure:/home/pf/.azure" \
+    -v "$PWD:/work" -w /work \
+    ghcr.io/rysweet/powderfinger:latest analyze CWE-532
+```
+
+## License
+
+Powderfinger is released under the [MIT License](https://github.com/rysweet/Powderfinger/blob/main/LICENSE).

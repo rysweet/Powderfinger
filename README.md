@@ -2,7 +2,7 @@
 
 > Deploy vulnerable infrastructure to test your defenses. Then investigate real tenants to find the same weaknesses.
 
-[![CI](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/cloud-ecosystem-security/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://cloud-ecosystem-security.github.io/Powderfinger/)
+[![CI](https://github.com/rysweet/Powderfinger/actions/workflows/ci.yml/badge.svg)](https://github.com/rysweet/Powderfinger/actions/workflows/ci.yml) [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://rysweet.github.io/Powderfinger/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/rysweet/Powderfinger/blob/main/LICENSE)
 
 ## What is Powderfinger?
 
@@ -78,7 +78,7 @@ Requires a stable Rust toolchain (`rustup`).
 cargo install --path crates/pf-cli --locked
 
 # Or directly from git (main branch)
-cargo install --locked --git https://github.com/cloud-ecosystem-security/Powderfinger powderfinger
+cargo install --locked --git https://github.com/rysweet/Powderfinger powderfinger
 
 powderfinger --version
 ```
@@ -90,10 +90,10 @@ commands.
 
 A formula template lives in
 [`packaging/homebrew/powderfinger.rb`](packaging/homebrew/powderfinger.rb). Once
-it is published to `cloud-ecosystem-security/homebrew-tap`:
+it is published to `rysweet/homebrew-tap`:
 
 ```bash
-brew tap cloud-ecosystem-security/tap
+brew tap rysweet/tap
 brew install powderfinger            # released version
 brew install --HEAD powderfinger     # build from main
 ```
@@ -107,17 +107,17 @@ The release workflow publishes images to GitHub Container Registry on every
 `powderfinger`, `terraform`, and `azure-cli`.
 
 ```bash
-docker pull ghcr.io/cloud-ecosystem-security/powderfinger:latest
+docker pull ghcr.io/rysweet/powderfinger:latest
 
 # Run against your local Azure credentials
 docker run --rm -it \
     -v "$HOME/.azure:/home/pf/.azure" \
     -v "$PWD:/work" -w /work \
-    ghcr.io/cloud-ecosystem-security/powderfinger:latest analyze CWE-532
+    ghcr.io/rysweet/powderfinger:latest analyze CWE-532
 ```
 
 Pin to a specific release tag in CI, e.g.
-`ghcr.io/cloud-ecosystem-security/powderfinger:v0.1.0`.
+`ghcr.io/rysweet/powderfinger:v0.1.0`.
 
 ---
 
@@ -125,7 +125,7 @@ Pin to a specific release tag in CI, e.g.
 
 For a guided, demo-driven tour of both halves of Powderfinger using only
 captured-from-real-runs CLI output, see the
-[End-to-End Walkthrough](https://cloud-ecosystem-security.github.io/Powderfinger/tutorials/walkthrough/)
+[End-to-End Walkthrough](https://rysweet.github.io/Powderfinger/tutorials/walkthrough/)
 ([source](docs/tutorials/walkthrough.md)).
 
 Additional tutorials:
@@ -136,7 +136,7 @@ Additional tutorials:
 - [Self-Improvement with the Gym](docs/tutorials/self-improvement.md) — let agents climb the detection ladder automatically
 
 The full documentation site is published at
-**<https://cloud-ecosystem-security.github.io/Powderfinger/>**.
+**<https://rysweet.github.io/Powderfinger/>**.
 
 ---
 
